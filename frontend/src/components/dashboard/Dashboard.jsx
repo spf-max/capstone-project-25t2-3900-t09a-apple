@@ -1,0 +1,276 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Home, 
+  BarChart3, 
+  Plus, 
+  Settings, 
+  LogOut, 
+  Eye,
+  Share2,
+  BarChart,
+  ToggleLeft,
+  ToggleRight,
+  Edit2,
+  Trash2
+} from 'lucide-react';
+import './Dashboard.css';
+
+const Dashboard = ({ userName = "Aseila Ahmad" }) => {
+  const [activeView, setActiveView] = useState('games');
+  const [rooms, setRooms] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetchRooms();
+  }, []);
+
+  const fetchRooms = async () => {
+    setIsLoading(true);
+    setError(null);
+    
+    try {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      const mockRooms = [
+        { 
+          id: '1', 
+          title: 'Chemical Reactions Lab', 
+          category: 'Chemistry',
+          level: 'Easy',
+          status: 'Active',
+          isActive: true,
+          created: '2025-06-15'
+        },
+        { 
+          id: '2', 
+          title: 'Periodic Table Quest', 
+          category: 'Chemistry',
+          level: 'Medium',
+          status: 'Active',
+          isActive: true,
+          created: '2025-06-10'
+        },
+        { 
+          id: '3', 
+          title: 'Molecular Structure Challenge', 
+          category: 'Chemistry',
+          level: 'Hard',
+          status: 'Active',
+          isActive: false,
+          created: '2025-06-05'
+        },
+        { 
+          id: '4', 
+          title: 'Data Analysis Basics', 
+          category: 'Statistics',
+          level: 'Easy',
+          status: 'Active',
+          isActive: true,
+          created: '2025-06-12'
+        },
+        { 
+          id: '5', 
+          title: 'Probability Adventures', 
+          category: 'Statistics',
+          level: 'Medium',
+          status: 'Active',
+          isActive: true,
+          created: '2025-06-08'
+        }
+      ];
+      
+      setRooms(mockRooms);
+    } catch (err) {
+      setError('Failed to load games');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRetry = () => {
+    fetchRooms();
+  };
+
+  const toggleRoomActive = (roomId) => {
+    setRooms(prevRooms => 
+      prevRooms.map(room => 
+        room.id === roomId 
+          ? { ...room, isActive: !room.isActive }
+          : room
+      )
+    );
+  };
+
+  const menuItems = [
+    { icon: BarChart3, label: 'Game List', id: 'games' },
+    { icon: Plus, label: 'Create Games', id: 'create' },
+    { icon: Home, label: 'Join Games', id: 'join' },
+    { icon: Settings, label: 'Setting', id: 'settings' }
+  ];
+
+  return (
+    <div className="dashboard-container">
+      <div className="dashboard-card">
+        <div className="dashboard-layout">
+          <div className="sidebar">
+            <div className="user-info">
+              <div className="user-avatar">
+                <img 
+                  src="https://s7d1.scene7.com/is/image/CENODS/10301-feature12-illus?$responsive$&wid=700&qlt=90,0&resMode=sharp2" 
+                  alt={userName}
+                />
+              </div>
+              <h3 className="user-name">{userName}</h3>
+              <p className="user-level">LV 1</p>
+            </div>
+
+            <nav className="menu-nav">
+              {menuItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveView(item.id)}
+                    className={`menu-item ${activeView === item.id ? 'active' : ''}`}
+                  >
+                    <Icon />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <button className="menu-item logout-button">
+              <LogOut />
+              <span>Logout</span>
+            </button>
+          </div>
+
+          <div className="main-content">
+            {activeView === 'games' && (
+              <div>
+                <h1 className="page-title">My Game List</h1>
+                
+                <div className="games-table-container">
+                  {isLoading && (
+                    <div className="loading-container">
+                      <div className="loading-icon"></div>
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="error-box">
+                      {error}
+                      <button onClick={handleRetry}>Retry</button>
+                    </div>
+                  )}
+
+                  {!isLoading && !error && rooms.length === 0 && (
+                    <div className="empty-state">
+                      <div className="empty-icon">🎮</div>
+                      <h3 className="empty-title">No games yet</h3>
+                      <p className="empty-message">Create your first escape room to get started!</p>
+                      <button 
+                        className="create-button"
+                        onClick={() => setActiveView('create')}
+                      >
+                        <Plus className="button-icon" />
+                        Create New Game
+                      </button>
+                    </div>
+                  )}
+
+                  {!isLoading && !error && rooms.length > 0 && (
+                    <table className="games-table">
+                      <thead>
+                        <tr>
+                          <th>Game Title</th>
+                          <th>Category</th>
+                          <th>Level</th>
+                          <th>Created</th>
+                          <th>Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rooms.map((room) => (
+                          <tr key={room.id}>
+                            <td>
+                              <div className="game-name">
+                                <span className="status-dot"></span>
+                                {room.title}
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`category-badge ${room.category.toLowerCase()}`}>
+                                {room.category}
+                              </span>
+                            </td>
+                            <td>
+                              <div className={`level-badge ${room.level.toLowerCase()}`}>
+                                {room.level === 'Easy' && '⭐'}
+                                {room.level === 'Medium' && '⭐⭐'}
+                                {room.level === 'Hard' && '⭐⭐⭐'}
+                                <span>{room.level}</span>
+                              </div>
+                            </td>
+                            <td>{room.created}</td>
+                            <td>
+                              <button 
+                                className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
+                                onClick={() => toggleRoomActive(room.id)}
+                              >
+                                {room.isActive ? (
+                                  <>
+                                    <ToggleRight className="toggle-icon" />
+                                    <span>Active</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ToggleLeft className="toggle-icon" />
+                                    <span>Closed</span>
+                                  </>
+                                )}
+                              </button>
+                            </td>
+                            <td>
+                              <div className="action-buttons">
+                                <button className="action-button preview" title="Preview">
+                                  <Eye className="button-icon" />
+                                  <span>Preview</span>
+                                </button>
+                                <button className="action-button edit" title="Edit">
+                                  <Edit2 className="button-icon" />
+                                  <span>Edit</span>
+                                </button>
+                                <button className="action-button analytics" title="Game Results">
+                                  <BarChart className="button-icon" />
+                                  <span>Results</span>
+                                </button>
+                                <button className="action-button share" title="Share">
+                                  <Share2 className="button-icon" />
+                                  <span>Share</span>
+                                </button>
+                                <button className="action-button delete" title="Delete">
+                                  <Trash2 className="button-icon" />
+                                  <span>Delete</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Dashboard;
