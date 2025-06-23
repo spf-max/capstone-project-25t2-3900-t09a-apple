@@ -27,6 +27,14 @@ class UserService:
             raise ValueError("Email already registered")
         return self.repo.create_user(user.email, user.password)
 
+    def authenticate_user(self, email: str, password: str):
+        user = self.repo.get_user_by_email(email)
+        if not user:
+            return None
+        if password != user.password:
+            return None
+        return user
+
 def get_user_service(repo: UserRepository = Depends(get_user_repository)):
     return UserService(repo)
 
