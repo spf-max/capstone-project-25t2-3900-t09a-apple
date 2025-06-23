@@ -49,11 +49,26 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
     
     setIsSubmitting(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      console.log('Login data:', { ...formData, rememberMe });
-      onLoginSuccess?.();
+      const response = await fetch('http://localhost:8000/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password
+        })
+      })
+      const data = await response.json();
+      if (response.ok) {
+        console.log('Login successful:', data)
+        onLoginSuccess?.();
+      } else {
+        const errorMsg = Array.isArray(data.detail) ? data.detail[0].msg : data.detail;
+        setErrors({ submit: errorMsg || 'Login Failed'});
+      }
     } catch (error) {
-      setErrors({ submit: 'Invalid email or password' });
+      setErrors({ submit: 'Server error. Please try again' });
     } finally {
       setIsSubmitting(false);
     }
