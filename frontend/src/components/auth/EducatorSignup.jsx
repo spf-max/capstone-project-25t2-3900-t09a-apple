@@ -57,13 +57,34 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
     if (!validateForm()) {
       return;
     }
-    
+
     setIsSubmitting(true);
-    
+
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      console.log('Signup data:', formData);
-      onSignupSuccess?.();
+      const response = await fetch('http://localhost:8000/api/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        console.log('Registered successfully:', data);
+        onSignupSuccess?.(); // ✅ Only call this on success
+      } else {
+        const errorMessage = Array.isArray(data.detail)
+          ? data.detail[0].msg  // First validation error
+          : data.detail || 'Registration failed';
+
+        setErrors({ submit: errorMessage });
+      }
+
     } catch (error) {
       setErrors({ submit: 'Failed to create account. Please try again.' });
     } finally {
