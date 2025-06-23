@@ -138,7 +138,7 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
                   Signing in...
                 </>
               ) : (
-                'Signup'
+                'Log in'
               )}
             </button>
 
