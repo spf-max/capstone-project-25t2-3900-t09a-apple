@@ -61,6 +61,7 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
       })
       const data = await response.json();
       if (response.ok) {
+        localStorage.setItem("token", data.access_token);
         console.log('Login successful:', data)
         onLoginSuccess?.();
       } else {

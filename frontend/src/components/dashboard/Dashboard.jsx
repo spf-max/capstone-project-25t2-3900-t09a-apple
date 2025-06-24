@@ -101,6 +101,11 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
       )
     );
   };
+  
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    window.location.reload();
+  };
 
   const menuItems = [
     { icon: BarChart3, label: 'Game List', id: 'games' },
@@ -141,7 +146,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
               })}
             </nav>
 
-            <button className="menu-item logout-button">
+            <button className="menu-item logout-button" onClick={handleLogout}>
               <LogOut />
               <span>Logout</span>
             </button>

@@ -3,6 +3,7 @@ import EducatorSignup from './components/auth/EducatorSignup';
 import EducatorLogin from './components/auth/EducatorLogin';
 import Dashboard from './components/dashboard/Dashboard';
 import LoadingErrorWrapper from './components/common/LoadingErrorWrapper';
+import { useEffect } from 'react';
 
 function App() {
   const [currentView, setCurrentView] = useState('signup');
@@ -20,6 +21,16 @@ function App() {
     setCurrentView('dashboard');
   };
 
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      setIsAuthenticated(true);
+      setCurrentView("dashboard");
+    } else {
+      setCurrentView("login");
+    }
+  }, []);
+  
   return (
     <LoadingErrorWrapper 
       isLoading={globalLoading} 
