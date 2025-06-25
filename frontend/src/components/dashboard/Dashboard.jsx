@@ -118,6 +118,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
       level: gameData.level,
       status: 'Active',
       isActive: true,
+      created: new Date().toISOString().split('T')[0],
       template: gameData.template || 'custom'
     };
     

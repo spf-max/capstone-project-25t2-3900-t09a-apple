@@ -122,7 +122,7 @@ const GameTemplateSelector = ({ onBack, onSelectTemplate }) => {
             icon: <Zap />,
             preset: {
                 category: 'chemistry',
-                level: 'medium',
+                level: 'Medium',
                 timeLimit: '45',
                 description: 'This is template1.'
             }
@@ -134,7 +134,7 @@ const GameTemplateSelector = ({ onBack, onSelectTemplate }) => {
             icon: <Sparkles />,
             preset: {
                 category: 'statistics',
-                level: 'hard',
+                level: 'Hard',
                 timeLimit: '60',
                 description: 'This is template2.'
             }
