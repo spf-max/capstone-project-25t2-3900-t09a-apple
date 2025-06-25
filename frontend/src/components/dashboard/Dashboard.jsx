@@ -14,11 +14,17 @@ import {
   Trash2
 } from 'lucide-react';
 import './Dashboard.css';
+
+import GameTemplateSelector from './GameTemplateSelector';
+import CreateGame from './GameCreatePage';
+
 import { useAuth } from '../../contexts/AuthContext';
+
 
 const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const { logout, user } = useAuth();
   const [activeView, setActiveView] = useState('games');
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -109,6 +115,38 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     window.location.reload();
   };
 
+  const handleTemplateSelect = (template) => {
+    setSelectedTemplate(template);
+    setActiveView('create-form');
+  };
+
+  const handleCreateGame = (gameData) => {    
+    const newGame = {
+      id: (rooms.length + 1).toString(),
+      title: gameData.title,
+      category: gameData.category,
+      level: gameData.level,
+      status: 'Active',
+      isActive: true,
+      template: gameData.template || 'custom'
+    };
+    
+    setRooms(prev => [...prev, newGame]);
+    setSelectedTemplate(null);
+    setActiveView('games');
+    alert(`Game "${gameData.title}" created successfully!`);
+  };
+
+  const handleBackToTemplates = () => {
+    setSelectedTemplate(null);
+    setActiveView('create');
+  };
+
+  const handleBackToGames = () => {
+    setSelectedTemplate(null);
+    setActiveView('games');
+  };
+
   const menuItems = [
     { icon: BarChart3, label: 'Game List', id: 'games' },
     { icon: Plus, label: 'Create Games', id: 'create' },
@@ -135,11 +173,20 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
             <nav className="menu-nav">
               {menuItems.map((item) => {
                 const Icon = item.icon;
+                const isActive = activeView === item.id || 
+                  (item.id === 'create' && (activeView === 'create-form'));
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setActiveView(item.id)}
-                    className={`menu-item ${activeView === item.id ? 'active' : ''}`}
+                    onClick={() => {
+                      if (item.id === 'create') {
+                        setSelectedTemplate(null);
+                        setActiveView('create');
+                      } else {
+                        setActiveView(item.id);
+                      }
+                    }}
+                    className={`menu-item ${isActive ? 'active' : ''}`}
                   >
                     <Icon />
                     <span>{item.label}</span>
@@ -272,6 +319,22 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                   )}
                 </div>
               </div>
+            )}
+
+            {activeView === 'create' && (
+              <GameTemplateSelector 
+                onBack={handleBackToGames}
+                onSelectTemplate={handleTemplateSelect}
+                userName={userName}
+              />
+            )}
+
+            {activeView === 'create-form' && (
+              <CreateGame 
+                onBack={handleBackToTemplates}
+                onSave={handleCreateGame}
+                selectedTemplate={selectedTemplate}
+              />
             )}
           </div>
         </div>
