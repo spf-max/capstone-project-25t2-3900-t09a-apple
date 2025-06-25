@@ -14,8 +14,10 @@ import {
   Trash2
 } from 'lucide-react';
 import './Dashboard.css';
+import { useAuth } from '../../contexts/AuthContext';
 
 const Dashboard = ({ userName = "Aseila Ahmad" }) => {
+  const { logout, user } = useAuth();
   const [activeView, setActiveView] = useState('games');
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,6 +103,11 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
       )
     );
   };
+  
+  const handleLogout = () => {
+    logout();
+    window.location.reload();
+  };
 
   const menuItems = [
     { icon: BarChart3, label: 'Game List', id: 'games' },
@@ -121,7 +128,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                   alt={userName}
                 />
               </div>
-              <h3 className="user-name">{userName}</h3>
+              <h3 className="user-name">{user?.email || userName}</h3>
               <p className="user-level">LV 1</p>
             </div>
 
@@ -141,7 +148,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
               })}
             </nav>
 
-            <button className="menu-item logout-button">
+            <button className="menu-item logout-button" onClick={handleLogout}>
               <LogOut />
               <span>Logout</span>
             </button>
