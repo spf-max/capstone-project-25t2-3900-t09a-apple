@@ -5,12 +5,20 @@ from backend.application.service import HealthcheckResponse, TaskResponse, TaskC
 from pydantic import BaseModel, EmailStr
 from backend.application.service import UserService, get_user_service
 from backend.application.schemas import UserCreate, UserResponse, UserLogin
+from pydantic import BaseModel
+from backend.database.database import Room
+from typing import Optional
 
 router = APIRouter()
 
 class UserCreate(BaseModel):
     email: EmailStr
     password: str
+
+class RoomUpdate(BaseModel):
+    name: Optional[str]
+    description: Optional[str]
+    is_active: Optional[bool]
 
 @router.post("/register")
 def register_user(
@@ -41,3 +49,25 @@ def healthcheck():
 def create_task(task: TaskCreate, db: Session = Depends(get_db)):
     service = TaskService(db)
     service.create_task(task)
+
+
+@router.put("/room/{room_id}")
+def update_room(
+    room_id: int,
+    room_data: RoomUpdate = Body(...),
+    db: Session = Depends(get_db)
+):
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+
+    update_fields = room_data.dict(exclude_unset=True)
+    if not update_fields:
+        raise HTTPException(status_code=400, detail="No fields provided for update")
+
+    for key, value in update_fields.items():
+        setattr(room, key, value)
+
+    db.commit()
+    db.refresh(room)
+    return room
