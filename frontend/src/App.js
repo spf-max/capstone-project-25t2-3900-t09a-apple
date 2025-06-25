@@ -3,33 +3,33 @@ import EducatorSignup from './components/auth/EducatorSignup';
 import EducatorLogin from './components/auth/EducatorLogin';
 import Dashboard from './components/dashboard/Dashboard';
 import LoadingErrorWrapper from './components/common/LoadingErrorWrapper';
+import ProtectedRoute from './components/common/ProtectedRoute';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useEffect } from 'react';
 
-function App() {
+function AppContent() {
   const [currentView, setCurrentView] = useState('signup');
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [globalLoading, setGlobalLoading] = useState(false);
   const [globalError, setGlobalError] = useState(null);
+  const { isAuthenticated, isLoading } = useAuth();
 
   const handleLoginSuccess = () => {
-    setIsAuthenticated(true);
     setCurrentView('dashboard');
   };
 
   const handleSignupSuccess = () => {
-    setIsAuthenticated(true);
     setCurrentView('dashboard');
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      setIsAuthenticated(true);
-      setCurrentView("dashboard");
-    } else {
-      setCurrentView("login");
+    if (!isLoading) {
+      if (isAuthenticated) {
+        setCurrentView("dashboard");
+      } else {
+        setCurrentView("login");
+      }
     }
-  }, []);
+  }, [isAuthenticated, isLoading]);
   
   return (
     <LoadingErrorWrapper 
@@ -54,9 +54,19 @@ function App() {
       )}
       
       {currentView === 'dashboard' && (
-        <Dashboard />
+        <ProtectedRoute fallback={<EducatorLogin onLoginSuccess={handleLoginSuccess} onSignupClick={() => setCurrentView('signup')} />}>
+          <Dashboard />
+        </ProtectedRoute>
       )}
     </LoadingErrorWrapper>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
 

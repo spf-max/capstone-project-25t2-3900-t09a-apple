@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import './EducatorSignup.css';
+import { useAuth } from '../../contexts/AuthContext';
 
 const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -76,6 +78,9 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
 
       if (response.ok) {
         console.log('Registered successfully:', data);
+        if (data.access_token) {
+          login(data.access_token, formData.email);
+        }
         onSignupSuccess?.(); // ✅ Only call this on success
       } else {
         const errorMessage = Array.isArray(data.detail)

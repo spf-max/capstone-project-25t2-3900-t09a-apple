@@ -19,7 +19,8 @@ def register_user(
 ):
     print("➡️ Received registration for:", user.email)
     try:
-        return service.register_user(user)
+        result = service.register_user(user)
+        return {"access_token": result["access_token"], "token_type": "bearer", "user": result["user"]}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
