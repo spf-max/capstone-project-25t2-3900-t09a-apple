@@ -64,6 +64,17 @@ class ApiClient {
   delete(endpoint) {
     return this.request(endpoint, { method: 'DELETE' });
   }
+  fetchRooms() {
+    return this.get('/rooms');
+  }
+
+  createRoom(payload) {
+    return this.post('/room', payload);
+  }
+
+  updateRoom(id, payload) {
+    return this.put(`/room/${id}`, payload);
+  }
 }
 
 export default new ApiClient();
