@@ -17,9 +17,10 @@ import './Dashboard.css';
 
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
+
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
-
+import api from '../../utils/api';  
 import { useAuth } from '../../contexts/AuthContext';
 
 const Dashboard = ({ userName = "Aseila Ahmad" }) => {
@@ -34,6 +35,39 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
+  // —— 抽成一个能被多处调用的加载函数 —— 
+const loadRooms = async () => {
+  setIsLoading(true);
+  setError(null);
+  try {
+    const data = await api.fetchRooms();   // 调用后端 GET /api/rooms
+    setRooms(data.map(r => ({
+      id:       r.id.toString(),
+      title:    r.name,
+      category: r.category    || 'N/A',
+      level:    r.level       || 'Easy',
+      status:   r.is_active   ? 'Active' : 'Closed',
+      isActive: r.is_active,
+      created:  r.created_at?.slice(0,10) || new Date().toISOString().slice(0,10)
+    })));
+  } catch {
+    setError('Failed to load games');
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+
+useEffect(() => {
+  loadRooms();
+}, []);
+
+
+const handleRetry = () => {
+  loadRooms();
+};
+
+  /*
   useEffect(() => {
     fetchRooms();
   }, []);
@@ -100,10 +134,11 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
       setIsLoading(false);
     }
   };
-
+  
   const handleRetry = () => {
     fetchRooms();
   };
+*/
 
   const toggleRoomActive = (roomId) => {
     setRooms(prevRooms => 
@@ -124,7 +159,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     setSelectedTemplate(template);
     setActiveView('create-form');
   };
-
+/*
   const handleCreateGame = (gameData) => {    
     const newGame = {
       id: (rooms.length + 1).toString(),
@@ -143,6 +178,24 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     setSuccessMessage(`Game "${gameData.title}" created successfully!`);
     setShowSuccessModal(true);
   };
+*/
+  const handleCreateGame = (gameData) => {
+  setRooms(prev => [
+    ...prev,
+    {
+      id:       gameData.id,
+      title:    gameData.title,
+      category: gameData.category,
+      level:    gameData.level,
+      status:   gameData.status,
+      isActive: gameData.isActive,
+      created:  gameData.created
+    }
+  ]);
+  setSelectedTemplate(null);
+  setActiveView('games');
+  alert(`Game "${gameData.title}" created successfully!`);
+};
 
   const handleBackToTemplates = () => {
     setSelectedTemplate(null);
