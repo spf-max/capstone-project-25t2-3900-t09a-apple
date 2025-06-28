@@ -5,10 +5,11 @@ import styled from 'styled-components';
 const EditorCard = styled.div`
   background: rgba(255, 255, 255, 0.95);
   border-radius: 24px;
+  margin: 30px;
   padding: 40px;
   backdrop-filter: blur(10px);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-  max-width: 800px;
+  max-width: 900px;
   width: 100%;
   position: relative;
   overflow: hidden;
@@ -122,7 +123,7 @@ const GameTemplateSelector = ({ onBack, onSelectTemplate }) => {
             icon: <Zap />,
             preset: {
                 category: 'chemistry',
-                level: 'medium',
+                level: 'Medium',
                 timeLimit: '45',
                 description: 'This is template1.'
             }
@@ -134,7 +135,7 @@ const GameTemplateSelector = ({ onBack, onSelectTemplate }) => {
             icon: <Sparkles />,
             preset: {
                 category: 'statistics',
-                level: 'hard',
+                level: 'Hard',
                 timeLimit: '60',
                 description: 'This is template2.'
             }
