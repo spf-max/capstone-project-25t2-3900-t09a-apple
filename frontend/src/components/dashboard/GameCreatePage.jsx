@@ -227,7 +227,9 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
   const payload = {
     name:        formData.title,
     description: formData.description,
-    is_active:   true
+    is_active:   true,
+    category:    formData.category,
+    level:       formData.level
   };
 
   try {

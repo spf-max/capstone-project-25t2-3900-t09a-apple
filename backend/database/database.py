@@ -30,6 +30,8 @@ class Room(Base):
     name = Column(String, nullable=False)
     description = Column(String)
     is_active = Column(Boolean, default=True)
+    category    = Column(String, nullable=False)
+    level       = Column(String, nullable=False)
     
 class Task(Base):
     __tablename__ = "tasks"

@@ -19,6 +19,8 @@ class UserCreate(BaseModel):
 class RoomCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    category: str
+    level: str
     is_active: Optional[bool] = True
 
 
@@ -26,14 +28,15 @@ class RoomResponse(BaseModel):
     id: int
     name: str
     description: Optional[str]
+    category: str
+    level: str
     is_active: bool
-
-    class Config:
-        orm_mode = True
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
     description: Optional[str]
+    category: Optional[str]
+    level: Optional[str]
     is_active: Optional[bool]
 
 @router.post("/register")
@@ -77,11 +80,11 @@ def create_room(
     room: RoomCreate = Body(...),
     db: Session = Depends(get_db)
 ):
-    new = Room(**room.dict())
-    db.add(new)
+    new_room = Room(**room.dict())
+    db.add(new_room)
     db.commit()
-    db.refresh(new)
-    return new
+    db.refresh(new_room)
+    return new_room
 
 
 @router.get("/rooms", response_model=List[RoomResponse])
@@ -98,15 +101,11 @@ def update_room(
 ):
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
-        raise HTTPException(status_code=404, detail="Room not found")
+        raise HTTPException(404, "Room not found")
 
-    update_fields = room_data.dict(exclude_unset=True)
-    if not update_fields:
-        raise HTTPException(status_code=400, detail="No fields provided for update")
-
-    for key, value in update_fields.items():
-        setattr(room, key, value)
-
+    updates = room_data.dict(exclude_unset=True)
+    for key, val in updates.items():
+        setattr(room, key, val)
     db.commit()
     db.refresh(room)
     return room
