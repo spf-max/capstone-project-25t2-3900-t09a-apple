@@ -17,6 +17,7 @@ import './Dashboard.css';
 
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
+import SuccessModal from '../modals/SuccessModal';
 
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -28,6 +29,8 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
     fetchRooms();
@@ -135,7 +138,8 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     setRooms(prev => [...prev, newGame]);
     setSelectedTemplate(null);
     setActiveView('games');
-    alert(`Game "${gameData.title}" created successfully!`);
+    setSuccessMessage(`Game "${gameData.title}" created successfully!`);
+    setShowSuccessModal(true);
   };
 
   const handleBackToTemplates = () => {
@@ -340,6 +344,12 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
           </div>
         </div>
       </div>
+      <SuccessModal
+        show={showSuccessModal}
+        onHide={() => setShowSuccessModal(false)}
+        title="Success"
+        message={successMessage}
+      />
     </div>
   );
 };
