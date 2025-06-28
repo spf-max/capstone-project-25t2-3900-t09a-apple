@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Home, 
-  BarChart3, 
-  Plus, 
-  Settings, 
-  LogOut, 
+import {
+  Home,
+  BarChart3,
+  Plus,
+  Settings,
+  LogOut,
   Eye,
   Share2,
   BarChart,
@@ -20,7 +20,7 @@ import CreateGame from './GameCreatePage';
 
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
-import api from '../../utils/api';  
+import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
 
 const Dashboard = ({ userName = "Aseila Ahmad" }) => {
@@ -35,121 +35,45 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
-  // —— 抽成一个能被多处调用的加载函数 —— 
-const loadRooms = async () => {
-  setIsLoading(true);
-  setError(null);
-  try {
-    const data = await api.fetchRooms();   // 调用后端 GET /api/rooms
-    setRooms(data.map(r => ({
-      id:       r.id.toString(),
-      title:    r.name,
-      category: r.category    || 'N/A',
-      level:    r.level       || 'Easy',
-      status:   r.is_active   ? 'Active' : 'Closed',
-      isActive: r.is_active,
-      created:  r.created_at?.slice(0,10) || new Date().toISOString().slice(0,10)
-    })));
-  } catch {
-    setError('Failed to load games');
-  } finally {
-    setIsLoading(false);
-  }
-};
-
-
-useEffect(() => {
-  loadRooms();
-}, []);
-
-
-const handleRetry = () => {
-  loadRooms();
-};
-
-  /*
-  useEffect(() => {
-    fetchRooms();
-  }, []);
-
-  const fetchRooms = async () => {
+  const loadRooms = async () => {
     setIsLoading(true);
     setError(null);
-    
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      const mockRooms = [
-        { 
-          id: '1', 
-          title: 'Chemical Reactions Lab', 
-          category: 'Chemistry',
-          level: 'Easy',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-15'
-        },
-        { 
-          id: '2', 
-          title: 'Periodic Table Quest', 
-          category: 'Chemistry',
-          level: 'Medium',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-10'
-        },
-        { 
-          id: '3', 
-          title: 'Molecular Structure Challenge', 
-          category: 'Chemistry',
-          level: 'Hard',
-          status: 'Active',
-          isActive: false,
-          created: '2025-06-05'
-        },
-        { 
-          id: '4', 
-          title: 'Data Analysis Basics', 
-          category: 'Statistics',
-          level: 'Easy',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-12'
-        },
-        { 
-          id: '5', 
-          title: 'Probability Adventures', 
-          category: 'Statistics',
-          level: 'Medium',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-08'
-        }
-      ];
-      
-      setRooms(mockRooms);
-    } catch (err) {
+      const data = await api.fetchRooms();
+      setRooms(data.map(r => ({
+        id: r.id.toString(),
+        title: r.name,
+        category: r.category || 'N/A',
+        level: r.level || 'Easy',
+        status: r.is_active ? 'Active' : 'Closed',
+        isActive: r.is_active,
+        created: r.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10)
+      })));
+    } catch {
       setError('Failed to load games');
     } finally {
       setIsLoading(false);
     }
   };
-  
+
+  useEffect(() => {
+    loadRooms();
+  }, []);
+
   const handleRetry = () => {
-    fetchRooms();
+    loadRooms();
   };
-*/
 
   const toggleRoomActive = (roomId) => {
-    setRooms(prevRooms => 
-      prevRooms.map(room => 
-        room.id === roomId 
+    setRooms(prevRooms =>
+      prevRooms.map(room =>
+        room.id === roomId
           ? { ...room, isActive: !room.isActive }
           : room
       )
     );
   };
-  
+
   const handleLogout = () => {
     logout();
     window.location.reload();
@@ -159,43 +83,25 @@ const handleRetry = () => {
     setSelectedTemplate(template);
     setActiveView('create-form');
   };
-/*
-  const handleCreateGame = (gameData) => {    
-    const newGame = {
-      id: (rooms.length + 1).toString(),
-      title: gameData.title,
-      category: gameData.category,
-      level: gameData.level,
-      status: 'Active',
-      isActive: true,
-      created: new Date().toISOString().split('T')[0],
-      template: gameData.template || 'custom'
-    };
-    
-    setRooms(prev => [...prev, newGame]);
+
+  const handleCreateGame = (gameData) => {
+    setRooms(prev => [
+      ...prev,
+      {
+        id: gameData.id,
+        title: gameData.title,
+        category: gameData.category,
+        level: gameData.level,
+        status: gameData.status,
+        isActive: gameData.isActive,
+        created: gameData.created
+      }
+    ]);
     setSelectedTemplate(null);
     setActiveView('games');
     setSuccessMessage(`Game "${gameData.title}" created successfully!`);
     setShowSuccessModal(true);
   };
-*/
-  const handleCreateGame = (gameData) => {
-  setRooms(prev => [
-    ...prev,
-    {
-      id:       gameData.id,
-      title:    gameData.title,
-      category: gameData.category,
-      level:    gameData.level,
-      status:   gameData.status,
-      isActive: gameData.isActive,
-      created:  gameData.created
-    }
-  ]);
-  setSelectedTemplate(null);
-  setActiveView('games');
-  alert(`Game "${gameData.title}" created successfully!`);
-};
 
   const handleBackToTemplates = () => {
     setSelectedTemplate(null);
@@ -212,15 +118,20 @@ const handleRetry = () => {
     setShowDeleteModal(true);
   };
 
-  const handleDeleteConfirm = () => {
-    if (gameToDelete) {
+  const handleDeleteConfirm = async () => {
+    if (!gameToDelete) return;
+    try {
+      await api.deleteRoom(gameToDelete.id);
       setRooms(prevRooms => 
         prevRooms.filter(room => room.id !== gameToDelete.id)
       );
-      setGameToDelete(null);
-      setShowDeleteModal(false);
+
       setSuccessMessage(`Game "${gameToDelete.title}" has been deleted successfully!`);
       setShowSuccessModal(true);
+      setGameToDelete(null);
+      setShowDeleteModal(false);
+    } catch (error) {
+      setError(error.message || 'Failed to delete game. Please try again later.');
     }
   };
 
@@ -243,8 +154,8 @@ const handleRetry = () => {
           <div className="sidebar">
             <div className="user-info">
               <div className="user-avatar">
-                <img 
-                  src="https://s7d1.scene7.com/is/image/CENODS/10301-feature12-illus?$responsive$&wid=700&qlt=90,0&resMode=sharp2" 
+                <img
+                  src="https://s7d1.scene7.com/is/image/CENODS/10301-feature12-illus?$responsive$&wid=700&qlt=90,0&resMode=sharp2"
                   alt={userName}
                 />
               </div>
@@ -255,7 +166,7 @@ const handleRetry = () => {
             <nav className="menu-nav">
               {menuItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = activeView === item.id || 
+                const isActive = activeView === item.id ||
                   (item.id === 'create' && (activeView === 'create-form'));
                 return (
                   <button
@@ -287,7 +198,7 @@ const handleRetry = () => {
             {activeView === 'games' && (
               <div>
                 <h1 className="page-title">My Game List</h1>
-                
+
                 <div className="games-table-container">
                   {isLoading && (
                     <div className="loading-container">
@@ -307,7 +218,7 @@ const handleRetry = () => {
                       <div className="empty-icon">🎮</div>
                       <h3 className="empty-title">No games yet</h3>
                       <p className="empty-message">Create your first escape room to get started!</p>
-                      <button 
+                      <button
                         className="create-button"
                         onClick={() => setActiveView('create')}
                       >
@@ -353,7 +264,7 @@ const handleRetry = () => {
                             </td>
                             <td>{room.created}</td>
                             <td>
-                              <button 
+                              <button
                                 className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
                                 onClick={() => toggleRoomActive(room.id)}
                               >
@@ -408,7 +319,7 @@ const handleRetry = () => {
             )}
 
             {activeView === 'create' && (
-              <GameTemplateSelector 
+              <GameTemplateSelector
                 onBack={handleBackToGames}
                 onSelectTemplate={handleTemplateSelect}
                 userName={userName}
@@ -416,7 +327,7 @@ const handleRetry = () => {
             )}
 
             {activeView === 'create-form' && (
-              <CreateGame 
+              <CreateGame
                 onBack={handleBackToTemplates}
                 onSave={handleCreateGame}
                 selectedTemplate={selectedTemplate}
