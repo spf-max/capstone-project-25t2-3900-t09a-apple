@@ -17,10 +17,10 @@ import './Dashboard.css';
 
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
+import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
 
 import { useAuth } from '../../contexts/AuthContext';
-
 
 const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const { logout, user } = useAuth();
@@ -29,6 +29,8 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [gameToDelete, setGameToDelete] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -150,6 +152,28 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const handleBackToGames = () => {
     setSelectedTemplate(null);
     setActiveView('games');
+  };
+
+  const handleDelete = (game) => {
+    setGameToDelete(game);
+    setShowDeleteModal(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (gameToDelete) {
+      setRooms(prevRooms => 
+        prevRooms.filter(room => room.id !== gameToDelete.id)
+      );
+      setGameToDelete(null);
+      setShowDeleteModal(false);
+      setSuccessMessage(`Game "${gameToDelete.title}" has been deleted successfully!`);
+      setShowSuccessModal(true);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setGameToDelete(null);
+    setShowDeleteModal(false);
   };
 
   const menuItems = [
@@ -311,7 +335,11 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                                   <Share2 className="button-icon" />
                                   <span>Share</span>
                                 </button>
-                                <button className="action-button delete" title="Delete">
+                                <button
+                                  className="action-button delete"
+                                  title="Delete"
+                                  onClick={() => handleDelete(room)}
+                                >
                                   <Trash2 className="button-icon" />
                                   <span>Delete</span>
                                 </button>
@@ -349,6 +377,14 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
         onHide={() => setShowSuccessModal(false)}
         title="Success"
         message={successMessage}
+      />
+      <ConfirmModal
+        show={showDeleteModal}
+        onHide={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Game"
+        message="Are you sure you want to delete this game:"
+        itemName={gameToDelete?.title}
       />
     </div>
   );

@@ -5,10 +5,11 @@ import styled from 'styled-components';
 const EditorCard = styled.div`
   background: rgba(255, 255, 255, 0.95);
   border-radius: 24px;
+  margin: 30px;
   padding: 40px;
   backdrop-filter: blur(10px);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-  max-width: 800px;
+  max-width: 900px;
   width: 100%;
   position: relative;
   overflow: hidden;

@@ -47,9 +47,11 @@
 }
 
 .user-name {
+  font-size: 18px;
   font-weight: 600;
   color: #1f2937;
   margin-bottom: 4px;
+  text-align: center;
 }
 
 .user-level {
