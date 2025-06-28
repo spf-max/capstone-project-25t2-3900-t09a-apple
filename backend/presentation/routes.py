@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Body
+from fastapi import APIRouter, Depends, HTTPException, Body, status
 from sqlalchemy.orm import Session
 from backend.database.database import get_db
 from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService
@@ -109,3 +109,17 @@ def update_room(
     db.commit()
     db.refresh(room)
     return room
+
+@router.delete("/room/{room_id}", status_code=status.HTTP_200_OK)
+def delete_room(
+    room_id: int,
+    db: Session = Depends(get_db),
+):
+    room = db.query(Room).filter(Room.id == room_id).first()
+
+    if room is None:
+        raise HTTPException(404, "Room is not found")
+    
+    db.delete(room)
+    db.commit()
+    return {"detail": "Room is deleted successfully"}
