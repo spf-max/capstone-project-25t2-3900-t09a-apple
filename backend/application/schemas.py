@@ -16,17 +16,23 @@ class UserResponse(BaseModel):
 class RoomCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    category: str
+    level: str
     is_active: Optional[bool] = True
 
 class RoomResponse(BaseModel):
     id: int
     name: str
     description: Optional[str]
+    category: str
+    level: str
     is_active: bool
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
     description: Optional[str]
+    category: Optional[str]
+    level: Optional[str]
     is_active: Optional[bool]
 
     class Config:
