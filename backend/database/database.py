@@ -1,9 +1,10 @@
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
-from typing import List, Optional
+from typing import Optional
 from datetime import datetime
 
+Base = declarative_base()
 # Database setup
 DATABASE_URL = "sqlite:///./tasks.db"
 
@@ -21,6 +22,16 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+class Room(Base):
+    __tablename__ = "rooms"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    description = Column(String)
+    is_active = Column(Boolean, default=True)
+    category    = Column(String, nullable=False)
+    level       = Column(String, nullable=False)
     
 class Task(Base):
     __tablename__ = "tasks"

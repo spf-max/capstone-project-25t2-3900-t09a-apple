@@ -5,7 +5,6 @@ from backend.database.database import create_tables
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Simple API", version = "1.0.0")
-app.include_router(router, prefix="/api")
 
 app.add_middleware(
     CORSMiddleware,
@@ -14,6 +13,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(router, prefix="/api")
 
 if __name__ == "__main__":
     create_tables()

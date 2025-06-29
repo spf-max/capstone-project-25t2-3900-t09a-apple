@@ -15,12 +15,59 @@ import {
 } from 'lucide-react';
 import './Dashboard.css';
 
+import GameTemplateSelector from './GameTemplateSelector';
+import CreateGame from './GameCreatePage';
+
+import ConfirmModal from '../modals/ConfirmModal';
+import SuccessModal from '../modals/SuccessModal';
+import api from '../../utils/api';  
+import { useAuth } from '../../contexts/AuthContext';
+
 const Dashboard = ({ userName = "Aseila Ahmad" }) => {
+  const { logout, user } = useAuth();
   const [activeView, setActiveView] = useState('games');
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [gameToDelete, setGameToDelete] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
+  // —— 抽成一个能被多处调用的加载函数 —— 
+const loadRooms = async () => {
+  setIsLoading(true);
+  setError(null);
+  try {
+    const data = await api.fetchRooms();   // 调用后端 GET /api/rooms
+    setRooms(data.map(r => ({
+      id:       r.id.toString(),
+      title:    r.name,
+      category: r.category    || 'N/A',
+      level:    r.level       || 'Easy',
+      status:   r.is_active   ? 'Active' : 'Closed',
+      isActive: r.is_active,
+      created:  r.created_at?.slice(0,10) || new Date().toISOString().slice(0,10)
+    })));
+  } catch {
+    setError('Failed to load games');
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+
+useEffect(() => {
+  loadRooms();
+}, []);
+
+
+const handleRetry = () => {
+  loadRooms();
+};
+
+  /*
   useEffect(() => {
     fetchRooms();
   }, []);
@@ -87,10 +134,11 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
       setIsLoading(false);
     }
   };
-
+  
   const handleRetry = () => {
     fetchRooms();
   };
+*/
 
   const toggleRoomActive = (roomId) => {
     setRooms(prevRooms => 
@@ -100,6 +148,85 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
           : room
       )
     );
+  };
+  
+  const handleLogout = () => {
+    logout();
+    window.location.reload();
+  };
+
+  const handleTemplateSelect = (template) => {
+    setSelectedTemplate(template);
+    setActiveView('create-form');
+  };
+/*
+  const handleCreateGame = (gameData) => {    
+    const newGame = {
+      id: (rooms.length + 1).toString(),
+      title: gameData.title,
+      category: gameData.category,
+      level: gameData.level,
+      status: 'Active',
+      isActive: true,
+      created: new Date().toISOString().split('T')[0],
+      template: gameData.template || 'custom'
+    };
+    
+    setRooms(prev => [...prev, newGame]);
+    setSelectedTemplate(null);
+    setActiveView('games');
+    setSuccessMessage(`Game "${gameData.title}" created successfully!`);
+    setShowSuccessModal(true);
+  };
+*/
+  const handleCreateGame = (gameData) => {
+  setRooms(prev => [
+    ...prev,
+    {
+      id:       gameData.id,
+      title:    gameData.title,
+      category: gameData.category,
+      level:    gameData.level,
+      status:   gameData.status,
+      isActive: gameData.isActive,
+      created:  gameData.created
+    }
+  ]);
+  setSelectedTemplate(null);
+  setActiveView('games');
+  alert(`Game "${gameData.title}" created successfully!`);
+};
+
+  const handleBackToTemplates = () => {
+    setSelectedTemplate(null);
+    setActiveView('create');
+  };
+
+  const handleBackToGames = () => {
+    setSelectedTemplate(null);
+    setActiveView('games');
+  };
+
+  const handleDelete = (game) => {
+    setGameToDelete(game);
+    setShowDeleteModal(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (gameToDelete) {
+      setRooms(prevRooms => 
+        prevRooms.filter(room => room.id !== gameToDelete.id)
+      );
+      setGameToDelete(null);
+      setShowDeleteModal(false);
+      setSuccessMessage(`Game "${gameToDelete.title}" has been deleted successfully!`);
+      setShowSuccessModal(true);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setGameToDelete(null);
+    setShowDeleteModal(false);
   };
 
   const menuItems = [
@@ -121,18 +248,27 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                   alt={userName}
                 />
               </div>
-              <h3 className="user-name">{userName}</h3>
+              <h3 className="user-name">{user?.email || userName}</h3>
               <p className="user-level">LV 1</p>
             </div>
 
             <nav className="menu-nav">
               {menuItems.map((item) => {
                 const Icon = item.icon;
+                const isActive = activeView === item.id || 
+                  (item.id === 'create' && (activeView === 'create-form'));
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setActiveView(item.id)}
-                    className={`menu-item ${activeView === item.id ? 'active' : ''}`}
+                    onClick={() => {
+                      if (item.id === 'create') {
+                        setSelectedTemplate(null);
+                        setActiveView('create');
+                      } else {
+                        setActiveView(item.id);
+                      }
+                    }}
+                    className={`menu-item ${isActive ? 'active' : ''}`}
                   >
                     <Icon />
                     <span>{item.label}</span>
@@ -141,7 +277,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
               })}
             </nav>
 
-            <button className="menu-item logout-button">
+            <button className="menu-item logout-button" onClick={handleLogout}>
               <LogOut />
               <span>Logout</span>
             </button>
@@ -252,7 +388,11 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                                   <Share2 className="button-icon" />
                                   <span>Share</span>
                                 </button>
-                                <button className="action-button delete" title="Delete">
+                                <button
+                                  className="action-button delete"
+                                  title="Delete"
+                                  onClick={() => handleDelete(room)}
+                                >
                                   <Trash2 className="button-icon" />
                                   <span>Delete</span>
                                 </button>
@@ -266,9 +406,39 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                 </div>
               </div>
             )}
+
+            {activeView === 'create' && (
+              <GameTemplateSelector 
+                onBack={handleBackToGames}
+                onSelectTemplate={handleTemplateSelect}
+                userName={userName}
+              />
+            )}
+
+            {activeView === 'create-form' && (
+              <CreateGame 
+                onBack={handleBackToTemplates}
+                onSave={handleCreateGame}
+                selectedTemplate={selectedTemplate}
+              />
+            )}
           </div>
         </div>
       </div>
+      <SuccessModal
+        show={showSuccessModal}
+        onHide={() => setShowSuccessModal(false)}
+        title="Success"
+        message={successMessage}
+      />
+      <ConfirmModal
+        show={showDeleteModal}
+        onHide={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Game"
+        message="Are you sure you want to delete this game:"
+        itemName={gameToDelete?.title}
+      />
     </div>
   );
 };

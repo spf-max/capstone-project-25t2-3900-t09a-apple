@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import './EducatorLogin.css';
+import { useAuth } from '../../contexts/AuthContext';
 
 const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -49,11 +51,27 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
     
     setIsSubmitting(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      console.log('Login data:', { ...formData, rememberMe });
-      onLoginSuccess?.();
+      const response = await fetch('http://localhost:8000/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password
+        })
+      })
+      const data = await response.json();
+      if (response.ok) {
+        login(data.access_token, formData.email);
+        console.log('Login successful:', data)
+        onLoginSuccess?.();
+      } else {
+        const errorMsg = Array.isArray(data.detail) ? data.detail[0].msg : data.detail;
+        setErrors({ submit: errorMsg || 'Login Failed'});
+      }
     } catch (error) {
-      setErrors({ submit: 'Invalid email or password' });
+      setErrors({ submit: 'Server error. Please try again' });
     } finally {
       setIsSubmitting(false);
     }
@@ -138,7 +156,7 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
                   Signing in...
                 </>
               ) : (
-                'Signup'
+                'Log in'
               )}
             </button>
 
