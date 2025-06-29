@@ -75,6 +75,10 @@ class ApiClient {
   updateRoom(id, payload) {
     return this.put(`/room/${id}`, payload);
   }
+
+  deleteRoom(id) {
+    return this.delete(`/room/${id}`);
+  }
 }
 
 export default new ApiClient();
