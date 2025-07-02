@@ -4,6 +4,13 @@ import styled from 'styled-components';
 
 const SuccessModalBody = styled(Modal.Body)`
   font-size: 18px;
+  
+  p {
+    word-wrap: break-word;
+    word-break: break-word;
+    line-height: 1.5;
+    margin: 0;
+  }
 `;
 
 const SuccessModalFooter = styled(Modal.Footer)`
