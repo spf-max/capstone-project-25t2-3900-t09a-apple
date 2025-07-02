@@ -24,8 +24,9 @@ export const AuthProvider = ({ children }) => {
     if (token) {
       setIsAuthenticated(true);
       const userEmail = localStorage.getItem('userEmail');
+      const userName = localStorage.getItem('userName');
       if (userEmail) {
-        setUser({ email: userEmail });
+        setUser({ email: userEmail, name: userName });
       }
     }
     setIsLoading(false);
@@ -35,7 +36,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('token', token);
     localStorage.setItem('userEmail', email);
     setIsAuthenticated(true);
-    setUser({ email });
+    setUser({ email, name: localStorage.getItem('userName') });
   };
 
   const logout = () => {

@@ -17,13 +17,14 @@ import './Dashboard.css';
 
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
-import EditGamePage from './EditGamePage'; 
+import EditGamePage from './EditGamePage';
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
+import SettingPage from './SettingPage';
 import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
 
-const Dashboard = ({ userName = "Aseila Ahmad" }) => {
+const Dashboard = () => {
   const { logout, user } = useAuth();
   const [activeView, setActiveView] = useState('games');
   const [selectedTemplate, setSelectedTemplate] = useState(null);
@@ -123,7 +124,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     if (!gameToDelete) return;
     try {
       await api.deleteRoom(gameToDelete.id);
-      setRooms(prevRooms => 
+      setRooms(prevRooms =>
         prevRooms.filter(room => room.id !== gameToDelete.id)
       );
 
@@ -154,13 +155,23 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
         <div className="dashboard-layout">
           <div className="sidebar">
             <div className="user-info">
-              <div className="user-avatar">
+              <div 
+                className="user-avatar"
+                style={{ cursor: 'pointer' }}
+                onClick={() => setActiveView('settings')}
+              >
                 <img
                   src="https://s7d1.scene7.com/is/image/CENODS/10301-feature12-illus?$responsive$&wid=700&qlt=90,0&resMode=sharp2"
-                  alt={userName}
+                  alt="user avatar"
                 />
               </div>
-              <h3 className="user-name">{user?.email || userName}</h3>
+              <h3 
+                className="user-name"
+                style={{ cursor: 'pointer' }}
+                onClick={() => setActiveView('settings')}
+              >
+                {user.name}
+              </h3>
               <p className="user-level">LV 1</p>
             </div>
 
@@ -288,11 +299,12 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                                   <Eye className="button-icon" />
                                   <span>Preview</span>
                                 </button>
-                                <button className="action-button edit" title="Edit" onClick={()=>{
+                                <button className="action-button edit" title="Edit" onClick={() => {
                                   setEditingRoom(room);
                                   setActiveView('edit');
                                 }}>
-                                  <Edit2 className="button-icon" /><span>Edit</span>
+                                  <Edit2 className="button-icon" />
+                                  <span>Edit</span>
                                 </button>
                                 <button className="action-button analytics" title="Game Results">
                                   <BarChart className="button-icon" />
@@ -325,7 +337,6 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
               <GameTemplateSelector
                 onBack={handleBackToGames}
                 onSelectTemplate={handleTemplateSelect}
-                userName={userName}
               />
             )}
 
@@ -333,20 +344,20 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
               <EditGamePage
                 room={editingRoom}
                 onBack={() => {
-                setActiveView('games');
-                setEditingRoom(null);
-            }}
-            onSave={(updatedRoom) => {
-              setRooms(rs => rs.map(r =>
-              r.id === updatedRoom.id ? updatedRoom : r
-            ));
-                setSuccessMessage(`Game "${updatedRoom.title}" updated successfully!`);
-                setShowSuccessModal(true);
-                setActiveView('games');
-                setEditingRoom(null);
-              }}
-            />
-          )}
+                  setActiveView('games');
+                  setEditingRoom(null);
+                }}
+                onSave={(updatedRoom) => {
+                  setRooms(rs => rs.map(r =>
+                    r.id === updatedRoom.id ? updatedRoom : r
+                  ));
+                  setSuccessMessage(`Game "${updatedRoom.title}" updated successfully!`);
+                  setShowSuccessModal(true);
+                  setActiveView('games');
+                  setEditingRoom(null);
+                }}
+              />
+            )}
 
             {activeView === 'create-form' && (
               <CreateGame
@@ -355,15 +366,21 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                 selectedTemplate={selectedTemplate}
               />
             )}
+
+            {activeView === 'settings' && (
+              <SettingPage />
+            )}
           </div>
         </div>
-      </div>        
+      </div>
+      
       <SuccessModal
         show={showSuccessModal}
         onHide={() => setShowSuccessModal(false)}
         title="Success"
         message={successMessage}
       />
+      
       <ConfirmModal
         show={showDeleteModal}
         onHide={handleDeleteCancel}

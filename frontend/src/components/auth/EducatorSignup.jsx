@@ -79,8 +79,12 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
 
       if (response.ok) {
         console.log('Registered successfully:', data);
+        
+        localStorage.setItem('userName', formData.name);
+        localStorage.setItem('userEmail', formData.email);
+        
         if (data.access_token) {
-          login(data.access_token, formData.email);
+          login(data.access_token, formData.email, formData.name);
         }
         onSignupSuccess?.(); // ✅ Only call this on success
       } else {
