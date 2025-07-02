@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import EducatorSignup from './components/auth/EducatorSignup';
 import EducatorLogin from './components/auth/EducatorLogin';
 import Dashboard from './components/dashboard/Dashboard';
-import Game from './components/Game';
+import Game from './components/game/Game';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useEffect } from 'react';

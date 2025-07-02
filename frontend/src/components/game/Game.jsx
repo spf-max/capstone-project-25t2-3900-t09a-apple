@@ -3,7 +3,7 @@
  * Handles URL parameters and renders the game interface
  */
 import React, { useState, useEffect } from 'react';
-import GameInterface from './game/GameInterface';
+import GameInterface from './GameInterface';
 import './Game.css';
 
 const Game = () => {
