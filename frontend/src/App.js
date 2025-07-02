@@ -2,15 +2,13 @@ import React, { useState } from 'react';
 import EducatorSignup from './components/auth/EducatorSignup';
 import EducatorLogin from './components/auth/EducatorLogin';
 import Dashboard from './components/dashboard/Dashboard';
-import LoadingErrorWrapper from './components/common/LoadingErrorWrapper';
+import Game from './components/Game';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useEffect } from 'react';
 
 function AppContent() {
   const [currentView, setCurrentView] = useState('signup');
-  const [globalLoading, setGlobalLoading] = useState(false);
-  const [globalError, setGlobalError] = useState(null);
   const { isAuthenticated, isLoading } = useAuth();
 
   const handleLoginSuccess = () => {
@@ -22,23 +20,24 @@ function AppContent() {
   };
 
   useEffect(() => {
+    // Check if URL indicates game path (no auth required)
+    if (window.location.pathname === '/game') {
+      setCurrentView('game');
+      return;
+    }
+    
+    // For other routes, check authentication
     if (!isLoading) {
       if (isAuthenticated) {
-        setCurrentView("dashboard");
+        setCurrentView('dashboard');
       } else {
-        setCurrentView("login");
+        setCurrentView('login');
       }
     }
   }, [isAuthenticated, isLoading]);
   
   return (
-    <LoadingErrorWrapper 
-      isLoading={globalLoading} 
-      error={globalError}
-      onRetry={() => {
-        setGlobalError(null);
-      }}
-    >
+    <>
       {currentView === 'signup' && (
         <EducatorSignup 
           onSignupSuccess={handleSignupSuccess}
@@ -58,7 +57,11 @@ function AppContent() {
           <Dashboard />
         </ProtectedRoute>
       )}
-    </LoadingErrorWrapper>
+      
+      {currentView === 'game' && (
+        <Game />
+      )}
+    </>
   );
 }
 
