@@ -8,6 +8,14 @@ const ConfirmModalTitle = styled(Modal.Title)`
 
 const ConfirmModalBody = styled(Modal.Body)`
   font-size: 18px;
+  
+  strong {
+    word-wrap: break-word;
+    word-break: break-word;
+    line-height: 1.4;
+    display: inline-block;
+    max-width: 100%;
+  }
 `;
 
 const ConfirmModalFooter = styled(Modal.Footer)`
@@ -22,8 +30,17 @@ const ConfirmModalButton = styled(Button)`
 `;
 
 const ConfirmModal = ({ show, onHide, onConfirm, title, message, itemName }) => {
+  const needsLargeSize = itemName && itemName.length > 40;
+  const truncateTitle = (title, maxLength = 50) => {
+    return title && title.length > maxLength 
+      ? title.substring(0, maxLength) + '...' 
+      : title;
+  };
+  
+  const displayTitle = needsLargeSize ? truncateTitle(itemName, 60) : itemName;
+  
   return (
-    <Modal show={show} onHide={onHide} centered>
+    <Modal show={show} onHide={onHide} centered size={needsLargeSize ? "lg" : undefined}>
       <Modal.Header closeButton>
         <ConfirmModalTitle>{title}</ConfirmModalTitle>
       </Modal.Header>
@@ -32,7 +49,7 @@ const ConfirmModal = ({ show, onHide, onConfirm, title, message, itemName }) => 
         {itemName && (
           <>
             <br />
-            <strong>&quot;{itemName}&quot;</strong>?<br /><br />
+            <strong title={itemName}>&quot;{displayTitle}&quot;</strong>?<br /><br />
             This action can&apos;t be undone.
           </>
         )}
