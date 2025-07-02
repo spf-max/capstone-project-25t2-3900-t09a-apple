@@ -3,6 +3,7 @@ from typing import Optional
 
 class UserCreate(BaseModel):
     email: EmailStr
+    name: str
     password: str
 
 class UserLogin(BaseModel):
