@@ -245,28 +245,6 @@
   color: #4338ca;
 }
 
-.stat-type-badge {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 16px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.stat-type-badge.descriptive {
-  background-color: #e0e7ff;
-  color: #4338ca;
-}
-
-.stat-type-badge.inferential {
-  background-color: #fce7f3;
-  color: #be185d;
-}
-
-.stat-type-badge.probability {
-  background-color: #f3e8ff;
-  color: #7c3aed;
-}
 
 .level-badge {
   display: inline-flex;
@@ -567,30 +545,6 @@
   box-shadow: 0 2px 8px rgba(79, 162, 175, 0.25);
 }
 
-.coming-soon {
-  text-align: center;
-  padding: 80px 20px;
-  background: #f9fafb;
-  border-radius: 12px;
-  margin-top: 20px;
-}
-
-.coming-soon-icon {
-  font-size: 64px;
-  margin-bottom: 16px;
-}
-
-.coming-soon h3 {
-  font-size: 24px;
-  font-weight: 600;
-  color: #1f2937;
-  margin-bottom: 8px;
-}
-
-.coming-soon p {
-  font-size: 16px;
-  color: #6b7280;
-}
 
 @media (max-width: 1200px) {
   .action-button span {
@@ -759,4 +713,190 @@
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+/* Join Games Form - Enhanced Version */
+.join-form-section {
+  padding: 0;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.join-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-bottom: 32px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 10px;
+}
+
+.input-wrapper {
+  position: relative;
+}
+
+.field-input {
+  width: 100%;
+  padding: 16px 20px;
+  border: 2px solid #d1d5db;
+  border-radius: 12px;
+  font-size: 16px;
+  transition: all 0.2s ease;
+  background: white;
+  box-sizing: border-box;
+  height: 56px;
+}
+
+.field-input:focus {
+  outline: none;
+  border-color: #4FA2AF;
+  box-shadow: 0 0 0 4px rgba(79, 162, 175, 0.1);
+  transform: translateY(-1px);
+}
+
+.field-input.error {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.1);
+}
+
+.field-input:disabled {
+  background: #f9fafb;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.room-code-input {
+  font-family: 'SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', monospace;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  font-size: 18px;
+}
+
+.form-submit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.join-game-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 32px;
+  background: linear-gradient(135deg, #4FA2AF 0%, #3d8a96 100%);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  height: 60px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px 0 rgba(79, 162, 175, 0.25);
+}
+
+.join-game-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3d8a96 0%, #2d6973 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(79, 162, 175, 0.4);
+}
+
+.join-game-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 4px 14px 0 rgba(79, 162, 175, 0.25);
+}
+
+.join-game-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 0 4px 14px 0 rgba(79, 162, 175, 0.15);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+.error-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ef4444;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 8px;
+}
+
+.submit-error {
+  color: #ef4444;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-top: 8px;
+}
+
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .join-form-section {
+    max-width: none;
+  }
+  
+  .join-form-grid {
+    gap: 24px;
+  }
+  
+  .field-input {
+    padding: 14px 16px;
+    height: 52px;
+    font-size: 15px;
+  }
+  
+  .room-code-input {
+    font-size: 16px;
+    letter-spacing: 2px;
+  }
+  
+  .join-game-btn {
+    padding: 16px 24px;
+    height: 56px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .field-input {
+    padding: 12px 14px;
+    height: 48px;
+    font-size: 14px;
+  }
+  
+  .room-code-input {
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+  
+  .join-game-btn {
+    padding: 14px 20px;
+    height: 52px;
+    font-size: 14px;
+  }
 }

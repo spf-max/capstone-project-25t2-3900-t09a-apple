@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Home,
@@ -8,14 +8,17 @@ import {
   LogOut,
   Eye,
   Share2,
-  BarChart,
   ToggleLeft,
   ToggleRight,
   Edit2,
   Trash2,
   MoreHorizontal,
-  ChevronDown,
-  Users
+  Users,
+  Key,
+  Loader2,
+  AlertCircle,
+  Play,
+  BarChart
 } from 'lucide-react';
 import './Dashboard.css';
 
@@ -31,31 +34,45 @@ import { useAuth } from '../../contexts/AuthContext';
 const Dashboard = () => {
   const { logout, user } = useAuth();
   
+  // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {
     return title.length > maxLength 
       ? title.substring(0, maxLength) + '...' 
       : title;
   };
+  // Main view state management
   const [activeView, setActiveView] = useState('active-games');
   const [selectedTemplate, setSelectedTemplate] = useState(null);
+  
+  // Room/game data management
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  // Modal states for game deletion
   const [gameToDelete, setGameToDelete] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [editingRoom, setEditingRoom] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 300, left: 500 });
-  const dropdownRef = useRef(null);
   
-
+  
+  // Join Games form states for student access
+  const [joinForm, setJoinForm] = useState({
+    studentName: '',
+    roomCode: ''
+  });
+  const [joinErrors, setJoinErrors] = useState({});
+  const [isJoining, setIsJoining] = useState(false);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 300, left: 500 });
+  // Fetch all rooms/games from the API
   const loadRooms = async () => {
     setIsLoading(true);
     setError(null);
     try {
       const data = await api.fetchRooms();
+      // Transform API data to match component state structure
       setRooms(data.map(r => ({
         id: r.id.toString(),
         title: r.name,
@@ -72,42 +89,29 @@ const Dashboard = () => {
     }
   };
 
+  // Load rooms on component mount
   useEffect(() => {
     loadRooms();
   }, []);
 
 
 
-  // useEffect(() => {
-  //   const handleClickOutside = (event) => {
-  //     const isDropdownClick = event.target.closest('.dropdown-menu') || 
-  //                            event.target.closest('[data-dropdown]');
-  //     
-  //     const isMoreButtonClick = event.target.closest('.dropdown-container');
-  //     
-  //     if (!isMoreButtonClick && !isDropdownClick) {
-  //       setOpenDropdown(null);
-  //     }
-  //   };
 
-  //   document.addEventListener('mousedown', handleClickOutside);
-  //   return () => {
-  //     document.removeEventListener('mousedown', handleClickOutside);
-  //   };
-  // }, []);
-
+  // Retry loading rooms after an error
   const handleRetry = () => {
     loadRooms();
   };
 
+  // Toggle room active/inactive status
   const toggleRoomActive = async (roomId) => {
     try {
       const room = rooms.find(r => r.id === roomId);
       const newStatus = !room.isActive;
       
-      // Update the room status via API
+      // Update the room status via API (currently commented out)
       // await api.updateRoomStatus(roomId, newStatus);
       
+      // Update local state to reflect the change
       setRooms(prevRooms =>
         prevRooms.map(room =>
           room.id === roomId
@@ -120,17 +124,21 @@ const Dashboard = () => {
     }
   };
 
+  // Handle user logout
   const handleLogout = () => {
     logout();
     window.location.reload();
   };
 
+  // Handle template selection for creating new games
   const handleTemplateSelect = (template) => {
     setSelectedTemplate(template);
     setActiveView('create-form');
   };
 
+  // Handle new game creation
   const handleCreateGame = (gameData) => {
+    // Add the new game to the rooms list
     setRooms(prev => [
       ...prev,
       {
@@ -186,10 +194,12 @@ const Dashboard = () => {
     setShowDeleteModal(false);
   };
 
+  // Toggle dropdown menu for room actions
   const toggleDropdown = (roomId) => {
     setOpenDropdown(openDropdown === roomId ? null : roomId);
   };
 
+  // Handle dropdown menu actions (results, share, delete)
   const handleDropdownAction = (action, room) => {
     setOpenDropdown(null);
     
@@ -210,6 +220,97 @@ const Dashboard = () => {
     }
   };
 
+  // Validate Join Games form input
+  const validateJoinForm = () => {
+    const errors = {};
+    
+    // Validate student name
+    if (!joinForm.studentName.trim()) {
+      errors.studentName = 'Student name is required';
+    }
+    
+    // Validate room code format and length
+    if (!joinForm.roomCode.trim()) {
+      errors.roomCode = 'Room code is required';
+    } else if (joinForm.roomCode.length !== 4) {
+      errors.roomCode = 'Room code must be exactly 4 characters';
+    } else if (!/^[A-Z0-9]{4}$/.test(joinForm.roomCode)) {
+      errors.roomCode = 'Room code must contain only letters and numbers';
+    }
+    
+    setJoinErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  // Handle input changes in Join Games form
+  const handleJoinInputChange = (field, value) => {
+    let processedValue = value;
+    
+    if (field === 'roomCode') {
+      // Auto uppercase and filter to only letters/numbers, max 4 characters
+      processedValue = value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    }
+    
+    setJoinForm(prev => ({
+      ...prev,
+      [field]: processedValue
+    }));
+    
+    // Clear error when user starts typing
+    if (joinErrors[field]) {
+      setJoinErrors(prev => ({
+        ...prev,
+        [field]: ''
+      }));
+    }
+  };
+
+  const handleJoinSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!validateJoinForm()) {
+      return;
+    }
+    
+    setIsJoining(true);
+    
+    try {
+      // Simulate API call to validate PIN
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Here you would normally call your join room API to validate the PIN
+      
+      // Open fullscreen game in new window
+      const gameUrl = `/game?room=${joinForm.roomCode}&name=${encodeURIComponent(joinForm.studentName)}`;
+      window.open(gameUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
+      
+      setSuccessMessage(`Game opened in new window for room ${joinForm.roomCode}!`);
+      setShowSuccessModal(true);
+      
+      // Reset form
+      setJoinForm({ studentName: '', roomCode: '' });
+      
+    } catch (error) {
+      setJoinErrors({ submit: 'Invalid PIN or room not available. Please try again.' });
+    } finally {
+      setIsJoining(false);
+    }
+  };
+
+  const handleKeyPress = (e, field) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (field === 'studentName' && joinForm.studentName.trim()) {
+        // Focus room code input
+        document.querySelector('.room-code-input')?.focus();
+      } else if (field === 'roomCode' && joinForm.roomCode.trim()) {
+        // Submit form
+        handleJoinSubmit(e);
+      }
+    }
+  };
+
+
   const menuItems = [
     { icon: Home, label: 'Active Games', id: 'active-games' },
     { icon: BarChart3, label: 'All Games', id: 'games' },
@@ -222,7 +323,9 @@ const Dashboard = () => {
     <div className="dashboard-container">
       <div className="dashboard-card">
         <div className="dashboard-layout">
+          {/* Left sidebar with user info and navigation */}
           <div className="sidebar">
+            {/* User profile section */}
             <div className="user-info">
               <div 
                 className="user-avatar"
@@ -244,6 +347,7 @@ const Dashboard = () => {
               <p className="user-level">LV 1</p>
             </div>
 
+            {/* Navigation menu */}
             <nav className="menu-nav">
               {menuItems.map((item) => {
                 const Icon = item.icon;
@@ -582,6 +686,129 @@ const Dashboard = () => {
                 selectedTemplate={selectedTemplate}
               />
             )}
+
+            {activeView === 'join-games' && (
+              <div>
+                <h1 className="page-title">Join Games</h1>
+                <p className="page-subtitle">Enter your name and PIN code to join an escape room game</p>
+                
+                <div className="games-table-container">
+                  <form onSubmit={handleJoinSubmit} className="join-form-section">
+                    <div className="join-form-grid">
+                      <div className="form-field">
+                        <label className="field-label">
+                          <Users size={18} />
+                          Student Name
+                        </label>
+                        <div className="input-wrapper">
+                          <input
+                            type="text"
+                            placeholder="Enter student name"
+                            className={`field-input ${joinErrors.studentName ? 'error' : ''}`}
+                            value={joinForm.studentName}
+                            onChange={(e) => handleJoinInputChange('studentName', e.target.value)}
+                            onKeyPress={(e) => handleKeyPress(e, 'studentName')}
+                            disabled={isJoining}
+                          />
+                          {joinErrors.studentName && (
+                            <div className="error-message">
+                              <AlertCircle size={14} />
+                              {joinErrors.studentName}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <div className="form-field">
+                        <label className="field-label">
+                          <Key size={18} />
+                          4-Digit PIN
+                        </label>
+                        <div className="input-wrapper">
+                          <input
+                            type="text"
+                            placeholder="••••"
+                            className={`field-input room-code-input ${joinErrors.roomCode ? 'error' : ''}`}
+                            value={joinForm.roomCode}
+                            onChange={(e) => handleJoinInputChange('roomCode', e.target.value)}
+                            onKeyPress={(e) => handleKeyPress(e, 'roomCode')}
+                            maxLength={4}
+                            disabled={isJoining}
+                          />
+                          {joinErrors.roomCode && (
+                            <div className="error-message">
+                              <AlertCircle size={14} />
+                              {joinErrors.roomCode}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <div className="form-submit">
+                        <button 
+                          type="submit" 
+                          className="join-game-btn"
+                          disabled={isJoining || !joinForm.studentName.trim() || !joinForm.roomCode.trim()}
+                        >
+                          {isJoining ? (
+                            <>
+                              <Loader2 size={18} className="spinning" />
+                              Joining Game...
+                            </>
+                          ) : (
+                            <>
+                              <Play size={18} />
+                              Join Game
+                            </>
+                          )}
+                        </button>
+                        
+                        {joinErrors.submit && (
+                          <div className="error-message submit-error">
+                            <AlertCircle size={14} />
+                            {joinErrors.submit}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div style={{
+                      background: '#f7fafc',
+                      borderRadius: '12px',
+                      padding: '20px',
+                      marginTop: '24px',
+                      borderLeft: '4px solid #667eea'
+                    }}>
+                      <h3 style={{
+                        fontSize: '16px',
+                        fontWeight: '600',
+                        color: '#2d3748',
+                        margin: '0 0 12px 0'
+                      }}>
+                        How to Join:
+                      </h3>
+                      <ol style={{
+                        margin: '0',
+                        paddingLeft: '20px',
+                        color: '#4a5568'
+                      }}>
+                        <li style={{ marginBottom: '6px', fontSize: '14px', lineHeight: '1.4' }}>
+                          Enter your name as you'd like it displayed in the game
+                        </li>
+                        <li style={{ marginBottom: '6px', fontSize: '14px', lineHeight: '1.4' }}>
+                          Ask your educator for the 4-digit PIN code
+                        </li>
+                        <li style={{ marginBottom: '6px', fontSize: '14px', lineHeight: '1.4' }}>
+                          Click "Join Game" to enter the escape room
+                        </li>
+                      </ol>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+
 
             {activeView === 'settings' && (
               <SettingPage />
