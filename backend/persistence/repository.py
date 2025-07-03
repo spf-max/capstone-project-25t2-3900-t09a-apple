@@ -7,14 +7,14 @@ class UserRepository:
     def __init__(self, db: Session):
         self.db = db
     
-    def get_user_by_email(self, email: str):
-        return self.db.query(User).filter(User.email == email).first()
+    def get_user_by_email(self, db: Session, email: str):
+        return db.query(User).filter(User.email == email).first()
     
-    def create_user(self, email: str, password: str, name: str):
+    def create_user(self, db: Session, email: str, password: str, name: str):
         user = User(email=email, name=name, password=password)
-        self.db.add(user)
-        self.db.commit()
-        self.db.refresh(user)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
         return user
     
 def get_db():

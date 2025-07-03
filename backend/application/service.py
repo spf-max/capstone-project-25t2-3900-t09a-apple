@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from backend.persistence.repository import TaskRepository, UserRepository, get_user_repository
-from backend.application.schemas import UserCreate
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
@@ -42,23 +42,51 @@ class UserService:
     def __init__(self, repo: UserRepository):
         self.repo = repo
     
-    def register_user(self, user: UserCreate):
-        existing_user = self.repo.get_user_by_email(user.email)
+    def register_user(self, db: Session, user: UserCreate):
+        existing_user = self.repo.get_user_by_email(db, user.email)
         if existing_user:
             raise ValueError("Email already registered")
-        new_user = self.repo.create_user(user.email, user.password, user.name)
+        new_user = self.repo.create_user(db, user.email, user.password, user.name)
         token = create_access_token(data={"sub": user.email})
         return {"user": new_user, "access_token": token}
 
-    def authenticate_user(self, email: str, password: str):
-        user = self.repo.get_user_by_email(email)
+    def authenticate_user(self, db: Session, email: str, password: str):
+        user = self.repo.get_user_by_email(db, email)
         if not user or password != user.password:
             return None
         return create_access_token({"sub": user.email})
 
+    # update user name
+    def update_profile(self, db: Session, email: str, update: UserUpdate):
+        user = self.repo.get_user_by_email(db, email)
+        
+        if update.email and update.email != user.email:
+            if user:
+                raise HTTPException(status_code=400, detail="Email already in use")
+            user.email = update.email
+
+        if update.name:
+            user.name = update.name
+        
+        db.commit()
+        db.refresh(user)
+        return user
+    
+    # change user password given the correct old password
+    def change_password(self, db: Session, email: str, password_data: PasswordChange):
+        user = self.repo.get_user_by_email(db, email)
+        if password_data.old_password != user.password:
+            raise HTTPException(status_code=400, detail="Old password is incorrect")
+        
+        user.password = password_data.new_password
+        db.commit()
+        db.refresh(user)
+        return {"message": "Password updated successfully"}
+
+
 def get_user_service(repo: UserRepository = Depends(get_user_repository)):
     return UserService(repo)
-
+    
 # Business logic
 class TaskService:
     def __init__(self, db: Session):
@@ -67,4 +95,5 @@ class TaskService:
     def create_task(self, task_data: TaskCreate) -> TaskResponse:
         task = self.repo.create_task(task_data)
         return TaskResponse.from_orm(task)
-        
+
+  
