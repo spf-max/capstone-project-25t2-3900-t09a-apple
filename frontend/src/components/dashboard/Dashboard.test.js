@@ -24,11 +24,15 @@ describe('Dashboard', () => {
       </AuthProvider>
     );
     
+    // Check user info
     expect(screen.getByText('test@example.com')).toBeInTheDocument();
     expect(screen.getByText('LV 1')).toBeInTheDocument();
-    expect(screen.getByText('Game List')).toBeInTheDocument();
-    expect(screen.getByText('Create Games')).toBeInTheDocument();
+    
+    // Check navigation menu items (use getAllByText since some appear multiple times)
+    expect(screen.getAllByText('Active Games').length).toBeGreaterThan(0);
+    expect(screen.getByText('All Games')).toBeInTheDocument();
     expect(screen.getByText('Join Games')).toBeInTheDocument();
+    expect(screen.getByText('Create Games')).toBeInTheDocument();
     expect(screen.getByText('Setting')).toBeInTheDocument();
     expect(screen.getByText('Logout')).toBeInTheDocument();
   });
