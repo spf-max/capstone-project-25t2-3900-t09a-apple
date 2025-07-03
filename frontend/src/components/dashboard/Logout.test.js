@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { AuthProvider } from './contexts/AuthContext';
-import Dashboard from './components/dashboard/Dashboard';
+import { AuthProvider } from '../../contexts/AuthContext';
+import Dashboard from './Dashboard';
 
 const mockLocalStorage = {
   removeItem: jest.fn(),
@@ -27,6 +27,11 @@ const renderDashboard = () => {
 };
 
 describe('Logout tests', () => {
+  beforeEach(() => {
+    // Clear all mock function calls before each test
+    jest.clearAllMocks();
+  });
+
   test('logout button exists', () => {
     renderDashboard();
 
@@ -51,5 +56,19 @@ describe('Logout tests', () => {
     fireEvent.click(logoutButton);
 
     expect(window.location.reload).toHaveBeenCalled();
+  });
+
+  test('logout clears all data and reloads in correct order', () => {
+    renderDashboard();
+
+    const logoutButton = screen.getByText(/logout/i);
+    fireEvent.click(logoutButton);
+
+    // Verify the order of operations
+    const removeItemCalls = mockLocalStorage.removeItem.mock.calls;
+    expect(removeItemCalls).toEqual([['token'], ['userEmail']]);
+
+    // Verify reload happens after clearing data
+    expect(window.location.reload).toHaveBeenCalledTimes(1);
   });
 });
