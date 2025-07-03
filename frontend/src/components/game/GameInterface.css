@@ -1,66 +1,195 @@
 .game-interface {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 20px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-.game-container {
-  max-width: 700px;
-  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  background: #0f0f0f;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
 }
 
 /* Game Header */
 .game-header {
-  background: rgba(255, 255, 255, 0.95);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 80px;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.7) 70%,
+    transparent 100%
+  );
   backdrop-filter: blur(10px);
-  border-radius: 16px;
-  padding: 20px 24px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  z-index: 1000;
+  transition: opacity 0.3s ease;
+}
+
+.player-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: white;
 }
 
 .player-info h2 {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
-  color: #1a202c;
-  margin: 0 0 4px 0;
+  margin: 0;
+  color: white;
 }
 
 .room-code {
-  font-size: 14px;
-  color: #6b7280;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
   font-weight: 500;
 }
 
-/* Game Footer */
-.game-footer {
+.game-status {
   display: flex;
+  align-items: center;
+  gap: 24px;
+  color: white;
+}
+
+.current-scene {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 8px 12px;
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.current-scene span {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.progress-container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.progress-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.progress-bar {
+  width: 120px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+
+.clues-counter {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(245, 158, 11, 0.2);
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+/* Game Content */
+.game-content {
+  flex: 1;
+  position: relative;
+  width: 100%;
+  height: calc(100% - 80px);
+  margin-top: 80px;
+}
+
+.game-scene {
+  width: 100%;
+  height: 100%;
+}
+
+/* Game Navigation */
+.game-navigation {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.7) 70%,
+    transparent 100%
+  );
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
   justify-content: center;
+  padding: 0 24px;
+  z-index: 1000;
+}
+
+.nav-hint {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.nav-hint p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Effects Overlay */
+.effects-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 9999;
 }
 
 .leave-game-btn {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 16px 32px;
+  padding: 10px 20px;
   background: #e53e3e;
   color: white;
   border: none;
-  border-radius: 12px;
-  font-size: 16px;
+  border-radius: 8px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(229, 62, 62, 0.3);
 }
 
 .leave-game-btn:hover {
   background: #c53030;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(229, 62, 62, 0.3);
+  border-color: rgba(197, 48, 48, 0.5);
 }
 
 /* Leave Dialog */
@@ -70,12 +199,12 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 10000;
   animation: fadeIn 0.2s ease-out;
 }
 
@@ -171,6 +300,7 @@
   border-color: #c53030;
 }
 
+/* Animations */
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -187,10 +317,62 @@
   }
 }
 
+@keyframes progressGlow {
+  0%, 100% {
+    box-shadow: 0 0 5px rgba(16, 185, 129, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 15px rgba(16, 185, 129, 0.6);
+  }
+}
+
+.progress-fill {
+  animation: progressGlow 2s ease-in-out infinite;
+}
+
+/* Auto-hide header and navigation on hover */
+.game-interface:not(:hover) .game-header {
+  opacity: 0.7;
+}
+
+.game-interface:not(:hover) .game-navigation {
+  opacity: 0.7;
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
-  .game-interface {
-    padding: 16px;
+  .game-header {
+    height: 70px;
+    padding: 0 16px;
+  }
+  
+  .game-content {
+    height: calc(100% - 70px);
+    margin-top: 70px;
+  }
+  
+  .game-status {
+    gap: 16px;
+  }
+  
+  .progress-container {
+    min-width: 100px;
+  }
+  
+  .progress-bar {
+    width: 100px;
+  }
+  
+  .current-scene span {
+    font-size: 12px;
+  }
+  
+  .player-info h2 {
+    font-size: 16px;
+  }
+  
+  .room-code {
+    font-size: 11px;
   }
 
   .dialog-content {
@@ -216,8 +398,77 @@
 }
 
 @media (max-width: 480px) {
+  .game-header {
+    height: 60px;
+    padding: 0 12px;
+  }
+  
+  .game-content {
+    height: calc(100% - 60px);
+    margin-top: 60px;
+  }
+  
+  .game-status {
+    gap: 12px;
+  }
+  
+  .current-scene {
+    padding: 6px 10px;
+  }
+  
+  .progress-container {
+    min-width: 80px;
+  }
+  
+  .progress-bar {
+    width: 80px;
+    height: 4px;
+  }
+  
+  .clues-counter {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  
   .leave-game-btn {
-    padding: 14px 24px;
-    font-size: 14px;
+    padding: 8px 16px;
+    font-size: 12px;
+  }
+  
+  .nav-hint p {
+    font-size: 12px;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .game-header,
+  .game-navigation,
+  .progress-fill,
+  .leave-game-btn {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .game-header {
+    background: rgba(0, 0, 0, 0.95);
+    border-bottom: 2px solid #ffffff;
+  }
+  
+  .game-navigation {
+    background: rgba(0, 0, 0, 0.95);
+    border-top: 2px solid #ffffff;
+  }
+  
+  .current-scene,
+  .clues-counter {
+    border-width: 2px;
+  }
+  
+  .progress-bar {
+    border: 1px solid #ffffff;
   }
 }
