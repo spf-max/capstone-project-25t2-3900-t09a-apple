@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LogOut, X, Eye, Lightbulb, ArrowLeft, ArrowRight } from 'lucide-react';
+import { LogOut, X, Eye, Lightbulb, ArrowLeft, ArrowRight, Volume2, VolumeX, RotateCcw, Settings, Maximize } from 'lucide-react';
 import GameViewport from './GameViewport';
 import HotspotSystem from './HotspotSystem';
 import NavigationTransition, { SceneTransition, LoadingTransition } from './NavigationTransition';
@@ -17,10 +17,25 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [inventory, setInventory] = useState([]);
   const [discoveredClues, setDiscoveredClues] = useState([]);
   const [gameProgress, setGameProgress] = useState(0);
+  const [solvedPuzzles, setSolvedPuzzles] = useState([]);
+  const [canEscape, setCanEscape] = useState(false);
+  
+  // Interaction modal state
+  const [showModal, setShowModal] = useState(false);
+  const [modalContent, setModalContent] = useState({ type: '', title: '', content: '', hotspot: null });
+  const [showEscapeModal, setShowEscapeModal] = useState(false);
   
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
   const [clickPosition, setClickPosition] = useState({ x: 0, y: 0 });
+  
+  // Control states
+  const [audioEnabled, setAudioEnabled] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  
+  // Development mode state - disabled
+  // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
+  // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
   
   // Sample game scenes and hotspots
   const gameScenes = {
@@ -29,11 +44,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       name: 'Laboratory Entrance',
       image: '/images/escape-room/Lab1.png',
       hotspots: [
-        { id: 'door1', x: 75, y: 40, width: 15, height: 30, type: 'navigation', tooltip: 'Enter Main Laboratory', action: 'navigate', target: 'room2' },
-        { id: 'computer1', x: 20, y: 50, width: 12, height: 15, type: 'interactive', tooltip: 'Laboratory Computer', action: 'interact' },
-        { id: 'board1', x: 45, y: 25, width: 20, height: 20, type: 'clue', tooltip: 'Research Board', action: 'clue' },
-        { id: 'cabinet1', x: 10, y: 65, width: 10, height: 20, type: 'puzzle', tooltip: 'Locked Cabinet', action: 'puzzle' },
-        { id: 'equipment1', x: 85, y: 60, width: 10, height: 15, type: 'interactive', tooltip: 'Lab Equipment', action: 'interact' }
+        { id: 'hotspot_1751508376403', x: 54.8, y: 40.4, width: 6.2, height: 10.4, type: 'navigation', tooltip: 'Enter to main laboratory', action: 'navigate', target: 'room2' },
+        { id: 'hotspot_1751508427706', x: 31, y: 74.1, width: 5.6, height: 7.3, type: 'puzzle', tooltip: 'Coffer', action: 'puzzle' },
+        { id: 'hotspot_1751508460183', x: 4.2, y: 37, width: 6.2, height: 9.4, type: 'clue', tooltip: 'Bookshelf', action: 'clue' },
+        { id: 'hotspot_1751508499801', x: 70.7, y: 41.1, width: 6.1, height: 7.3, type: 'puzzle', tooltip: 'Password lock', action: 'puzzle' },
+        { id: 'hotspot_1751508537995', x: 16.1, y: 49.1, width: 2.9, height: 4.3, type: 'interactive', tooltip: 'Blood stains', action: 'interact' },
+        { id: 'hotspot_1751508569646', x: 74.8, y: 23.2, width: 4.3, height: 5.5, type: 'interactive', tooltip: 'Clock', action: 'interact' },
+        { id: 'hotspot_1751508586437', x: 80.7, y: 63.5, width: 6.6, height: 9.1, type: 'interactive', tooltip: 'Experimental instruments', action: 'interact' }
       ]
     },
     room2: {
@@ -41,12 +58,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       name: 'Main Laboratory',
       image: '/images/escape-room/Lab2.png',
       hotspots: [
-        { id: 'door2', x: 10, y: 40, width: 15, height: 30, type: 'navigation', tooltip: 'Return to Entrance', action: 'navigate', target: 'room1' },
-        { id: 'microscope1', x: 60, y: 55, width: 10, height: 12, type: 'interactive', tooltip: 'Examine Microscope', action: 'interact' },
-        { id: 'chemicals1', x: 35, y: 50, width: 15, height: 10, type: 'puzzle', tooltip: 'Chemical Puzzle', action: 'puzzle' },
-        { id: 'notebook1', x: 50, y: 65, width: 8, height: 6, type: 'clue', tooltip: 'Research Notebook', action: 'clue' },
-        { id: 'safe1', x: 80, y: 35, width: 12, height: 15, type: 'puzzle', tooltip: 'Laboratory Safe', action: 'puzzle' },
-        { id: 'poster1', x: 25, y: 20, width: 15, height: 20, type: 'clue', tooltip: 'Scientific Poster', action: 'clue' }
+        { id: 'hotspot_1751509196232', x: 2.9, y: 83.1, width: 10.9, height: 15.9, type: 'navigation', tooltip: 'Return to entrance', action: 'navigate', target: 'room1' },
+        { id: 'hotspot_1751509210962', x: 11, y: 30.4, width: 6.4, height: 7.4, type: 'clue', tooltip: 'Poster', action: 'clue' },
+        { id: 'hotspot_1751509222410', x: 16.7, y: 71.7, width: 6.6, height: 4.5, type: 'clue', tooltip: 'Book', action: 'clue' },
+        { id: 'hotspot_1751509232871', x: 36.7, y: 47.6, width: 4.4, height: 6.5, type: 'escape', tooltip: 'Escape', action: 'escape' },
+        { id: 'hotspot_1751509285379', x: 62.7, y: 55.4, width: 6.1, height: 8.2, type: 'interactive', tooltip: 'Computer', action: 'interact' },
+        { id: 'hotspot_1751509306662', x: 81.5, y: 33.6, width: 5.6, height: 7.3, type: 'puzzle', tooltip: 'Password Lock', action: 'puzzle' },
+        { id: 'hotspot_1751509321202', x: 86.8, y: 81.7, width: 5.8, height: 7.6, type: 'puzzle', tooltip: 'Confidential documents', action: 'puzzle' }
       ]
     }
   };
@@ -100,6 +118,9 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       case 'interact':
         handleInteraction(hotspot);
         break;
+      case 'escape':
+        handleEscape();
+        break;
       default:
         break;
     }
@@ -127,26 +148,45 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         setCurrentScene(targetScene);
         setIsLoading(false);
         setIsTransitioning(false);
-        
-        // Add floating text feedback
-        addFloatingText('Moved to ' + gameScenes[targetScene].name, 'info');
       }, 1500);
     }
   };
   
   // Handle puzzle interactions
   const handlePuzzle = (hotspot) => {
-    addFloatingText('Puzzle Found!', 'success');
-    // Add to discovered clues if not already found
+    // Show puzzle modal based on hotspot ID
+    const puzzleContent = getPuzzleContent(hotspot.id);
+    setModalContent({
+      type: 'puzzle',
+      title: puzzleContent.title,
+      content: puzzleContent.content,
+      hotspot: hotspot
+    });
+    setShowModal(true);
+    
+    // Add to solved puzzles and discovered clues if not already found
     if (!discoveredClues.includes(hotspot.id)) {
       setDiscoveredClues(prev => [...prev, hotspot.id]);
+      setSolvedPuzzles(prev => [...prev, hotspot.id]);
       setGameProgress(prev => Math.min(100, prev + 20));
+      
+      // Check if all puzzles are solved to enable escape
+      checkEscapeCondition([...solvedPuzzles, hotspot.id]);
     }
   };
   
   // Handle clue discoveries
   const handleClue = (hotspot) => {
-    addFloatingText('Clue Discovered!', 'warning');
+    // Show clue modal based on hotspot ID
+    const clueContent = getClueContent(hotspot.id);
+    setModalContent({
+      type: 'clue',
+      title: clueContent.title,
+      content: clueContent.content,
+      hotspot: hotspot
+    });
+    setShowModal(true);
+    
     if (!discoveredClues.includes(hotspot.id)) {
       setDiscoveredClues(prev => [...prev, hotspot.id]);
       setGameProgress(prev => Math.min(100, prev + 15));
@@ -155,12 +195,18 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   
   // Handle general interactions
   const handleInteraction = (hotspot) => {
-    addFloatingText('Examining...', 'info');
-    // Simulate interaction outcome
-    setTimeout(() => {
-      addFloatingText('Investigation Complete', 'success');
-      setGameProgress(prev => Math.min(100, prev + 10));
-    }, 1000);
+    // Show interaction modal based on hotspot ID
+    const interactionContent = getInteractionContent(hotspot.id);
+    setModalContent({
+      type: 'interactive',
+      title: interactionContent.title,
+      content: interactionContent.content,
+      hotspot: hotspot
+    });
+    setShowModal(true);
+    
+    // Update progress
+    setGameProgress(prev => Math.min(100, prev + 10));
   };
   
   // Add floating text effect
@@ -179,6 +225,163 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     }, 2000);
   };
   
+  // Check if all puzzles are solved to enable escape
+  const checkEscapeCondition = (currentSolvedPuzzles) => {
+    const totalPuzzles = [
+      'hotspot_1751508427706', // Coffer (Lab1)
+      'hotspot_1751508499801', // Password lock (Lab1)
+      'hotspot_1751509306662', // Advanced Security Lock (Lab2)
+      'hotspot_1751509321202'  // Classified Document Safe (Lab2)
+    ]; // All puzzle IDs
+    const allSolved = totalPuzzles.every(puzzleId => currentSolvedPuzzles.includes(puzzleId));
+    setCanEscape(allSolved);
+  };
+  
+  // Handle escape attempt
+  const handleEscape = () => {
+    if (canEscape) {
+      setShowEscapeModal(true);
+    } else {
+      setModalContent({
+        type: 'escape_denied',
+        title: '🚪 Emergency Exit Locked',
+        content: 'The emergency exit is locked with a complex security system. You need to solve all the laboratory puzzles to unlock it.\n\nRequired:\n• Solve the Coffer puzzle (Lab1)\n• Solve the Password Lock puzzle (Lab1)\n• Solve the Advanced Security Lock puzzle (Lab2)\n• Solve the Classified Document Safe puzzle (Lab2)\n\nOnly then will the exit door unlock.',
+        hotspot: null
+      });
+      setShowModal(true);
+    }
+  };
+  
+  // Handle successful escape
+  const handleSuccessfulEscape = () => {
+    setShowEscapeModal(false);
+    // You could redirect to a victory page or show a victory screen
+    alert('🎉 Congratulations! You have successfully escaped the laboratory!');
+    window.close(); // Close the game window
+  };
+  
+  // Control handlers
+  const toggleAudio = () => {
+    setAudioEnabled(!audioEnabled);
+  };
+  
+  const resetView = () => {
+    // Reset any view transformations
+    window.location.reload();
+  };
+  
+  const openSettings = () => {
+    // Could open a settings modal in the future
+    alert('Settings panel - coming soon!');
+  };
+  
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch (error) {
+      console.warn('Fullscreen not supported:', error);
+    }
+  };
+  
+  // Listen for fullscreen changes
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+  
+  // Get puzzle content based on hotspot ID
+  const getPuzzleContent = (hotspotId) => {
+    const puzzles = {
+      // Lab1 puzzles
+      hotspot_1751508427706: {
+        title: '💰 Mysterious Coffer',
+        content: 'An old wooden coffer with intricate carvings. There\'s a 4-digit combination lock on the front. The wood seems to tell a story of past experiments and discoveries.\n\nYou notice some symbols carved around the lock that match those you\'ve seen elsewhere in the laboratory.\n\nHint: Look for clues about important numbers in this room.'
+      },
+      hotspot_1751508499801: {
+        title: '🔐 Electronic Password Lock',
+        content: 'A modern digital lock with a keypad showing numbers 0-9. The display reads "ENTER 4-DIGIT CODE".\n\nThere are some scratches around certain numbers, suggesting they\'ve been pressed frequently. The lock appears to control access to something important.\n\nHint: Time might be the key to unlocking this.'
+      },
+      // Lab2 puzzles
+      hotspot_1751509306662: {
+        title: '🔐 Advanced Security Lock',
+        content: 'A sophisticated electronic lock with biometric scanner and keypad. The display shows multiple security protocols are active.\n\nYou notice several access attempts have been made recently. The screen displays: "ENTER 4-DIGIT CODE" followed by "BIOMETRIC SCAN REQUIRED".\n\nHint: This lock seems connected to the main laboratory systems.'
+      },
+      hotspot_1751509321202: {
+        title: '📁 Classified Document Safe',
+        content: 'A heavy-duty document safe containing what appears to be highly classified research files. The lock mechanism is complex with multiple tumblers.\n\nThrough a small viewing window, you can see folders marked "TOP SECRET" and "PROJECT GENESIS".\n\nHint: The combination might be related to significant dates in scientific history.'
+      }
+    };
+    
+    return puzzles[hotspotId] || {
+      title: '🧩 Unknown Puzzle',
+      content: 'Something seems to be hidden here, but more information is needed to solve it.'
+    };
+  };
+  
+  // Get clue content based on hotspot ID
+  const getClueContent = (hotspotId) => {
+    const clues = {
+      // Lab1 clues
+      hotspot_1751508460183: {
+        title: '📚 Ancient Bookshelf',
+        content: 'A tall bookshelf filled with old scientific journals and research papers. As you examine the books, you notice a particular journal is slightly pulled out.\n\nOpening it, you find a handwritten note:\n\n"The old coffer holds secrets from 1953 - the year this laboratory was founded."\n"The modern lock responds to the current time - check the clock for hints."\n\nSome numbers are circled: 1, 9, 5, 3'
+      },
+      // Lab2 clues
+      hotspot_1751509210962: {
+        title: '📊 Research Progress Poster',
+        content: 'A detailed poster showing the laboratory\'s research timeline and achievements:\n\n"PROJECT GENESIS - TIMELINE"\n1953: Laboratory establishment\n1967: First breakthrough\n1982: Major discovery\n2001: Final protocol\n\nAt the bottom: "Security codes based on milestone years. Advanced lock: 1982, Document safe: 2001"'
+      },
+      hotspot_1751509222410: {
+        title: '📚 Research Manual',
+        content: 'A thick research manual titled "Laboratory Security Protocols". Flipping through the pages, you find important information:\n\n"Emergency procedures require all security systems to be disengaged before escape protocols can be activated."\n\n"Biometric locks respond to milestone year codes."\n"Document safes use reverse chronological sequences."\n\nA bookmark points to: "Escape route activation: ALL LOCKS MUST BE OPENED"'
+      }
+    };
+    
+    return clues[hotspotId] || {
+      title: '🔍 Mysterious Clue',
+      content: 'There\'s some interesting information here, but careful observation is needed to understand its meaning.'
+    };
+  };
+  
+  // Get interaction content based on hotspot ID
+  const getInteractionContent = (hotspotId) => {
+    const interactions = {
+      // Lab1 interactions
+      hotspot_1751508537995: {
+        title: '🩸 Blood Stains',
+        content: 'Dark red stains on the floor, now dried and old. They seem to tell a story of some past incident in this laboratory.\n\nExamining them closer, you notice they lead toward the coffer area. Whatever happened here might be connected to the secrets hidden in this room.\n\nThe stains appear to be several years old, possibly from the same time period as the laboratory\'s founding.'
+      },
+      hotspot_1751508569646: {
+        title: '🕐 Laboratory Clock',
+        content: 'An old mechanical clock mounted on the wall. The time shows 12:47.\n\nInterestingly, the clock seems to have stopped at this exact time. There are some scratches around the clock face, and you notice the numbers 1, 2, 4, 7 are slightly more worn than the others.\n\nA small note attached reads: "Time stands still at the moment of discovery."'
+      },
+      hotspot_1751508586437: {
+        title: '⚗️ Experimental Instruments',
+        content: 'A collection of vintage scientific instruments including beakers, test tubes, and measuring devices. Most appear to be from the 1950s era.\n\nThe instruments are well-maintained despite their age. Some have residue from old experiments, suggesting they were used for important research.\n\nA small tag reads: "Property of Dr. Watson - Est. 1953"'
+      },
+      // Lab2 interactions
+      hotspot_1751509285379: {
+        title: '💻 Main Laboratory Computer',
+        content: 'The central computer system for the entire laboratory. Multiple monitors display various systems:\n\nSecurity Status: ACTIVE\nEscape Protocol: LOCKED\nSystems Online: 4/6\n\nA warning message flashes: "All security locks must be disengaged before emergency protocols can be activated."\n\nThe system shows that 2 security locks are still engaged.'
+      }
+    };
+    
+    return interactions[hotspotId] || {
+      title: '🔍 Item Inspection',
+      content: 'Carefully examined this item and found some interesting details, but more information is needed to fully understand it.'
+    };
+  };
+  
   // Get current scene data
   const getCurrentScene = () => gameScenes[currentScene];
   
@@ -195,11 +398,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   return (
     <GameViewport 
       aspectRatio="16:9"
-      enableFullscreen={true}
-      enableAudio={true}
-      showControls={true}
+      enableFullscreen={false}
+      enableAudio={false}
+      showControls={false}
     >
       <div className="game-interface">
+        {/* Header trigger area */}
+        <div className="header-trigger-area"></div>
+        
         {/* Game Header UI */}
         <div className="game-header">
           <div className="player-info">
@@ -231,12 +437,47 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             </div>
           </div>
           
-          <HoverGlow glowColor="#e53e3e" intensity="medium">
-            <button className="leave-game-btn" onClick={handleLeaveClick}>
-              <LogOut size={18} />
-              Leave Game
+          <div className="game-controls">
+            {/* Game Viewport Controls - moved from GameViewport */}
+            <button 
+              className={`control-btn ${audioEnabled ? 'active' : ''}`}
+              onClick={toggleAudio}
+              title={audioEnabled ? 'Mute Audio' : 'Enable Audio'}
+            >
+              {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
             </button>
-          </HoverGlow>
+            
+            <button 
+              className="control-btn"
+              onClick={resetView}
+              title="Reset View"
+            >
+              <RotateCcw size={16} />
+            </button>
+            
+            <button 
+              className="control-btn"
+              onClick={openSettings}
+              title="Settings"
+            >
+              <Settings size={16} />
+            </button>
+            
+            <button 
+              className={`control-btn ${isFullscreen ? 'active' : ''}`}
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            >
+              <Maximize size={16} />
+            </button>
+            
+            <HoverGlow glowColor="#e53e3e" intensity="medium">
+              <button className="leave-game-btn" onClick={handleLeaveClick}>
+                <LogOut size={18} />
+                Leave Game
+              </button>
+            </HoverGlow>
+          </div>
         </div>
         
         {/* Main Game Content */}
@@ -252,12 +493,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           </LoadingTransition>
         </div>
         
-        {/* Navigation Controls */}
-        <div className="game-navigation">
-          <div className="nav-hint">
-            <p>Click on highlighted areas to interact with objects and explore the escape room</p>
-          </div>
-        </div>
         
         {/* Visual Effects Overlay */}
         <div className="effects-overlay">
@@ -305,6 +540,87 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           </div>
         </div>
       )}
+      
+      {/* Interaction Modal */}
+      {showModal && (
+        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className={`modal-title ${modalContent.type}`}>
+                {modalContent.title}
+              </h3>
+              <button 
+                className="modal-close" 
+                onClick={() => setShowModal(false)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="modal-text">{modalContent.content}</p>
+            </div>
+            <div className="modal-footer">
+              <button 
+                className="modal-btn primary"
+                onClick={() => setShowModal(false)}
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Escape Success Modal */}
+      {showEscapeModal && (
+        <div className="modal-overlay escape-modal">
+          <div className="modal-content escape-success" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header escape-header">
+              <h3 className="modal-title escape">
+                🎉 Laboratory Escape Successful!
+              </h3>
+            </div>
+            <div className="modal-body">
+              <div className="escape-content">
+                <div className="escape-icon">🔓</div>
+                <p className="escape-message">
+                  Congratulations! You have successfully solved all the puzzles and escaped from the laboratory!
+                </p>
+                <div className="escape-stats">
+                  <div className="stat-item">
+                    <span className="stat-label">Puzzles Solved:</span>
+                    <span className="stat-value">{solvedPuzzles.length}/3</span>
+                  </div>
+                  <div className="stat-item">
+                    <span className="stat-label">Clues Found:</span>
+                    <span className="stat-value">{discoveredClues.length}</span>
+                  </div>
+                  <div className="stat-item">
+                    <span className="stat-label">Progress:</span>
+                    <span className="stat-value">{gameProgress}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button 
+                className="modal-btn secondary"
+                onClick={() => setShowEscapeModal(false)}
+              >
+                Stay and Explore
+              </button>
+              <button 
+                className="modal-btn primary escape-btn"
+                onClick={handleSuccessfulEscape}
+              >
+                🚪 Exit Laboratory
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Development Tools - Disabled */}
     </GameViewport>
   );
 };
