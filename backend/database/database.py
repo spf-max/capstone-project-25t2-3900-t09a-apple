@@ -20,6 +20,7 @@ class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
+    name = Column(String, index=True, nullable=False)
     password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -30,6 +31,8 @@ class Room(Base):
     name = Column(String, nullable=False)
     description = Column(String)
     is_active = Column(Boolean, default=True)
+    category    = Column(String, nullable=False)
+    level       = Column(String, nullable=False)
     
 class Task(Base):
     __tablename__ = "tasks"

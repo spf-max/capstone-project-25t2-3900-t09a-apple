@@ -10,8 +10,8 @@ class UserRepository:
     def get_user_by_email(self, email: str):
         return self.db.query(User).filter(User.email == email).first()
     
-    def create_user(self, email: str, password: str):
-        user = User(email=email, password=password)
+    def create_user(self, email: str, password: str, name: str):
+        user = User(email=email, name=name, password=password)
         self.db.add(user)
         self.db.commit()
         self.db.refresh(user)

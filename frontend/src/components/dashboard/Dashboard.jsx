@@ -1,140 +1,160 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Home, 
-  BarChart3, 
-  Plus, 
-  Settings, 
-  LogOut, 
+import { createPortal } from 'react-dom';
+import {
+  Home,
+  BarChart3,
+  Plus,
+  Settings,
+  LogOut,
   Eye,
   Share2,
-  BarChart,
   ToggleLeft,
   ToggleRight,
   Edit2,
-  Trash2
+  Trash2,
+  MoreHorizontal,
+  Users,
+  Key,
+  Loader2,
+  AlertCircle,
+  Play,
+  BarChart
 } from 'lucide-react';
 import './Dashboard.css';
 
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
-
+import EditGamePage from './EditGamePage'; 
+import ConfirmModal from '../modals/ConfirmModal';
+import SuccessModal from '../modals/SuccessModal';
+import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
 
 
 const Dashboard = ({ userName = "Aseila Ahmad" }) => {
   const { logout, user } = useAuth();
-  const [activeView, setActiveView] = useState('games');
+  
+  // Utility function to truncate long game titles for display
+  const truncateTitle = (title, maxLength = 30) => {
+    return title.length > maxLength 
+      ? title.substring(0, maxLength) + '...' 
+      : title;
+  };
+  // Main view state management
+  const [activeView, setActiveView] = useState('active-games');
   const [selectedTemplate, setSelectedTemplate] = useState(null);
+  
+  // Room/game data management
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  useEffect(() => {
-    fetchRooms();
-  }, []);
-
-  const fetchRooms = async () => {
+  
+  // Modal states for game deletion
+  const [gameToDelete, setGameToDelete] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
+  const [editingRoom, setEditingRoom] = useState(null);
+  const [openDropdown, setOpenDropdown] = useState(null);
+  
+  
+  // Join Games form states for student access
+  const [joinForm, setJoinForm] = useState({
+    studentName: '',
+    roomCode: ''
+  });
+  const [joinErrors, setJoinErrors] = useState({});
+  const [isJoining, setIsJoining] = useState(false);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 300, left: 500 });
+  // Fetch all rooms/games from the API
+  const loadRooms = async () => {
     setIsLoading(true);
     setError(null);
-    
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      const mockRooms = [
-        { 
-          id: '1', 
-          title: 'Chemical Reactions Lab', 
-          category: 'Chemistry',
-          level: 'Easy',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-15'
-        },
-        { 
-          id: '2', 
-          title: 'Periodic Table Quest', 
-          category: 'Chemistry',
-          level: 'Medium',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-10'
-        },
-        { 
-          id: '3', 
-          title: 'Molecular Structure Challenge', 
-          category: 'Chemistry',
-          level: 'Hard',
-          status: 'Active',
-          isActive: false,
-          created: '2025-06-05'
-        },
-        { 
-          id: '4', 
-          title: 'Data Analysis Basics', 
-          category: 'Statistics',
-          level: 'Easy',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-12'
-        },
-        { 
-          id: '5', 
-          title: 'Probability Adventures', 
-          category: 'Statistics',
-          level: 'Medium',
-          status: 'Active',
-          isActive: true,
-          created: '2025-06-08'
-        }
-      ];
-      
-      setRooms(mockRooms);
-    } catch (err) {
+      const data = await api.fetchRooms();
+      // Transform API data to match component state structure
+      setRooms(data.map(r => ({
+        id: r.id.toString(),
+        title: r.name,
+        category: r.category || 'N/A',
+        level: r.level || 'Easy',
+        status: r.is_active ? 'Active' : 'Closed',
+        isActive: r.is_active,
+        created: r.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10)
+      })));
+    } catch {
       setError('Failed to load games');
     } finally {
       setIsLoading(false);
     }
   };
 
+  // Load rooms on component mount
+  useEffect(() => {
+    loadRooms();
+  }, []);
+
+
+
+
+  // Retry loading rooms after an error
   const handleRetry = () => {
-    fetchRooms();
+    loadRooms();
   };
 
-  const toggleRoomActive = (roomId) => {
-    setRooms(prevRooms => 
-      prevRooms.map(room => 
-        room.id === roomId 
-          ? { ...room, isActive: !room.isActive }
-          : room
-      )
-    );
+  // Toggle room active/inactive status
+  const toggleRoomActive = async (roomId) => {
+    try {
+      const room = rooms.find(r => r.id === roomId);
+      const newStatus = !room.isActive;
+      
+      // Update the room status via API (currently commented out)
+      // await api.updateRoomStatus(roomId, newStatus);
+      
+      // Update local state to reflect the change
+      setRooms(prevRooms =>
+        prevRooms.map(room =>
+          room.id === roomId
+            ? { ...room, isActive: newStatus, status: newStatus ? 'Active' : 'Closed' }
+            : room
+        )
+      );
+    } catch (error) {
+      setError('Failed to update game status');
+    }
   };
-  
+
+  // Handle user logout
   const handleLogout = () => {
     logout();
     window.location.reload();
   };
 
+  // Handle template selection for creating new games
   const handleTemplateSelect = (template) => {
     setSelectedTemplate(template);
     setActiveView('create-form');
   };
 
-  const handleCreateGame = (gameData) => {    
-    const newGame = {
-      id: (rooms.length + 1).toString(),
-      title: gameData.title,
-      category: gameData.category,
-      level: gameData.level,
-      status: 'Active',
-      isActive: true,
-      template: gameData.template || 'custom'
-    };
-    
-    setRooms(prev => [...prev, newGame]);
+  // Handle new game creation
+  const handleCreateGame = (gameData) => {
+    // Add the new game to the rooms list
+    setRooms(prev => [
+      ...prev,
+      {
+        id: gameData.id,
+        title: gameData.title,
+        category: gameData.category,
+        level: gameData.level,
+        status: gameData.status,
+        isActive: gameData.isActive,
+        created: gameData.created
+      }
+    ]);
     setSelectedTemplate(null);
-    setActiveView('games');
-    alert(`Game "${gameData.title}" created successfully!`);
+    setActiveView('active-games');
+    setSuccessMessage(`Game "${truncateTitle(gameData.title)}" created successfully!`);
+    setShowSuccessModal(true);
   };
 
   const handleBackToTemplates = () => {
@@ -144,13 +164,158 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
 
   const handleBackToGames = () => {
     setSelectedTemplate(null);
-    setActiveView('games');
+    setActiveView('active-games');
   };
 
+  const handleDelete = (game) => {
+    setGameToDelete(game);
+    setShowDeleteModal(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!gameToDelete) return;
+    try {
+      await api.deleteRoom(gameToDelete.id);
+      setRooms(prevRooms => 
+        prevRooms.filter(room => room.id !== gameToDelete.id)
+      );
+
+      setSuccessMessage(`Game "${truncateTitle(gameToDelete.title)}" has been deleted successfully!`);
+      setShowSuccessModal(true);
+      setGameToDelete(null);
+      setShowDeleteModal(false);
+    } catch (error) {
+      setError(error.message || 'Failed to delete game. Please try again later.');
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setGameToDelete(null);
+    setShowDeleteModal(false);
+  };
+
+  // Toggle dropdown menu for room actions
+  const toggleDropdown = (roomId) => {
+    setOpenDropdown(openDropdown === roomId ? null : roomId);
+  };
+
+  // Handle dropdown menu actions (results, share, delete)
+  const handleDropdownAction = (action, room) => {
+    setOpenDropdown(null);
+    
+    switch (action) {
+      case 'results':
+        // Handle results action
+        alert(`View results for: ${room.title}`);
+        break;
+      case 'share':
+        // Handle share action
+        alert(`Share game: ${room.title}`);
+        break;
+      case 'delete':
+        handleDelete(room);
+        break;
+      default:
+        break;
+    }
+  };
+
+  // Validate Join Games form input
+  const validateJoinForm = () => {
+    const errors = {};
+    
+    // Validate student name
+    if (!joinForm.studentName.trim()) {
+      errors.studentName = 'Student name is required';
+    }
+    
+    // Validate room code format and length
+    if (!joinForm.roomCode.trim()) {
+      errors.roomCode = 'Room code is required';
+    } else if (joinForm.roomCode.length !== 4) {
+      errors.roomCode = 'Room code must be exactly 4 characters';
+    } else if (!/^[A-Z0-9]{4}$/.test(joinForm.roomCode)) {
+      errors.roomCode = 'Room code must contain only letters and numbers';
+    }
+    
+    setJoinErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  // Handle input changes in Join Games form
+  const handleJoinInputChange = (field, value) => {
+    let processedValue = value;
+    
+    if (field === 'roomCode') {
+      // Auto uppercase and filter to only letters/numbers, max 4 characters
+      processedValue = value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    }
+    
+    setJoinForm(prev => ({
+      ...prev,
+      [field]: processedValue
+    }));
+    
+    // Clear error when user starts typing
+    if (joinErrors[field]) {
+      setJoinErrors(prev => ({
+        ...prev,
+        [field]: ''
+      }));
+    }
+  };
+
+  const handleJoinSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!validateJoinForm()) {
+      return;
+    }
+    
+    setIsJoining(true);
+    
+    try {
+      // Simulate API call to validate PIN
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Here you would normally call your join room API to validate the PIN
+      
+      // Open fullscreen game in new window
+      const gameUrl = `/game?room=${joinForm.roomCode}&name=${encodeURIComponent(joinForm.studentName)}`;
+      window.open(gameUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
+      
+      setSuccessMessage(`Game opened in new window for room ${joinForm.roomCode}!`);
+      setShowSuccessModal(true);
+      
+      // Reset form
+      setJoinForm({ studentName: '', roomCode: '' });
+      
+    } catch (error) {
+      setJoinErrors({ submit: 'Invalid PIN or room not available. Please try again.' });
+    } finally {
+      setIsJoining(false);
+    }
+  };
+
+  const handleKeyPress = (e, field) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (field === 'studentName' && joinForm.studentName.trim()) {
+        // Focus room code input
+        document.querySelector('.room-code-input')?.focus();
+      } else if (field === 'roomCode' && joinForm.roomCode.trim()) {
+        // Submit form
+        handleJoinSubmit(e);
+      }
+    }
+  };
+
+
   const menuItems = [
-    { icon: BarChart3, label: 'Game List', id: 'games' },
+    { icon: Home, label: 'Active Games', id: 'active-games' },
+    { icon: BarChart3, label: 'All Games', id: 'games' },
+    { icon: Users, label: 'Join Games', id: 'join-games' },
     { icon: Plus, label: 'Create Games', id: 'create' },
-    { icon: Home, label: 'Join Games', id: 'join' },
     { icon: Settings, label: 'Setting', id: 'settings' }
   ];
 
@@ -158,11 +323,13 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     <div className="dashboard-container">
       <div className="dashboard-card">
         <div className="dashboard-layout">
+          {/* Left sidebar with user info and navigation */}
           <div className="sidebar">
+            {/* User profile section */}
             <div className="user-info">
               <div className="user-avatar">
-                <img 
-                  src="https://s7d1.scene7.com/is/image/CENODS/10301-feature12-illus?$responsive$&wid=700&qlt=90,0&resMode=sharp2" 
+                <img
+                  src="https://s7d1.scene7.com/is/image/CENODS/10301-feature12-illus?$responsive$&wid=700&qlt=90,0&resMode=sharp2"
                   alt={userName}
                 />
               </div>
@@ -170,10 +337,11 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
               <p className="user-level">LV 1</p>
             </div>
 
+            {/* Navigation menu */}
             <nav className="menu-nav">
               {menuItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = activeView === item.id || 
+                const isActive = activeView === item.id ||
                   (item.id === 'create' && (activeView === 'create-form'));
                 return (
                   <button
@@ -202,10 +370,148 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
           </div>
 
           <div className="main-content">
+            {activeView === 'active-games' && (
+              <div>
+                <h1 className="page-title">Active Games</h1>
+                <p className="page-subtitle">Currently active escape rooms ready for players</p>
+                
+                
+
+                <div className="games-table-container">
+                  {isLoading && (
+                    <div className="loading-container">
+                      <div className="loading-icon"></div>
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="error-box">
+                      {error}
+                      <button onClick={handleRetry}>Retry</button>
+                    </div>
+                  )}
+
+                  {!isLoading && !error && rooms.filter(room => room.isActive).length === 0 && (
+                    <div className="empty-state">
+                      <div className="empty-icon">🚀</div>
+                      <h3 className="empty-title">No active games</h3>
+                      <p className="empty-message">Create and activate your first escape room to get started!</p>
+                      <button
+                        className="create-button"
+                        onClick={() => setActiveView('create')}
+                      >
+                        <Plus className="button-icon" />
+                        Create New Game
+                      </button>
+                    </div>
+                  )}
+
+                  {!isLoading && !error && rooms.filter(room => room.isActive).length > 0 && (
+                    <table className="games-table">
+                      <thead>
+                        <tr>
+                          <th>Game Title</th>
+                          <th>Category</th>
+                          <th>Level</th>
+                          <th>Created</th>
+                          <th>Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rooms.filter(room => room.isActive).map((room) => (
+                          <tr key={room.id}>
+                            <td>
+                              <div className="game-name" title={room.title}>
+                                <span className="status-dot"></span>
+                                {room.title}
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`category-badge ${room.category.toLowerCase()}`}>
+                                {room.category}
+                              </span>
+                            </td>
+                            <td>
+                              <div className={`level-badge ${room.level.toLowerCase()}`}>
+                                {room.level === 'Easy' && '⭐'}
+                                {room.level === 'Medium' && '⭐⭐'}
+                                {room.level === 'Hard' && '⭐⭐⭐'}
+                                <span>{room.level}</span>
+                              </div>
+                            </td>
+                            <td>{room.created}</td>
+                            <td>
+                              <button
+                                className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
+                                onClick={() => toggleRoomActive(room.id)}
+                              >
+                                {room.isActive ? (
+                                  <>
+                                    <ToggleRight className="toggle-icon" />
+                                    <span>Active</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ToggleLeft className="toggle-icon" />
+                                    <span>Closed</span>
+                                  </>
+                                )}
+                              </button>
+                            </td>
+                            <td>
+                              <div className="action-buttons">
+                                <button className="action-button preview" title="Preview Game">
+                                  <Eye className="button-icon" />
+                                  <span>Preview</span>
+                                </button>
+                                <button className="action-button edit" title="Edit Game" onClick={()=>{
+                                  setEditingRoom(room);
+                                  setActiveView('edit');
+                                }}>
+                                  <Edit2 className="button-icon" />
+                                  <span>Edit</span>
+                                </button>
+                                <div className="dropdown-container">
+                                  <button 
+                                    className="action-button more" 
+                                    title="More actions"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      e.preventDefault();
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      const menuWidth = 140;
+                                      let left = rect.right - menuWidth;
+                                      if (left + menuWidth > window.innerWidth) {
+                                        left = window.innerWidth - menuWidth - 20;
+                                      }
+                                      const position = {
+                                        top: rect.bottom + 5,
+                                        left: Math.max(20, left)
+                                      };
+                                      setDropdownPosition(position);
+                                      toggleDropdown(room.id);
+                                    }}
+                                  >
+                                    <MoreHorizontal className="button-icon" />
+                                    <span>More</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            )}
+
             {activeView === 'games' && (
               <div>
-                <h1 className="page-title">My Game List</h1>
-                
+                <h1 className="page-title">All Games</h1>
+
                 <div className="games-table-container">
                   {isLoading && (
                     <div className="loading-container">
@@ -225,7 +531,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                       <div className="empty-icon">🎮</div>
                       <h3 className="empty-title">No games yet</h3>
                       <p className="empty-message">Create your first escape room to get started!</p>
-                      <button 
+                      <button
                         className="create-button"
                         onClick={() => setActiveView('create')}
                       >
@@ -251,7 +557,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                         {rooms.map((room) => (
                           <tr key={room.id}>
                             <td>
-                              <div className="game-name">
+                              <div className="game-name" title={room.title}>
                                 <span className="status-dot"></span>
                                 {room.title}
                               </div>
@@ -271,7 +577,7 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                             </td>
                             <td>{room.created}</td>
                             <td>
-                              <button 
+                              <button
                                 className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
                                 onClick={() => toggleRoomActive(room.id)}
                               >
@@ -290,26 +596,42 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
                             </td>
                             <td>
                               <div className="action-buttons">
-                                <button className="action-button preview" title="Preview">
+                                <button className="action-button preview" title="Preview Game">
                                   <Eye className="button-icon" />
                                   <span>Preview</span>
                                 </button>
-                                <button className="action-button edit" title="Edit">
+                                <button className="action-button edit" title="Edit Game" onClick={()=>{
+                                  setEditingRoom(room);
+                                  setActiveView('edit');
+                                }}>
                                   <Edit2 className="button-icon" />
                                   <span>Edit</span>
                                 </button>
-                                <button className="action-button analytics" title="Game Results">
-                                  <BarChart className="button-icon" />
-                                  <span>Results</span>
-                                </button>
-                                <button className="action-button share" title="Share">
-                                  <Share2 className="button-icon" />
-                                  <span>Share</span>
-                                </button>
-                                <button className="action-button delete" title="Delete">
-                                  <Trash2 className="button-icon" />
-                                  <span>Delete</span>
-                                </button>
+                                <div className="dropdown-container">
+                                  <button 
+                                    className="action-button more" 
+                                    title="More actions"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      e.preventDefault();
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      const menuWidth = 140;
+                                      let left = rect.right - menuWidth;
+                                      if (left + menuWidth > window.innerWidth) {
+                                        left = window.innerWidth - menuWidth - 20;
+                                      }
+                                      const position = {
+                                        top: rect.bottom + 5,
+                                        left: Math.max(20, left)
+                                      };
+                                      setDropdownPosition(position);
+                                      toggleDropdown(room.id);
+                                    }}
+                                  >
+                                    <MoreHorizontal className="button-icon" />
+                                    <span>More</span>
+                                  </button>
+                                </div>
                               </div>
                             </td>
                           </tr>
@@ -322,23 +644,285 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
             )}
 
             {activeView === 'create' && (
-              <GameTemplateSelector 
+              <GameTemplateSelector
                 onBack={handleBackToGames}
                 onSelectTemplate={handleTemplateSelect}
                 userName={userName}
               />
             )}
 
+            {activeView === 'edit' && (
+              <EditGamePage
+                room={editingRoom}
+                onBack={() => {
+                setActiveView('active-games');
+                setEditingRoom(null);
+            }}
+            onSave={(updatedRoom) => {
+              setRooms(rs => rs.map(r =>
+              r.id === updatedRoom.id ? updatedRoom : r
+            ));
+                setSuccessMessage(`Game "${truncateTitle(updatedRoom.title)}" updated successfully!`);
+                setShowSuccessModal(true);
+                setActiveView('active-games');
+                setEditingRoom(null);
+              }}
+            />
+          )}
+
             {activeView === 'create-form' && (
-              <CreateGame 
+              <CreateGame
                 onBack={handleBackToTemplates}
                 onSave={handleCreateGame}
                 selectedTemplate={selectedTemplate}
               />
             )}
+
+            {activeView === 'join-games' && (
+              <div>
+                <h1 className="page-title">Join Games</h1>
+                <p className="page-subtitle">Enter your name and PIN code to join an escape room game</p>
+                
+                <div className="games-table-container">
+                  <form onSubmit={handleJoinSubmit} className="join-form-section">
+                    <div className="join-form-grid">
+                      <div className="form-field">
+                        <label className="field-label">
+                          <Users size={18} />
+                          Student Name
+                        </label>
+                        <div className="input-wrapper">
+                          <input
+                            type="text"
+                            placeholder="Enter student name"
+                            className={`field-input ${joinErrors.studentName ? 'error' : ''}`}
+                            value={joinForm.studentName}
+                            onChange={(e) => handleJoinInputChange('studentName', e.target.value)}
+                            onKeyPress={(e) => handleKeyPress(e, 'studentName')}
+                            disabled={isJoining}
+                          />
+                          {joinErrors.studentName && (
+                            <div className="error-message">
+                              <AlertCircle size={14} />
+                              {joinErrors.studentName}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <div className="form-field">
+                        <label className="field-label">
+                          <Key size={18} />
+                          4-Digit PIN
+                        </label>
+                        <div className="input-wrapper">
+                          <input
+                            type="text"
+                            placeholder="••••"
+                            className={`field-input room-code-input ${joinErrors.roomCode ? 'error' : ''}`}
+                            value={joinForm.roomCode}
+                            onChange={(e) => handleJoinInputChange('roomCode', e.target.value)}
+                            onKeyPress={(e) => handleKeyPress(e, 'roomCode')}
+                            maxLength={4}
+                            disabled={isJoining}
+                          />
+                          {joinErrors.roomCode && (
+                            <div className="error-message">
+                              <AlertCircle size={14} />
+                              {joinErrors.roomCode}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <div className="form-submit">
+                        <button 
+                          type="submit" 
+                          className="join-game-btn"
+                          disabled={isJoining || !joinForm.studentName.trim() || !joinForm.roomCode.trim()}
+                        >
+                          {isJoining ? (
+                            <>
+                              <Loader2 size={18} className="spinning" />
+                              Joining Game...
+                            </>
+                          ) : (
+                            <>
+                              <Play size={18} />
+                              Join Game
+                            </>
+                          )}
+                        </button>
+                        
+                        {joinErrors.submit && (
+                          <div className="error-message submit-error">
+                            <AlertCircle size={14} />
+                            {joinErrors.submit}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div style={{
+                      background: '#f7fafc',
+                      borderRadius: '12px',
+                      padding: '20px',
+                      marginTop: '24px',
+                      borderLeft: '4px solid #667eea'
+                    }}>
+                      <h3 style={{
+                        fontSize: '16px',
+                        fontWeight: '600',
+                        color: '#2d3748',
+                        margin: '0 0 12px 0'
+                      }}>
+                        How to Join:
+                      </h3>
+                      <ol style={{
+                        margin: '0',
+                        paddingLeft: '20px',
+                        color: '#4a5568'
+                      }}>
+                        <li style={{ marginBottom: '6px', fontSize: '14px', lineHeight: '1.4' }}>
+                          Enter your name as you'd like it displayed in the game
+                        </li>
+                        <li style={{ marginBottom: '6px', fontSize: '14px', lineHeight: '1.4' }}>
+                          Ask your educator for the 4-digit PIN code
+                        </li>
+                        <li style={{ marginBottom: '6px', fontSize: '14px', lineHeight: '1.4' }}>
+                          Click "Join Game" to enter the escape room
+                        </li>
+                      </ol>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+
           </div>
         </div>
-      </div>
+      </div>        
+      <SuccessModal
+        show={showSuccessModal}
+        onHide={() => setShowSuccessModal(false)}
+        title="Success"
+        message={successMessage}
+      />
+      <ConfirmModal
+        show={showDeleteModal}
+        onHide={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Game"
+        message="Are you sure you want to delete this game:"
+        itemName={gameToDelete?.title}
+      />
+      
+
+      {openDropdown && createPortal(
+        <>
+          <div 
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 9999998,
+              background: 'rgba(0,0,0,0.1)'
+            }}
+            onClick={() => setOpenDropdown(null)}
+          />
+          <div 
+            style={{
+              position: 'fixed',
+              top: dropdownPosition.top,
+              left: dropdownPosition.left,
+              backgroundColor: 'white',
+              border: '1px solid #e2e8f0',
+              borderRadius: '8px',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+              minWidth: '140px',
+              zIndex: 99999999,
+              overflow: 'hidden'
+            }}
+          >
+            <button 
+              onClick={() => {
+                const room = rooms.find(r => r.id === openDropdown);
+                if (room) handleDropdownAction('results', room);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                width: '100%',
+                border: 'none',
+                backgroundColor: 'transparent',
+                cursor: 'pointer',
+                fontSize: '14px',
+                color: '#374151',
+                textAlign: 'left'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f9fafb'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            >
+              <BarChart style={{width: '14px', height: '14px'}} />
+              Results
+            </button>
+            <button 
+              onClick={() => {
+                const room = rooms.find(r => r.id === openDropdown);
+                if (room) handleDropdownAction('share', room);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                width: '100%',
+                border: 'none',
+                backgroundColor: 'transparent',
+                cursor: 'pointer',
+                fontSize: '14px',
+                color: '#374151',
+                textAlign: 'left'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f9fafb'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            >
+              <Share2 style={{width: '14px', height: '14px'}} />
+              Share
+            </button>
+            <button 
+              onClick={() => {
+                const room = rooms.find(r => r.id === openDropdown);
+                if (room) handleDropdownAction('delete', room);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                width: '100%',
+                border: 'none',
+                backgroundColor: 'transparent',
+                cursor: 'pointer',
+                fontSize: '14px',
+                color: '#dc2626',
+                textAlign: 'left'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            >
+              <Trash2 style={{width: '14px', height: '14px'}} />
+              Delete
+            </button>
+          </div>
+        </>,
+        document.body
+      )}
     </div>
   );
 };

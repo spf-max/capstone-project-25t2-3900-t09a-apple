@@ -46,7 +46,7 @@ class UserService:
         existing_user = self.repo.get_user_by_email(user.email)
         if existing_user:
             raise ValueError("Email already registered")
-        new_user = self.repo.create_user(user.email, user.password)
+        new_user = self.repo.create_user(user.email, user.password, user.name)
         token = create_access_token(data={"sub": user.email})
         return {"user": new_user, "access_token": token}
 

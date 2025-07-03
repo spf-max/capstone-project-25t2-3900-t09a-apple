@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Save } from 'lucide-react';
 import styled from 'styled-components';
+import api from '../../utils/api';
 
 const Container = styled.div``;
 
@@ -214,20 +215,43 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       [field]: value
     }));
   };
+  const handleSave = async () => {
 
-  const handleSave = () => {
-    if (!formData.title || !formData.category || !formData.level || !formData.timeLimit || !formData.description) {
+    if (!formData.title || !formData.category || !formData.level ||
+      !formData.timeLimit || !formData.description) {
       alert('Please fill in all fields');
       return;
     }
 
-    const gameData = {
-      ...formData,
-      template: selectedTemplate ? selectedTemplate.id : 'custom'
+
+    const payload = {
+      name: formData.title,
+      description: formData.description,
+      is_active: true,
+      category: formData.category,
+      level: formData.level
     };
 
-    if (onSave) {
-      onSave(gameData);
+    try {
+
+      const newRoom = await api.createRoom(payload);
+
+
+      const gameData = {
+        id: newRoom.id.toString(),
+        title: newRoom.name,
+        category: formData.category,
+        level: formData.level,
+        status: newRoom.is_active ? 'Active' : 'Closed',
+        isActive: newRoom.is_active,
+        created: new Date().toISOString().slice(0, 10),
+        template: selectedTemplate ? selectedTemplate.id : 'custom'
+      };
+
+
+      onSave && onSave(gameData);
+    } catch (err) {
+      alert(`Create failed: ${err.message}`);
     }
   };
 
@@ -240,7 +264,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
         </BackToTemplateButton>
         <EditorTitle>Create New Game</EditorTitle>
       </TitleContainer>
-      
+
       <CreateGameContainer>
         <CreateGameForm>
           <FormSection>
@@ -248,8 +272,8 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
             <FormGrid>
               <FormGroup>
                 <FormLabel>Game Title</FormLabel>
-                <FormInput 
-                  type="text" 
+                <FormInput
+                  type="text"
                   placeholder="Enter game title"
                   value={formData.title}
                   onChange={(e) => handleInputChange('title', e.target.value)}
@@ -257,7 +281,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
               </FormGroup>
               <FormGroup>
                 <FormLabel>Category</FormLabel>
-                <FormSelect 
+                <FormSelect
                   value={formData.category}
                   onChange={(e) => handleInputChange('category', e.target.value)}
                 >
@@ -268,7 +292,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
               </FormGroup>
               <FormGroup>
                 <FormLabel>Difficulty Level</FormLabel>
-                <FormSelect 
+                <FormSelect
                   value={formData.level}
                   onChange={(e) => handleInputChange('level', e.target.value)}
                 >
@@ -280,8 +304,8 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
               </FormGroup>
               <FormGroup>
                 <FormLabel>Time Limit (minutes)</FormLabel>
-                <FormInput 
-                  type="number" 
+                <FormInput
+                  type="number"
                   placeholder="30"
                   value={formData.timeLimit}
                   onChange={(e) => handleInputChange('timeLimit', e.target.value)}
@@ -294,7 +318,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
             <SectionTitle>Game Description</SectionTitle>
             <FormGroup>
               <FormLabel>Description</FormLabel>
-              <FormTextarea 
+              <FormTextarea
                 placeholder="Describe your escape room game..."
                 value={formData.description}
                 onChange={(e) => handleInputChange('description', e.target.value)}
