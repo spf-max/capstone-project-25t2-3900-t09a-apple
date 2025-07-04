@@ -38,3 +38,22 @@ class RoomUpdate(BaseModel):
 
     class Config:
         orm_mode = True
+
+# Input schema for updating user profile
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+
+# Output schema for updating user profile
+class UserOutput(BaseModel):
+    id: int
+    name: str
+    email: EmailStr
+
+    class Config:
+        orm_mode = True
+
+# Schema for password change
+class PasswordChange(BaseModel):
+    old_password: str
+    new_password: str

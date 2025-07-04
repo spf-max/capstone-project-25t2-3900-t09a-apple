@@ -2,11 +2,18 @@
 
 ## 🚀 Running the Application
 
-1. ** Start the Backend**
+1. ** Start the Backend **
 From the project root folder, run:
 python main.py
 
-2. ** Start the frontend**
+2. ** Start the frontend **
 cd frontend
 npm install # (only the first time)
 npm start
+
+3. ** Testing in the backend **
+Naming convention: Test files starts with test_
+To run tests from the root diretory:
+To run a specific test  "pytest backend/tests/file_name"
+To run all tests in the backend  "pytest backend/tests"
+To get the backend test coverage "pytest --cov=backend"
