@@ -1,0 +1,411 @@
+/* Game Viewport Container */
+.game-viewport-container {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  background: #000;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.game-viewport-container.fullscreen {
+  background: #000;
+}
+
+/* Viewport Controls */
+.viewport-controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.8) 0%,
+    rgba(0, 0, 0, 0.4) 70%,
+    transparent 100%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  z-index: 1000;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.game-viewport-container:hover .viewport-controls {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.game-viewport-container.fullscreen .viewport-controls {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.controls-left,
+.controls-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.viewport-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.viewport-size,
+.viewport-scale {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 4px 8px;
+  border-radius: 4px;
+  backdrop-filter: blur(10px);
+}
+
+.control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.control-btn.active {
+  background: rgba(102, 126, 234, 0.8);
+  border-color: rgba(102, 126, 234, 1);
+}
+
+/* Viewport Settings Panel */
+.viewport-settings {
+  position: absolute;
+  top: 60px;
+  right: 20px;
+  width: 250px;
+  background: rgba(0, 0, 0, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 20px;
+  z-index: 1001;
+  backdrop-filter: blur(20px);
+  color: white;
+}
+
+.viewport-settings h3 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.setting-group {
+  margin-bottom: 12px;
+}
+
+.setting-group label {
+  display: block;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.settings-close {
+  width: 100%;
+  padding: 8px;
+  background: rgba(102, 126, 234, 0.8);
+  border: none;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  font-weight: 500;
+  margin-top: 16px;
+  transition: background 0.2s ease;
+}
+
+.settings-close:hover {
+  background: rgba(102, 126, 234, 1);
+}
+
+/* Viewport Wrapper */
+.game-viewport-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px 10px 10px 10px;
+  position: relative;
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+.game-viewport-container.fullscreen .game-viewport-wrapper {
+  padding: 0;
+}
+
+/* Main Viewport */
+.game-viewport {
+  position: relative;
+  background: #1a1a1a;
+  border-radius: 8px;
+  overflow: visible;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  transform-origin: center center;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.game-viewport-container.fullscreen .game-viewport {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Orientation Hint */
+.orientation-hint {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.6) 70%,
+    transparent 100%
+  );
+  padding: 20px;
+  text-align: center;
+  z-index: 1000;
+}
+
+.hint-content {
+  max-width: 300px;
+  margin: 0 auto;
+  color: white;
+}
+
+.hint-icon {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.hint-content p {
+  font-size: 14px;
+  margin: 0;
+  opacity: 0.9;
+  line-height: 1.4;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .game-viewport-wrapper {
+    padding: 25px 5px 5px 5px;
+  }
+  
+  .viewport-controls {
+    height: 45px;
+    padding: 0 15px;
+  }
+  
+  .control-btn {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .viewport-info {
+    font-size: 11px;
+  }
+  
+  .viewport-settings {
+    width: 220px;
+    right: 15px;
+    top: 55px;
+  }
+}
+
+@media (max-width: 480px) {
+  .game-viewport-wrapper {
+    padding: 20px 2px 2px 2px;
+  }
+  
+  .viewport-controls {
+    height: 40px;
+    padding: 0 10px;
+  }
+  
+  .controls-left .viewport-info {
+    display: none;
+  }
+  
+  .control-btn {
+    width: 28px;
+    height: 28px;
+    gap: 6px;
+  }
+  
+  .viewport-settings {
+    width: 200px;
+    right: 10px;
+    top: 50px;
+    padding: 15px;
+  }
+}
+
+/* Landscape Orientation */
+.game-viewport-container.landscape {
+  /* Optimized for landscape viewing */
+}
+
+.game-viewport-container.landscape .game-viewport {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Portrait Orientation */
+.game-viewport-container.portrait {
+  /* Show orientation hint in portrait mode */
+}
+
+.game-viewport-container.portrait .orientation-hint {
+  display: block;
+}
+
+.game-viewport-container.landscape .orientation-hint {
+  display: none;
+}
+
+/* Fullscreen Styles */
+.game-viewport-container.fullscreen .game-viewport {
+  width: 100vw !important;
+  height: 100vh !important;
+  transform: none !important;
+}
+
+.game-viewport-container.fullscreen .game-viewport-wrapper {
+  width: 100%;
+  height: 100%;
+}
+
+/* Animation Classes */
+.viewport-entering {
+  animation: viewportEnter 0.5s ease-out;
+}
+
+.viewport-leaving {
+  animation: viewportLeave 0.3s ease-in;
+}
+
+@keyframes viewportEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes viewportLeave {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* Loading State */
+.game-viewport.loading {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-viewport.loading::after {
+  content: 'Loading...';
+  color: white;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+/* Error State */
+.game-viewport.error {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  text-align: center;
+  padding: 40px;
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .game-viewport,
+  .viewport-controls,
+  .control-btn {
+    transition: none;
+    animation: none;
+  }
+  
+  .game-viewport-container:hover .viewport-controls {
+    transition: none;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .viewport-controls {
+    background: rgba(0, 0, 0, 0.95);
+  }
+  
+  .control-btn {
+    border-color: #ffffff;
+  }
+  
+  .viewport-settings {
+    background: #000000;
+    border-color: #ffffff;
+  }
+}
+
+/* Print styles */
+@media print {
+  .viewport-controls,
+  .viewport-settings,
+  .orientation-hint {
+    display: none;
+  }
+  
+  .game-viewport-container {
+    height: auto;
+    background: white;
+  }
+  
+  .game-viewport {
+    box-shadow: none;
+    border: 1px solid #000;
+  }
+}

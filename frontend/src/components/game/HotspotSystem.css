@@ -1,0 +1,332 @@
+/* Hotspot Container */
+.hotspot-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: crosshair;
+  background: #1a1a1a;
+  border-radius: 12px;
+  transition: all 0.3s ease;
+}
+
+.hotspot-container.loading {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.hotspot-container.loaded {
+  background: transparent;
+}
+
+/* Main Game Image */
+.hotspot-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transition: opacity 0.5s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+.loading .hotspot-image {
+  opacity: 0;
+}
+
+.loaded .hotspot-image {
+  opacity: 1;
+}
+
+/* Loading State */
+.hotspot-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: white;
+  z-index: 10;
+}
+
+.loading-spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid rgba(255, 255, 255, 0.3);
+  border-top: 4px solid white;
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  animation: spin 1s linear infinite;
+}
+
+.hotspot-loading p {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0;
+  opacity: 0.9;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Hotspot Elements */
+.hotspot {
+  position: absolute;
+  cursor: pointer;
+  z-index: 100;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translate(-50%, -50%);
+  min-width: 30px;
+  min-height: 30px;
+}
+
+.hotspot:focus {
+  outline: none;
+}
+
+/* Hotspot Visual Indicator */
+.hotspot-indicator {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hotspot-pulse {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(102, 126, 234, 0.3);
+  animation: pulse 2s infinite;
+}
+
+.hotspot-dot {
+  width: 50%;
+  height: 50%;
+  background: #667eea;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+}
+
+/* Hotspot Types */
+.hotspot.interactive .hotspot-dot {
+  background: #667eea;
+}
+
+.hotspot.clue .hotspot-dot {
+  background: #f59e0b;
+}
+
+.hotspot.puzzle .hotspot-dot {
+  background: #10b981;
+}
+
+.hotspot.navigation .hotspot-dot {
+  background: #8b5cf6;
+}
+
+.hotspot.escape .hotspot-dot {
+  background: #ffd700;
+  border-color: #fff;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+  animation: escapeGlow 2s ease-in-out infinite alternate;
+}
+
+.hotspot.escape .hotspot-pulse {
+  background: rgba(255, 215, 0, 0.4);
+  animation: escapeGlow 2s ease-in-out infinite alternate;
+}
+
+.hotspot.discovered .hotspot-dot {
+  background: #6b7280;
+  opacity: 0.7;
+}
+
+/* Hotspot Hover Effects */
+.hotspot.hovered {
+  transform: translate(-50%, -50%) scale(1.2);
+}
+
+.hotspot.hovered .hotspot-pulse {
+  animation: pulse-fast 1s infinite;
+}
+
+.hotspot.hovered .hotspot-dot {
+  transform: scale(1.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* Hotspot Click Effects */
+.hotspot.clicked {
+  transform: translate(-50%, -50%) scale(0.9);
+}
+
+.hotspot.clicked .hotspot-dot {
+  background: #ffffff;
+  transform: scale(0.8);
+}
+
+/* Hotspot Tooltip */
+.hotspot-tooltip {
+  position: absolute;
+  bottom: 120%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.9);
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0;
+  animation: tooltipShow 0.3s ease forwards;
+}
+
+.hotspot-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: rgba(0, 0, 0, 0.9);
+}
+
+@keyframes tooltipShow {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Pulse Animations */
+@keyframes pulse {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.5);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse-fast {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes escapeGlow {
+  0% {
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+    opacity: 1;
+  }
+  100% {
+    box-shadow: 0 0 40px rgba(255, 215, 0, 0.9);
+    opacity: 0.8;
+  }
+}
+
+/* Cursor Indicator */
+.cursor-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.hotspot-container:hover .cursor-indicator {
+  cursor: crosshair;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .hotspot {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  .hotspot-tooltip {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hotspot {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  
+  .hotspot-pulse {
+    animation: pulse 1.5s infinite;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .hotspot-pulse,
+  .hotspot,
+  .hotspot-dot,
+  .hotspot-image {
+    animation: none;
+    transition: none;
+  }
+  
+  .hotspot.hovered {
+    transform: translate(-50%, -50%);
+  }
+  
+  .hotspot.clicked {
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .hotspot-dot {
+    border-width: 3px;
+    border-color: #000000;
+  }
+  
+  .hotspot-tooltip {
+    background: #000000;
+    border: 2px solid #ffffff;
+  }
+}

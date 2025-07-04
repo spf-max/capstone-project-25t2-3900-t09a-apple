@@ -1,0 +1,384 @@
+/* Particle Effects */
+.particle-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: particleFloat 1s ease-out forwards;
+}
+
+.particle-success {
+  background: radial-gradient(circle, #10b981, #047857);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+}
+
+.particle-error {
+  background: radial-gradient(circle, #ef4444, #dc2626);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.6);
+}
+
+.particle-info {
+  background: radial-gradient(circle, #3b82f6, #1d4ed8);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.6);
+}
+
+.particle-warning {
+  background: radial-gradient(circle, #f59e0b, #d97706);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+}
+
+@keyframes particleFloat {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+      calc(cos(var(--angle)) * var(--speed) * 50px),
+      calc(sin(var(--angle)) * var(--speed) * 50px)
+    ) scale(0.2);
+  }
+}
+
+/* Ripple Effects */
+.ripple-effect {
+  position: fixed;
+  width: 60px;
+  height: 60px;
+  pointer-events: none;
+  z-index: 9998;
+}
+
+.ripple-circle {
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--ripple-color, #667eea);
+  border-radius: 50%;
+  opacity: 0.8;
+  animation: rippleExpand 0.6s ease-out forwards;
+}
+
+@keyframes rippleExpand {
+  0% {
+    transform: scale(0);
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* Hover Glow Effects */
+.hover-glow {
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.hover-glow-low.glowing {
+  box-shadow: 0 0 10px rgba(var(--glow-color), 0.3);
+}
+
+.hover-glow-medium.glowing {
+  box-shadow: 0 0 20px rgba(var(--glow-color), 0.5);
+  transform: translateY(-2px);
+}
+
+.hover-glow-high.glowing {
+  box-shadow: 0 0 30px rgba(var(--glow-color), 0.7);
+  transform: translateY(-4px) scale(1.02);
+}
+
+/* Progress Indicators */
+.progress-indicator {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.8);
+  border-radius: 50%;
+  backdrop-filter: blur(10px);
+}
+
+.progress-small {
+  width: 40px;
+  height: 40px;
+}
+
+.progress-medium {
+  width: 60px;
+  height: 60px;
+}
+
+.progress-large {
+  width: 80px;
+  height: 80px;
+}
+
+.progress-circle {
+  width: 70%;
+  height: 70%;
+  transform: rotate(-90deg);
+}
+
+.progress-fill {
+  transition: stroke-dasharray 0.3s ease;
+}
+
+.progress-bar {
+  width: 100px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-fill-linear {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  position: absolute;
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* Floating Text */
+.floating-text {
+  position: fixed;
+  color: white;
+  font-weight: 600;
+  font-size: 16px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  z-index: 9999;
+  animation: floatUp var(--duration, 2000ms) ease-out forwards;
+}
+
+.floating-text-success {
+  color: #10b981;
+}
+
+.floating-text-error {
+  color: #ef4444;
+}
+
+.floating-text-info {
+  color: #3b82f6;
+}
+
+.floating-text-warning {
+  color: #f59e0b;
+}
+
+@keyframes floatUp {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-40px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-80px) scale(0.8);
+  }
+}
+
+/* Interactive Highlight */
+.interactive-highlight {
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.interactive-highlight.highlighted {
+  transform: scale(1.05);
+}
+
+.highlight-overlay {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  bottom: -5px;
+  border: 2px solid var(--pulse-color, #667eea);
+  border-radius: 8px;
+  pointer-events: none;
+  animation: highlightPulse 2s infinite;
+}
+
+.pulse-slow .highlight-overlay {
+  animation-duration: 3s;
+}
+
+.pulse-fast .highlight-overlay {
+  animation-duration: 1s;
+}
+
+@keyframes highlightPulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.02);
+  }
+}
+
+/* Sound Wave Effect */
+.sound-wave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 30px;
+  height: 20px;
+}
+
+.wave-bar {
+  width: 3px;
+  background: linear-gradient(to top, #667eea, #764ba2);
+  border-radius: 2px;
+  animation: waveAnimation 1s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.sound-wave-low .wave-bar {
+  height: 8px;
+}
+
+.sound-wave-medium .wave-bar {
+  height: 15px;
+}
+
+.sound-wave-high .wave-bar {
+  height: 20px;
+}
+
+@keyframes waveAnimation {
+  0%, 100% {
+    transform: scaleY(0.3);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* Loading States */
+.feedback-loading {
+  position: relative;
+  overflow: hidden;
+}
+
+.feedback-loading::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .floating-text {
+    font-size: 14px;
+  }
+  
+  .progress-small {
+    width: 35px;
+    height: 35px;
+  }
+  
+  .progress-medium {
+    width: 50px;
+    height: 50px;
+  }
+  
+  .progress-large {
+    width: 65px;
+    height: 65px;
+  }
+  
+  .ripple-effect {
+    width: 50px;
+    height: 50px;
+  }
+  
+  .sound-wave {
+    width: 25px;
+    height: 15px;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .particle,
+  .ripple-circle,
+  .floating-text,
+  .highlight-overlay,
+  .wave-bar {
+    animation: none;
+  }
+  
+  .hover-glow,
+  .interactive-highlight {
+    transform: none;
+    transition: none;
+  }
+  
+  .feedback-loading::after {
+    display: none;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .floating-text {
+    text-shadow: 0 0 3px #000000;
+  }
+  
+  .highlight-overlay {
+    border-width: 3px;
+  }
+  
+  .progress-indicator {
+    background: #000000;
+    border: 2px solid #ffffff;
+  }
+}
