@@ -1,0 +1,363 @@
+/* Navigation Transition Base */
+.navigation-transition {
+  width: 100%;
+  height: 100%;
+  transition: all var(--transition-duration, 400ms) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Scene Transition Container */
+.scene-transition {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Fade Transitions */
+.transition-out-fade-forward,
+.transition-out-fade-backward {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+.transition-in-fade-forward,
+.transition-in-fade-backward {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Slide Transitions */
+.transition-out-slide-right {
+  transform: translateX(-100%);
+  opacity: 0.8;
+}
+
+.transition-in-slide-right {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.transition-out-slide-left {
+  transform: translateX(100%);
+  opacity: 0.8;
+}
+
+.transition-in-slide-left {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.transition-out-slide-up {
+  transform: translateY(100%);
+  opacity: 0.8;
+}
+
+.transition-in-slide-up {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.transition-out-slide-down {
+  transform: translateY(-100%);
+  opacity: 0.8;
+}
+
+.transition-in-slide-down {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+/* Zoom Transitions */
+.transition-out-zoom-forward {
+  transform: scale(1.2);
+  opacity: 0;
+}
+
+.transition-in-zoom-forward {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.transition-out-zoom-backward {
+  transform: scale(0.8);
+  opacity: 0;
+}
+
+.transition-in-zoom-backward {
+  transform: scale(1);
+  opacity: 1;
+}
+
+/* Flip Transitions */
+.transition-out-flip-horizontal {
+  transform: rotateY(90deg);
+  opacity: 0;
+}
+
+.transition-in-flip-horizontal {
+  transform: rotateY(0deg);
+  opacity: 1;
+}
+
+.transition-out-flip-vertical {
+  transform: rotateX(90deg);
+  opacity: 0;
+}
+
+.transition-in-flip-vertical {
+  transform: rotateX(0deg);
+  opacity: 1;
+}
+
+/* Scene Phase States */
+.scene-stable {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+/* Slide Scene Transitions */
+.scene-out.transition-slide.direction-right {
+  transform: translateX(-100%);
+  opacity: 0.7;
+}
+
+.scene-in.transition-slide.direction-right {
+  transform: translateX(100%);
+  opacity: 0.7;
+  animation: slideInRight 400ms ease-out forwards;
+}
+
+.scene-out.transition-slide.direction-left {
+  transform: translateX(100%);
+  opacity: 0.7;
+}
+
+.scene-in.transition-slide.direction-left {
+  transform: translateX(-100%);
+  opacity: 0.7;
+  animation: slideInLeft 400ms ease-out forwards;
+}
+
+.scene-out.transition-slide.direction-up {
+  transform: translateY(-100%);
+  opacity: 0.7;
+}
+
+.scene-in.transition-slide.direction-up {
+  transform: translateY(100%);
+  opacity: 0.7;
+  animation: slideInUp 400ms ease-out forwards;
+}
+
+.scene-out.transition-slide.direction-down {
+  transform: translateY(100%);
+  opacity: 0.7;
+}
+
+.scene-in.transition-slide.direction-down {
+  transform: translateY(-100%);
+  opacity: 0.7;
+  animation: slideInDown 400ms ease-out forwards;
+}
+
+/* Fade Scene Transitions */
+.scene-out.transition-fade {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+.scene-in.transition-fade {
+  opacity: 0;
+  transform: scale(1.05);
+  animation: fadeIn 400ms ease-out forwards;
+}
+
+/* Zoom Scene Transitions */
+.scene-out.transition-zoom.direction-forward {
+  opacity: 0;
+  transform: scale(1.2);
+}
+
+.scene-in.transition-zoom.direction-forward {
+  opacity: 0;
+  transform: scale(0.8);
+  animation: zoomInForward 400ms ease-out forwards;
+}
+
+.scene-out.transition-zoom.direction-backward {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.scene-in.transition-zoom.direction-backward {
+  opacity: 0;
+  transform: scale(1.2);
+  animation: zoomInBackward 400ms ease-out forwards;
+}
+
+/* Loading Transition */
+.loading-transition {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.95) 0%, rgba(118, 75, 162, 0.95) 100%);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  transition: opacity 0.5s ease, visibility 0.5s ease;
+}
+
+.loading-transition.loaded .loading-overlay {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.loading-content {
+  text-align: center;
+  color: white;
+}
+
+.loading-spinner-advanced {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 20px;
+  position: relative;
+}
+
+.loading-spinner-advanced::before,
+.loading-spinner-advanced::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: white;
+  animation: spinAdvanced 1.5s linear infinite;
+}
+
+.loading-spinner-advanced::before {
+  width: 100%;
+  height: 100%;
+}
+
+.loading-spinner-advanced::after {
+  width: 80%;
+  height: 80%;
+  top: 10%;
+  left: 10%;
+  border-top-color: rgba(255, 255, 255, 0.6);
+  animation-direction: reverse;
+  animation-duration: 1s;
+}
+
+.content-wrapper {
+  transition: opacity 0.3s ease;
+}
+
+.loading-transition.loading .content-wrapper {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* Keyframe Animations */
+@keyframes slideInRight {
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInLeft {
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInUp {
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInDown {
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes zoomInForward {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes zoomInBackward {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes spinAdvanced {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Responsive Adjustments */
+@media (max-width: 768px) {
+  .scene-transition {
+    overflow-x: hidden;
+  }
+  
+  .loading-spinner-advanced {
+    width: 50px;
+    height: 50px;
+  }
+  
+  .loading-content p {
+    font-size: 14px;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .navigation-transition,
+  .scene-transition,
+  .loading-overlay,
+  .content-wrapper {
+    transition: none;
+    animation: none;
+  }
+  
+  .scene-in,
+  .scene-out {
+    transform: none;
+    opacity: 1;
+  }
+  
+  .loading-spinner-advanced::before,
+  .loading-spinner-advanced::after {
+    animation: none;
+    border-top-color: white;
+  }
+}
