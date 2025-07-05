@@ -1,6 +1,6 @@
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, ForeignKey, JSON
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker, Session, relationship
 from typing import Optional
 from datetime import datetime
 
@@ -33,6 +33,19 @@ class Room(Base):
     is_active = Column(Boolean, default=True)
     category    = Column(String, nullable=False)
     level       = Column(String, nullable=False)
+    puzzles = relationship("Puzzle", back_populates="room", cascade="all, delete-orphan")
+
+class Puzzle(Base):
+    __tablename__ = "puzzles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # Once the hotspot feature is implemented, foreign key should also include hotspot_id
+    room_id = Column(Integer, ForeignKey('rooms.id'), nullable=False) # Foreign key to Room
+    type = Column(String, nullable=False) # e.g., 'multiple_choice', 'text', 'true_false'
+    question = Column(String, nullable=False)
+    options = Column(JSON, nullable=True)
+    answer = Column(String, nullable=False)
+    room = relationship("Room", back_populates="puzzles")
     
 class Task(Base):
     __tablename__ = "tasks"
