@@ -169,3 +169,22 @@ def test_update_puzzle_to_MCQ():
     assert update_res.json()["type"] == "multiple_choice"
     assert update_res.json()["question"] == "New MCQ Q"
     assert update_res.json()["answer"] == "A"
+    
+def test_update_puzzle_to_MCQ_without_options():
+    room_id = create_test_room()
+    create_res = client.post("/api/puzzles/", json={
+        "type": "text",
+        "question": "Convert me",
+        "answer": "text answer",
+        "room_id": room_id
+    })
+    pid = create_res.json()["id"]
+
+    update_res = client.put(f"/api/puzzles/{pid}", json={
+        "type": "multiple_choice",
+        "question": "New MCQ Q",
+        "answer": "A"
+    })
+    assert update_res.status_code == 400
+    assert "Options must be provided" in update_res.json()["detail"]
+
