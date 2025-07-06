@@ -1,10 +1,10 @@
 export const getAvatarSeed = (email) => {
   const key = `avatar-seed-${email}`;
-  let seed = sessionStorage.getItem(key);
+  let seed = localStorage.getItem(key);
 
   if (!seed) {
     seed = Math.random().toString(36).substring(2, 15);
-    sessionStorage.setItem(key, seed);
+    localStorage.setItem(key, seed);
   }
 
   return seed;

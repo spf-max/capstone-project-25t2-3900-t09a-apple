@@ -54,15 +54,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    const email = localStorage.getItem('userEmail');
-    
     localStorage.removeItem('token');
     localStorage.removeItem('userEmail');
     localStorage.removeItem('userName');
 
-    if (email) {
-      sessionStorage.removeItem(`avatar-seed-${email}`);
-    }
+    // Note: We intentionally do NOT remove the avatar seed so it persists across login sessions
+    // This ensures the user maintains the same generated avatar each time they log in
 
     setIsAuthenticated(false);
     setUser(null);
@@ -126,7 +123,7 @@ export const AuthProvider = ({ children }) => {
     const newSeed = Math.random().toString(36).substring(2, 15);
     setAvatarSeed(newSeed);
     if (user?.email) {
-      sessionStorage.setItem(`avatar-seed-${user.email}`, newSeed);
+      localStorage.setItem(`avatar-seed-${user.email}`, newSeed);
     }
     return newSeed;
   };
