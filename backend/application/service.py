@@ -71,7 +71,7 @@ class UserService:
 
         if update.name:
             user.name = update.name
-        
+
         db.commit()
         db.refresh(user)
         return user
