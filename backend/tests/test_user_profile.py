@@ -89,3 +89,49 @@ def test_change_password_incorrect_old():
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Old password is incorrect"
+
+def test_update_user_email_success():
+    client.post("/api/register", json={
+        "name": "Test User",
+        "email": "old@email.com",
+        "password": "oldpassword"
+    })
+    # Get auth token
+    token = get_auth_token("old@email.com", "oldpassword")
+
+    # Update email(not registered) and name
+    response = client.put("/api/users/profile", json={
+        "name": "Updated Name",
+        "email": "new@email.com"
+    }, headers={"Authorization": f"Bearer {token}"})
+    
+    assert response.status_code == 200
+    assert response.json()["name"] == "Updated Name"
+    assert response.json()["email"] == "new@email.com"
+
+def test_update_user_email_failed():
+    client.post("/api/register", json={
+        "name": "Test User1",
+        "email": "old1@email.com",
+        "password": "oldpassword1"
+    })
+    client.post("/api/register", json={
+        "name": "Test User2",
+        "email": "old2@email.com",
+        "password": "oldpassword2"
+    })
+    
+    # Get auth token
+    token = get_auth_token("old1@email.com", "oldpassword1")
+
+    # Update email(not registered) and name
+    response = client.put("/api/users/profile", json={
+        "name": "Updated Name1",
+        "email": "old2@email.com"
+    }, headers={"Authorization": f"Bearer {token}"})
+    
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Email already in use"
+
+    
+    

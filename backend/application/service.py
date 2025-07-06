@@ -6,11 +6,14 @@ from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
 from fastapi.security import OAuth2PasswordBearer
+from typing import List, Optional
 
 SECRET_KEY = "4f2a7e2be6c4723caaefdb3d6cbb4ed56e0e1e45d8b9cbfe9832cc45f3e7ae3c"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
+
+allowed_types = {"multiple_choice", "text", "true_false"}
 
 def get_current_user(token: str = Depends(oauth2_scheme)):
     try:
@@ -61,7 +64,8 @@ class UserService:
         user = self.repo.get_user_by_email(db, email)
         
         if update.email and update.email != user.email:
-            if user:
+            existing_user = self.repo.get_user_by_email(db, update.email)
+            if existing_user:
                 raise HTTPException(status_code=400, detail="Email already in use")
             user.email = update.email
 
@@ -83,10 +87,20 @@ class UserService:
         db.refresh(user)
         return {"message": "Password updated successfully"}
 
-
 def get_user_service(repo: UserRepository = Depends(get_user_repository)):
     return UserService(repo)
+
+def validate_puzzle_type(puzzle_type: str, options: Optional[List[str]], answer: str):
+    if puzzle_type not in allowed_types:
+        raise HTTPException(status_code=400, detail=f"Invalid puzzle type: {puzzle_type}. Allowed types are: {', '.join(allowed_types)}")
+
+    if puzzle_type in {"multiple_choice", "true_false"}:
+        if not options or not isinstance(options, list):
+            raise HTTPException(status_code=400, detail="Options must be provided for this puzzle type")
+        if answer not in options:
+            raise HTTPException(status_code=400, detail="Answer must be one of the options")
     
+    return puzzle_type
 # Business logic
 class TaskService:
     def __init__(self, db: Session):
