@@ -61,13 +61,14 @@ class UserService:
         user = self.repo.get_user_by_email(db, email)
         
         if update.email and update.email != user.email:
-            if user:
+            existing_user = self.repo.get_user_by_email(db, update.email)
+            if existing_user:
                 raise HTTPException(status_code=400, detail="Email already in use")
             user.email = update.email
 
         if update.name:
             user.name = update.name
-        
+
         db.commit()
         db.refresh(user)
         return user
