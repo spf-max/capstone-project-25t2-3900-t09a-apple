@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import api from '../utils/api';
 
 const AuthContext = createContext(null);
 
@@ -24,8 +25,9 @@ export const AuthProvider = ({ children }) => {
     if (token) {
       setIsAuthenticated(true);
       const userEmail = localStorage.getItem('userEmail');
+      const userName = localStorage.getItem('userName');
       if (userEmail) {
-        setUser({ email: userEmail });
+        setUser({ email: userEmail, name: userName });
       }
     }
     setIsLoading(false);
@@ -35,12 +37,18 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('token', token);
     localStorage.setItem('userEmail', email);
     setIsAuthenticated(true);
-    setUser({ email });
+    setUser({ email, name: localStorage.getItem('userName') });
   };
 
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('userEmail');
+
+    const email = localStorage.getItem('userEmail');
+    if (email) {
+      sessionStorage.removeItem(`avatar-seed-${email}`);
+    }
+
     setIsAuthenticated(false);
     setUser(null);
   };
@@ -50,6 +58,44 @@ export const AuthProvider = ({ children }) => {
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
+  const updateUserProfile = async ({ name, email }) => {
+    try {
+      const updatedUser = await api.updateUserProfile({ name, email });
+  
+      if (updatedUser.email) {
+        localStorage.setItem('userEmail', updatedUser.email);
+      }
+      if (updatedUser.name) {
+        localStorage.setItem('userName', updatedUser.name);
+      }
+  
+      const isEmailChanged = updatedUser.email !== user?.email;
+  
+      setUser({
+        email: updatedUser.email,
+        name: updatedUser.name,
+      });
+  
+      return { isEmailChanged, success: true };
+  
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      return { isEmailChanged: false, success: false, error: error.message };
+    }
+  };
+  
+  const updateUserPassword = async ({ currentPassword, newPassword }) => {
+    try {
+      await api.updateUserPassword({
+        old_password: currentPassword,
+        new_password: newPassword,
+      });
+    } catch (error) {
+      console.error('Error updating password:', error);
+      throw error;
+    }
+  };
+
   const value = {
     isAuthenticated,
     isLoading,
@@ -57,7 +103,9 @@ export const AuthProvider = ({ children }) => {
     login,
     logout,
     checkAuthStatus,
-    getAuthHeader
+    getAuthHeader,
+    updateUserProfile,
+    updateUserPassword
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

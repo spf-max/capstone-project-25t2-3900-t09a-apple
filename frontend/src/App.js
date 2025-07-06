@@ -54,7 +54,7 @@ function AppContent() {
       
       {currentView === 'dashboard' && (
         <ProtectedRoute fallback={<EducatorLogin onLoginSuccess={handleLoginSuccess} onSignupClick={() => setCurrentView('signup')} />}>
-          <Dashboard />
+          <Dashboard setCurrentView={setCurrentView} />
         </ProtectedRoute>
       )}
       

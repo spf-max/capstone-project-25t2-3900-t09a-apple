@@ -79,6 +79,14 @@ class ApiClient {
   deleteRoom(id) {
     return this.delete(`/room/${id}`);
   }
+
+  updateUserProfile(profileData) {
+    return this.put('/users/profile', profileData);
+  }
+
+  updateUserPassword(passwordData) {
+    return this.put('/users/change-password', passwordData);
+  }
 }
 
 export default new ApiClient();
