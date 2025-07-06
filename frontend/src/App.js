@@ -6,6 +6,7 @@ import Game from './components/game/Game';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useEffect } from 'react';
+import 'react-toastify/dist/ReactToastify.css';
 
 function AppContent() {
   const [currentView, setCurrentView] = useState('signup');
