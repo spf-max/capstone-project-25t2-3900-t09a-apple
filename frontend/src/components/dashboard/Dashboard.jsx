@@ -30,14 +30,12 @@ import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
 import SettingPage from './SettingPage';
 import api from '../../utils/api';
-import { getAvatarSeed } from '../../utils/getAvatarSeed';
 import { useAuth } from '../../contexts/AuthContext';
 
 const avatarColors = ['#92A1C6', '#146A7C', '#F0AB3D', '#C271B4', '#C20D90'];
 
 const Dashboard = ({ setCurrentView }) => {
-  const { logout, user } = useAuth();
-  const avatarSeed = getAvatarSeed(user?.email || 'default');
+  const { logout, user, avatarUrl, avatarSeed } = useAuth();
 
   // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {
@@ -334,15 +332,23 @@ const Dashboard = ({ setCurrentView }) => {
             <div className="user-info">
               <div
                 className="user-avatar"
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: 'pointer', overflow: 'hidden', borderRadius: '50%' }}
                 onClick={() => setActiveView('settings')}
               >
-                <Avatar
-                  size={80}
-                  name={avatarSeed}
-                  variant='beam'
-                  colors={avatarColors}
-                />
+                {avatarUrl ? (
+                  <img 
+                    src={avatarUrl} 
+                    alt="User avatar" 
+                    style={{ width: '80px', height: '80px', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <Avatar
+                    size={80}
+                    name={avatarSeed}
+                    variant='beam'
+                    colors={avatarColors}
+                  />
+                )}
               </div>
               <h3
                 className="user-name"

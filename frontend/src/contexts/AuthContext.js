@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import api from '../utils/api';
+import { getAvatarSeed } from '../utils/getAvatarSeed';
 
 const AuthContext = createContext(null);
 
@@ -15,6 +16,8 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState(null);
+  const [avatarUrl, setAvatarUrl] = useState(null);
+  const [avatarSeed, setAvatarSeed] = useState('default');
 
   useEffect(() => {
     checkAuthStatus();
@@ -28,6 +31,11 @@ export const AuthProvider = ({ children }) => {
       const userName = localStorage.getItem('userName');
       if (userEmail) {
         setUser({ email: userEmail, name: userName });
+        // Load avatar URL from localStorage
+        const savedAvatarUrl = localStorage.getItem(`avatar-url-${userEmail}`);
+        setAvatarUrl(savedAvatarUrl);
+        // Initialize avatar seed
+        setAvatarSeed(getAvatarSeed(userEmail));
       }
     }
     setIsLoading(false);
@@ -38,19 +46,28 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('userEmail', email);
     setIsAuthenticated(true);
     setUser({ email, name: localStorage.getItem('userName') });
+    // Load avatar URL for the logged-in user
+    const savedAvatarUrl = localStorage.getItem(`avatar-url-${email}`);
+    setAvatarUrl(savedAvatarUrl);
+    // Initialize avatar seed
+    setAvatarSeed(getAvatarSeed(email));
   };
 
   const logout = () => {
+    const email = localStorage.getItem('userEmail');
+    
     localStorage.removeItem('token');
     localStorage.removeItem('userEmail');
+    localStorage.removeItem('userName');
 
-    const email = localStorage.getItem('userEmail');
     if (email) {
       sessionStorage.removeItem(`avatar-seed-${email}`);
     }
 
     setIsAuthenticated(false);
     setUser(null);
+    setAvatarUrl(null);
+    setAvatarSeed('default');
   };
 
   const getAuthHeader = () => {
@@ -96,16 +113,38 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateAvatar = (newAvatarUrl) => {
+    setAvatarUrl(newAvatarUrl);
+    if (user?.email && newAvatarUrl) {
+      localStorage.setItem(`avatar-url-${user.email}`, newAvatarUrl);
+    } else if (user?.email && !newAvatarUrl) {
+      localStorage.removeItem(`avatar-url-${user.email}`);
+    }
+  };
+
+  const generateNewAvatarSeed = () => {
+    const newSeed = Math.random().toString(36).substring(2, 15);
+    setAvatarSeed(newSeed);
+    if (user?.email) {
+      sessionStorage.setItem(`avatar-seed-${user.email}`, newSeed);
+    }
+    return newSeed;
+  };
+
   const value = {
     isAuthenticated,
     isLoading,
     user,
+    avatarUrl,
+    avatarSeed,
     login,
     logout,
     checkAuthStatus,
     getAuthHeader,
     updateUserProfile,
-    updateUserPassword
+    updateUserPassword,
+    updateAvatar,
+    generateNewAvatarSeed
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
