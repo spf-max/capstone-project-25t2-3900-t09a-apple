@@ -36,6 +36,9 @@ const avatarColors = ['#92A1C6', '#146A7C', '#F0AB3D', '#C271B4', '#C20D90'];
 
 const Dashboard = ({ setCurrentView }) => {
   const { logout, user, avatarUrl, avatarSeed } = useAuth();
+  
+  // Debug logging
+  console.log('🔍 [DEBUG] Dashboard render - user:', user);
 
   // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {
@@ -355,7 +358,7 @@ const Dashboard = ({ setCurrentView }) => {
                 style={{ cursor: 'pointer' }}
                 onClick={() => setActiveView('settings')}
               >
-                {user.name}
+                {user?.name || 'Loading...'}
               </h3>
               <p className="user-level">LV 1</p>
             </div>

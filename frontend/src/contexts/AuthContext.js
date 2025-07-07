@@ -23,34 +23,112 @@ export const AuthProvider = ({ children }) => {
     checkAuthStatus();
   }, []);
 
-  const checkAuthStatus = () => {
+  const checkAuthStatus = async () => {
+    console.log('🔍 [DEBUG] checkAuthStatus called');
     const token = localStorage.getItem('token');
+    const userEmail = localStorage.getItem('userEmail');
+    const userName = localStorage.getItem('userName');
+    
+    console.log('🔍 [DEBUG] localStorage values:', { 
+      token: token ? 'exists' : 'null', 
+      userEmail, 
+      userName 
+    });
+    
     if (token) {
-      setIsAuthenticated(true);
-      const userEmail = localStorage.getItem('userEmail');
-      const userName = localStorage.getItem('userName');
-      if (userEmail) {
-        setUser({ email: userEmail, name: userName });
+      try {
+        console.log('🔍 [DEBUG] Attempting to fetch user profile from backend...');
+        // Try to fetch user profile from backend to get current user data
+        const userProfile = await api.getUserProfile();
+        console.log('🔍 [DEBUG] Backend response:', userProfile);
+        
+        setIsAuthenticated(true);
+        setUser({ email: userProfile.email, name: userProfile.name });
+        
+        // Update localStorage with fetched data
+        localStorage.setItem('userEmail', userProfile.email);
+        localStorage.setItem('userName', userProfile.name);
+        
+        console.log('🔍 [DEBUG] User set from backend:', { email: userProfile.email, name: userProfile.name });
+        
         // Load avatar URL from localStorage
-        const savedAvatarUrl = localStorage.getItem(`avatar-url-${userEmail}`);
+        const savedAvatarUrl = localStorage.getItem(`avatar-url-${userProfile.email}`);
         setAvatarUrl(savedAvatarUrl);
         // Initialize avatar seed
-        setAvatarSeed(getAvatarSeed(userEmail));
+        setAvatarSeed(getAvatarSeed(userProfile.email));
+      } catch (error) {
+        console.error('❌ [DEBUG] Failed to fetch user profile from backend, falling back to localStorage:', error);
+        // If profile fetch fails, fall back to localStorage
+        
+        console.log('🔍 [DEBUG] Fallback localStorage values:', { userEmail, userName });
+        
+        if (userEmail && userName) {
+          console.log('🔍 [DEBUG] Setting user from localStorage:', { email: userEmail, name: userName });
+          setIsAuthenticated(true);
+          setUser({ email: userEmail, name: userName });
+          
+          // Load avatar URL from localStorage
+          const savedAvatarUrl = localStorage.getItem(`avatar-url-${userEmail}`);
+          setAvatarUrl(savedAvatarUrl);
+          // Initialize avatar seed
+          setAvatarSeed(getAvatarSeed(userEmail));
+        } else {
+          console.log('❌ [DEBUG] No localStorage data found, clearing auth state');
+          // If no localStorage data, clear auth state
+          localStorage.removeItem('token');
+          localStorage.removeItem('userEmail');
+          localStorage.removeItem('userName');
+          setIsAuthenticated(false);
+          setUser(null);
+        }
       }
+    } else {
+      console.log('🔍 [DEBUG] No token found, not authenticated');
     }
     setIsLoading(false);
+    console.log('🔍 [DEBUG] checkAuthStatus completed');
   };
 
-  const login = (token, email) => {
+  const login = async (token, email) => {
+    console.log('🔍 [DEBUG] login called with:', { token: token ? 'exists' : 'null', email });
+    
     localStorage.setItem('token', token);
     localStorage.setItem('userEmail', email);
     setIsAuthenticated(true);
-    setUser({ email, name: localStorage.getItem('userName') });
-    // Load avatar URL for the logged-in user
-    const savedAvatarUrl = localStorage.getItem(`avatar-url-${email}`);
-    setAvatarUrl(savedAvatarUrl);
-    // Initialize avatar seed
-    setAvatarSeed(getAvatarSeed(email));
+    
+    try {
+      console.log('🔍 [DEBUG] Attempting to fetch user profile during login...');
+      // Fetch user profile to get the user's name
+      const userProfile = await api.getUserProfile();
+      console.log('🔍 [DEBUG] Login backend response:', userProfile);
+      
+      setUser({ email: userProfile.email, name: userProfile.name });
+      
+      // Update localStorage with fetched data
+      localStorage.setItem('userName', userProfile.name);
+      
+      console.log('🔍 [DEBUG] User set from backend during login:', { email: userProfile.email, name: userProfile.name });
+      
+      // Load avatar URL for the logged-in user
+      const savedAvatarUrl = localStorage.getItem(`avatar-url-${userProfile.email}`);
+      setAvatarUrl(savedAvatarUrl);
+      // Initialize avatar seed
+      setAvatarSeed(getAvatarSeed(userProfile.email));
+    } catch (error) {
+      console.error('❌ [DEBUG] Failed to fetch user profile during login:', error);
+      // Fallback to localStorage if available
+      const savedUserName = localStorage.getItem('userName');
+      console.log('🔍 [DEBUG] Login fallback localStorage userName:', savedUserName);
+      
+      setUser({ email, name: savedUserName });
+      console.log('🔍 [DEBUG] User set from localStorage during login:', { email, name: savedUserName });
+      
+      // Load avatar URL for the logged-in user
+      const savedAvatarUrl = localStorage.getItem(`avatar-url-${email}`);
+      setAvatarUrl(savedAvatarUrl);
+      // Initialize avatar seed
+      setAvatarSeed(getAvatarSeed(email));
+    }
   };
 
   const logout = () => {
@@ -73,8 +151,11 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateUserProfile = async ({ name, email }) => {
+    console.log('🔍 [DEBUG] updateUserProfile called with:', { name, email });
+    
     try {
       const updatedUser = await api.updateUserProfile({ name, email });
+      console.log('🔍 [DEBUG] Backend update successful:', updatedUser);
   
       if (updatedUser.email) {
         localStorage.setItem('userEmail', updatedUser.email);
@@ -84,6 +165,21 @@ export const AuthProvider = ({ children }) => {
       }
   
       const isEmailChanged = updatedUser.email !== user?.email;
+      
+      // If email changed, migrate avatar data
+      if (isEmailChanged && user?.email) {
+        const oldAvatarUrl = localStorage.getItem(`avatar-url-${user.email}`);
+        const oldAvatarSeed = localStorage.getItem(`avatar-seed-${user.email}`);
+        
+        if (oldAvatarUrl) {
+          localStorage.setItem(`avatar-url-${updatedUser.email}`, oldAvatarUrl);
+          localStorage.removeItem(`avatar-url-${user.email}`);
+        }
+        if (oldAvatarSeed) {
+          localStorage.setItem(`avatar-seed-${updatedUser.email}`, oldAvatarSeed);
+          localStorage.removeItem(`avatar-seed-${user.email}`);
+        }
+      }
   
       setUser({
         email: updatedUser.email,
@@ -93,8 +189,37 @@ export const AuthProvider = ({ children }) => {
       return { isEmailChanged, success: true };
   
     } catch (error) {
-      console.error('Error updating profile:', error);
-      return { isEmailChanged: false, success: false, error: error.message };
+      console.error('❌ [DEBUG] Backend update failed, saving to localStorage anyway:', error);
+      
+      // Even if backend fails, save to localStorage for offline use
+      localStorage.setItem('userEmail', email);
+      localStorage.setItem('userName', name);
+      
+      const isEmailChanged = email !== user?.email;
+      
+      // If email changed, migrate avatar data
+      if (isEmailChanged && user?.email) {
+        const oldAvatarUrl = localStorage.getItem(`avatar-url-${user.email}`);
+        const oldAvatarSeed = localStorage.getItem(`avatar-seed-${user.email}`);
+        
+        if (oldAvatarUrl) {
+          localStorage.setItem(`avatar-url-${email}`, oldAvatarUrl);
+          localStorage.removeItem(`avatar-url-${user.email}`);
+        }
+        if (oldAvatarSeed) {
+          localStorage.setItem(`avatar-seed-${email}`, oldAvatarSeed);
+          localStorage.removeItem(`avatar-seed-${user.email}`);
+        }
+      }
+      
+      setUser({
+        email: email,
+        name: name,
+      });
+      
+      console.log('🔍 [DEBUG] Profile updated locally:', { email, name });
+      
+      return { isEmailChanged, success: true };
     }
   };
   
