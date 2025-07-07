@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import { FaEye, FaEyeSlash, FaSync } from "react-icons/fa";
+import { FaEye, FaEyeSlash, FaSync, FaCamera } from "react-icons/fa";
 import { useAuth } from '../../contexts/AuthContext';
 import { toast, ToastContainer } from 'react-toastify';
 import Avatar from 'boring-avatars';
+import UploadAvatarModal from '../modals/UploadAvatarModal';
 
 const Container = styled.div`
   padding: 1rem;
@@ -43,6 +44,35 @@ const ProfileAvatar = styled.div`
   align-items: center;
   justify-content: center;
   font-size: 2rem;
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+  
+  &:hover .upload-overlay {
+    opacity: 1;
+  }
+  
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+`;
+
+const UploadOverlay = styled.div`
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  color: white;
+  font-size: 1.5rem;
 `;
 
 const ProfileInfo = styled.div`
@@ -200,30 +230,46 @@ const greetings = () => {
 
 const avatarColors = ['#92A1C6', '#146A7C', '#F0AB3D', '#C271B4', '#C20D90'];
 
-const getAvatarSeed = (email) => {
-  const key = `avatar-seed-${email}`;
-  let seed = sessionStorage.getItem(key);
-
-  if (!seed) {
-    seed = Math.random().toString(36).substring(2, 15);
-    sessionStorage.setItem(key, seed);
-  }
-
-  return seed;
-};
-
 const SettingPage = ({ setCurrentView }) => {
-  const { user, logout, updateUserProfile, updateUserPassword } = useAuth();
+  const { user, logout, updateUserProfile, updateUserPassword, avatarUrl, updateAvatar, avatarSeed, generateNewAvatarSeed } = useAuth();
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [avatarSeed, setAvatarSeed] = useState(() => getAvatarSeed(user?.email || 'default'));
+  const [showUploadModal, setShowUploadModal] = useState(false);
 
   const handleGenerateAvatar = () => {
-    const newSeed = Math.random().toString(36).substring(2, 15);
-    setAvatarSeed(newSeed);
-    sessionStorage.setItem(`avatar-seed-${user.email}`, newSeed);
+    generateNewAvatarSeed();
+  };
+
+  const handleAvatarUpload = async (file) => {
+    try {
+      // Check file size (limit to 1MB for localStorage compatibility)
+      if (file.size > 1024 * 1024) {
+        toast.error('Avatar file must be smaller than 1MB', {
+          position: "top-right",
+          autoClose: 5000,
+        });
+        return;
+      }
+
+      // For now, we'll use a local URL (in production, you'd upload to a server)
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        updateAvatar(dataUrl);
+        toast.success('Avatar uploaded successfully!', {
+          position: "top-right",
+          autoClose: 3000,
+        });
+      };
+      reader.readAsDataURL(file);
+    } catch (error) {
+      toast.error('Failed to upload avatar', {
+        position: "top-right",
+        autoClose: 5000,
+      });
+    }
   };
 
   useEffect(() => {
@@ -319,21 +365,47 @@ const SettingPage = ({ setCurrentView }) => {
       </Header>
 
       <ProfileSection>
-        <ProfileAvatar>
-          <Avatar
-            size={80}
-            name={avatarSeed}
-            variant="beam"
-            colors={avatarColors}
-          />
+        <ProfileAvatar onClick={() => setShowUploadModal(true)}>
+          {avatarUrl ? (
+            <img src={avatarUrl} alt="User avatar" />
+          ) : (
+            <Avatar
+              size={80}
+              name={avatarSeed}
+              variant="beam"
+              colors={avatarColors}
+            />
+          )}
+          <UploadOverlay className="upload-overlay">
+            <FaCamera />
+          </UploadOverlay>
         </ProfileAvatar>
         <ProfileInfo>
           <h3>{greetings()}, {user.name}</h3>
           <p>{user.email}</p>
-          <button onClick={handleGenerateAvatar}>
-            <FaSync style={{marginLeft: '-5px', marginRight: '5px' }}/>
-            Generate New Avatar
-          </button>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button onClick={() => setShowUploadModal(true)}>
+              <FaCamera style={{marginLeft: '-5px', marginRight: '5px' }}/>
+              Upload Avatar
+            </button>
+            {!avatarUrl && (
+              <button onClick={handleGenerateAvatar}>
+                <FaSync style={{marginLeft: '-5px', marginRight: '5px' }}/>
+                Generate New Avatar
+              </button>
+            )}
+            {avatarUrl && (
+              <button onClick={() => {
+                updateAvatar(null);
+                toast.success('Avatar removed successfully!', {
+                  position: "top-right",
+                  autoClose: 3000,
+                });
+              }}>
+                Remove Avatar
+              </button>
+            )}
+          </div>
         </ProfileInfo>
       </ProfileSection>
 
@@ -398,6 +470,13 @@ const SettingPage = ({ setCurrentView }) => {
         </SaveButton>
       </Section>
       <ToastContainer />
+      
+      <UploadAvatarModal
+        show={showUploadModal}
+        onHide={() => setShowUploadModal(false)}
+        title="Upload Profile Picture"
+        onUpload={handleAvatarUpload}
+      />
     </Container>
   );
 };

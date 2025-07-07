@@ -63,8 +63,11 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
       })
       const data = await response.json();
       if (response.ok) {
-        login(data.access_token, formData.email);
-        console.log('Login successful:', data)
+        // Save user name to localStorage immediately
+        if (data.user && data.user.name) {
+          localStorage.setItem('userName', data.user.name);
+        }
+        await login(data.access_token, formData.email);
         onLoginSuccess?.();
       } else {
         const errorMsg = Array.isArray(data.detail) ? data.detail[0].msg : data.detail;
@@ -78,7 +81,7 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
   };
 
   const handleForgotPassword = () => {
-    console.log('Forgot password clicked');
+    // TODO: Implement forgot password functionality
   };
 
   const isFormValid = formData.email && formData.password;

@@ -87,6 +87,10 @@ class ApiClient {
   updateUserPassword(passwordData) {
     return this.put('/users/change-password', passwordData);
   }
+
+  getUserProfile() {
+    return this.get('/users/profile');
+  }
 }
 
 export default new ApiClient();

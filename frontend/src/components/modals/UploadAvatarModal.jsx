@@ -91,11 +91,9 @@ const ErrorMessageContainer = styled.div`
   font-size: 14px;
   font-weight: bold;
   color: #FF5C4B;
-  line-height: 1; 
-  padding: 0; 
-  margin-top: -70px;
-  margin-bottom: 0px;
-  display: inline-block;
+  text-align: center;
+  margin-bottom: 15px;
+  min-height: 20px;
 `;
 
 const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) => {
@@ -107,6 +105,12 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
 
   const handleFileSelect = (file) => {
     if (file && file.type.startsWith('image/')) {
+      // Check file size (limit to 1MB)
+      if (file.size > 1024 * 1024) {
+        setErrorMessage('File size must be smaller than 1MB.');
+        return;
+      }
+      
       setSelectedFile(file);
       const reader = new FileReader();
       reader.onload = (e) => setPreviewUrl(e.target.result);
@@ -146,6 +150,7 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
   const handleRemoveImage = () => {
     setSelectedFile(null);
     setPreviewUrl(null);
+    setErrorMessage('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -167,6 +172,7 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
     setSelectedFile(null);
     setPreviewUrl(null);
     setDragOver(false);
+    setErrorMessage('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -230,9 +236,12 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
             <strong>Selected:</strong> {selectedFile.name}
           </div>
         )}
+        
+        <ErrorMessageContainer>
+          {errorMessage || ''}
+        </ErrorMessageContainer>
       </UploadModalBody>
       <UploadModalFooter>
-        <ErrorMessageContainer>{errorMessage}</ErrorMessageContainer>
         <UploadModalButton variant="secondary" onClick={handleClose}>
           Cancel
         </UploadModalButton>
