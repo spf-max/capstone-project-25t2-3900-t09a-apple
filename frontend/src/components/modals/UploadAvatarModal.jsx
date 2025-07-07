@@ -91,11 +91,9 @@ const ErrorMessageContainer = styled.div`
   font-size: 14px;
   font-weight: bold;
   color: #FF5C4B;
-  line-height: 1; 
-  padding: 0; 
-  margin-top: -70px;
-  margin-bottom: 0px;
-  display: inline-block;
+  text-align: center;
+  margin-bottom: 15px;
+  min-height: 20px;
 `;
 
 const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) => {
@@ -152,6 +150,7 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
   const handleRemoveImage = () => {
     setSelectedFile(null);
     setPreviewUrl(null);
+    setErrorMessage('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -173,6 +172,7 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
     setSelectedFile(null);
     setPreviewUrl(null);
     setDragOver(false);
+    setErrorMessage('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -236,9 +236,12 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
             <strong>Selected:</strong> {selectedFile.name}
           </div>
         )}
+        
+        <ErrorMessageContainer>
+          {errorMessage || ''}
+        </ErrorMessageContainer>
       </UploadModalBody>
       <UploadModalFooter>
-        <ErrorMessageContainer>{errorMessage}</ErrorMessageContainer>
         <UploadModalButton variant="secondary" onClick={handleClose}>
           Cancel
         </UploadModalButton>
