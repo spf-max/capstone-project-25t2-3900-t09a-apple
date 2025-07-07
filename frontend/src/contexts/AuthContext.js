@@ -208,7 +208,12 @@ export const AuthProvider = ({ children }) => {
   const updateAvatar = (newAvatarUrl) => {
     setAvatarUrl(newAvatarUrl);
     if (user?.email && newAvatarUrl) {
-      localStorage.setItem(`avatar-url-${user.email}`, newAvatarUrl);
+      try {
+        localStorage.setItem(`avatar-url-${user.email}`, newAvatarUrl);
+      } catch (error) {
+        console.error('Failed to store avatar in localStorage:', error);
+        // Storage failed, but continue with the avatar update in state
+      }
     } else if (user?.email && !newAvatarUrl) {
       localStorage.removeItem(`avatar-url-${user.email}`);
     }

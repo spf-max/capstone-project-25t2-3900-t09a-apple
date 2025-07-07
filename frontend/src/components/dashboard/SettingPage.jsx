@@ -244,6 +244,15 @@ const SettingPage = ({ setCurrentView }) => {
 
   const handleAvatarUpload = async (file) => {
     try {
+      // Check file size (limit to 1MB for localStorage compatibility)
+      if (file.size > 1024 * 1024) {
+        toast.error('Avatar file must be smaller than 1MB', {
+          position: "top-right",
+          autoClose: 5000,
+        });
+        return;
+      }
+
       // For now, we'll use a local URL (in production, you'd upload to a server)
       const reader = new FileReader();
       reader.onload = (e) => {

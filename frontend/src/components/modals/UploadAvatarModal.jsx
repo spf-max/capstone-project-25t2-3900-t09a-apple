@@ -107,6 +107,12 @@ const AvatarUploadModal = ({ show, onHide, onUpload, title = "Upload Image" }) =
 
   const handleFileSelect = (file) => {
     if (file && file.type.startsWith('image/')) {
+      // Check file size (limit to 1MB)
+      if (file.size > 1024 * 1024) {
+        setErrorMessage('File size must be smaller than 1MB.');
+        return;
+      }
+      
       setSelectedFile(file);
       const reader = new FileReader();
       reader.onload = (e) => setPreviewUrl(e.target.result);
