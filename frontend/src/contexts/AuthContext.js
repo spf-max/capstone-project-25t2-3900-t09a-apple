@@ -24,24 +24,14 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const checkAuthStatus = async () => {
-    console.log('🔍 [DEBUG] checkAuthStatus called');
     const token = localStorage.getItem('token');
     const userEmail = localStorage.getItem('userEmail');
     const userName = localStorage.getItem('userName');
     
-    console.log('🔍 [DEBUG] localStorage values:', { 
-      token: token ? 'exists' : 'null', 
-      userEmail, 
-      userName 
-    });
-    
     if (token) {
       try {
-        console.log('🔍 [DEBUG] Attempting to fetch user profile from backend...');
         // Try to fetch user profile from backend to get current user data
         const userProfile = await api.getUserProfile();
-        console.log('🔍 [DEBUG] Backend response:', userProfile);
-        
         setIsAuthenticated(true);
         setUser({ email: userProfile.email, name: userProfile.name });
         
@@ -49,21 +39,17 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('userEmail', userProfile.email);
         localStorage.setItem('userName', userProfile.name);
         
-        console.log('🔍 [DEBUG] User set from backend:', { email: userProfile.email, name: userProfile.name });
-        
         // Load avatar URL from localStorage
         const savedAvatarUrl = localStorage.getItem(`avatar-url-${userProfile.email}`);
         setAvatarUrl(savedAvatarUrl);
         // Initialize avatar seed
         setAvatarSeed(getAvatarSeed(userProfile.email));
       } catch (error) {
-        console.error('❌ [DEBUG] Failed to fetch user profile from backend, falling back to localStorage:', error);
+        console.error('Failed to fetch user profile from backend:', error);
         // If profile fetch fails, fall back to localStorage
         
-        console.log('🔍 [DEBUG] Fallback localStorage values:', { userEmail, userName });
         
         if (userEmail && userName) {
-          console.log('🔍 [DEBUG] Setting user from localStorage:', { email: userEmail, name: userName });
           setIsAuthenticated(true);
           setUser({ email: userEmail, name: userName });
           
@@ -73,7 +59,6 @@ export const AuthProvider = ({ children }) => {
           // Initialize avatar seed
           setAvatarSeed(getAvatarSeed(userEmail));
         } else {
-          console.log('❌ [DEBUG] No localStorage data found, clearing auth state');
           // If no localStorage data, clear auth state
           localStorage.removeItem('token');
           localStorage.removeItem('userEmail');
@@ -82,32 +67,24 @@ export const AuthProvider = ({ children }) => {
           setUser(null);
         }
       }
-    } else {
-      console.log('🔍 [DEBUG] No token found, not authenticated');
     }
     setIsLoading(false);
-    console.log('🔍 [DEBUG] checkAuthStatus completed');
   };
 
   const login = async (token, email) => {
-    console.log('🔍 [DEBUG] login called with:', { token: token ? 'exists' : 'null', email });
-    
     localStorage.setItem('token', token);
     localStorage.setItem('userEmail', email);
     setIsAuthenticated(true);
     
     try {
-      console.log('🔍 [DEBUG] Attempting to fetch user profile during login...');
       // Fetch user profile to get the user's name
       const userProfile = await api.getUserProfile();
-      console.log('🔍 [DEBUG] Login backend response:', userProfile);
       
       setUser({ email: userProfile.email, name: userProfile.name });
       
       // Update localStorage with fetched data
       localStorage.setItem('userName', userProfile.name);
       
-      console.log('🔍 [DEBUG] User set from backend during login:', { email: userProfile.email, name: userProfile.name });
       
       // Load avatar URL for the logged-in user
       const savedAvatarUrl = localStorage.getItem(`avatar-url-${userProfile.email}`);
@@ -115,14 +92,10 @@ export const AuthProvider = ({ children }) => {
       // Initialize avatar seed
       setAvatarSeed(getAvatarSeed(userProfile.email));
     } catch (error) {
-      console.error('❌ [DEBUG] Failed to fetch user profile during login:', error);
+      console.error('Failed to fetch user profile during login:', error);
       // Fallback to localStorage if available
       const savedUserName = localStorage.getItem('userName');
-      console.log('🔍 [DEBUG] Login fallback localStorage userName:', savedUserName);
-      
       setUser({ email, name: savedUserName });
-      console.log('🔍 [DEBUG] User set from localStorage during login:', { email, name: savedUserName });
-      
       // Load avatar URL for the logged-in user
       const savedAvatarUrl = localStorage.getItem(`avatar-url-${email}`);
       setAvatarUrl(savedAvatarUrl);
@@ -151,11 +124,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const updateUserProfile = async ({ name, email }) => {
-    console.log('🔍 [DEBUG] updateUserProfile called with:', { name, email });
     
     try {
       const updatedUser = await api.updateUserProfile({ name, email });
-      console.log('🔍 [DEBUG] Backend update successful:', updatedUser);
   
       if (updatedUser.email) {
         localStorage.setItem('userEmail', updatedUser.email);
@@ -189,7 +160,7 @@ export const AuthProvider = ({ children }) => {
       return { isEmailChanged, success: true };
   
     } catch (error) {
-      console.error('❌ [DEBUG] Backend update failed, saving to localStorage anyway:', error);
+      console.error('Backend update failed:', error);
       
       // Even if backend fails, save to localStorage for offline use
       localStorage.setItem('userEmail', email);
@@ -217,7 +188,6 @@ export const AuthProvider = ({ children }) => {
         name: name,
       });
       
-      console.log('🔍 [DEBUG] Profile updated locally:', { email, name });
       
       return { isEmailChanged, success: true };
     }

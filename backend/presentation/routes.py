@@ -45,7 +45,6 @@ def register_user(
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
 ):
-    print("➡️ Received registration for:", user.email, user.name)
     try:
         result = service.register_user(db, user)
         return {"access_token": result["access_token"], "token_type": "bearer", "user": result["user"]}
