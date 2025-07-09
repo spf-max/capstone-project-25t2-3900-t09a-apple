@@ -45,7 +45,6 @@ def register_user(
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
 ):
-    print("➡️ Received registration for:", user.email, user.name)
     try:
         result = service.register_user(db, user)
         return {"access_token": result["access_token"], "token_type": "bearer", "user": result["user"]}
@@ -63,10 +62,18 @@ def login_user(
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
 ):
-    token = service.authenticate_user(db, user.email, user.password)
-    if not token:
+    result = service.authenticate_user(db, user.email, user.password)
+    if not result:
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    return {"access_token": token, "token_type": "bearer"}
+    return {
+        "access_token": result["access_token"], 
+        "token_type": "bearer",
+        "user": {
+            "id": result["user"].id,
+            "email": result["user"].email,
+            "name": result["user"].name
+        }
+    }
 
 # API endpoint for health check, no functionality, just to check if the server is running
 @router.get("/healthcheck", response_model=HealthcheckResponse)
@@ -78,6 +85,15 @@ def healthcheck():
 def create_task(task: TaskCreate, db: Session = Depends(get_db)):
     service = TaskService(db)
     service.create_task(task)
+
+# API endpoint to get user profile
+@router.get("/users/profile", response_model=UserOutput)
+def get_user_profile(
+    db: Session = Depends(get_db),
+    current_user: str = Depends(get_current_user),
+    service: UserService = Depends(get_user_service)
+):
+    return service.get_profile(db, current_user)
 
 # API endpoint to update user profile
 @router.put("/users/profile", response_model=UserOutput)

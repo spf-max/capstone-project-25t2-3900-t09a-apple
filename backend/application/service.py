@@ -57,7 +57,14 @@ class UserService:
         user = self.repo.get_user_by_email(db, email)
         if not user or password != user.password:
             return None
-        return create_access_token({"sub": user.email})
+        token = create_access_token({"sub": user.email})
+        return {"access_token": token, "user": user}
+
+    def get_profile(self, db: Session, email: str):
+        user = self.repo.get_user_by_email(db, email)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        return user
 
     # update user name
     def update_profile(self, db: Session, email: str, update: UserUpdate):
@@ -71,7 +78,7 @@ class UserService:
 
         if update.name:
             user.name = update.name
-        
+
         db.commit()
         db.refresh(user)
         return user

@@ -69,6 +69,7 @@ def test_change_password_success():
     })
     assert login_res.status_code == 200
     assert "access_token" in login_res.json()
+    assert "user" in login_res.json()
 
 def test_change_password_incorrect_old():
     # Register a user
@@ -132,3 +133,22 @@ def test_update_user_email_failed():
     
     assert response.status_code == 400
     assert response.json()["detail"] == "Email already in use"
+
+def test_get_user_profile():
+    # Register a user
+    client.post("/api/register", json={
+        "name": "Get Profile User",
+        "email": "getprofile@email.com",
+        "password": "testpass"
+    })
+
+    # Get auth token
+    token = get_auth_token("getprofile@email.com", "testpass")
+
+    # Get user profile
+    response = client.get("/api/users/profile", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Get Profile User"
+    assert response.json()["email"] == "getprofile@email.com"
+    assert "id" in response.json()
