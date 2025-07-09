@@ -1,9 +1,12 @@
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, ForeignKey, JSON
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker, Session, relationship
 from typing import Optional
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, Boolean, JSON
+import uuid
+
+
 Base = declarative_base()
 # Database setup
 DATABASE_URL = "sqlite:///./tasks.db"
@@ -33,9 +36,44 @@ class Room(Base):
     is_active = Column(Boolean, default=True)
     category    = Column(String, nullable=False)
     level       = Column(String, nullable=False)
+
     time_limit    = Column(Integer, nullable=False)
     backgrounds   = Column(JSON, default=[])    
     hotspots_by_bg= Column(JSON, default={})    # map bg index
+
+
+    puzzles = relationship("Puzzle", back_populates="room", cascade="all, delete-orphan")
+
+class Puzzle(Base):
+    __tablename__ = "puzzles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # Once the hotspot feature is implemented, foreign key should also include hotspot_id
+    room_id = Column(Integer, ForeignKey('rooms.id'), nullable=False) # Foreign key to Room
+    type = Column(String, nullable=False) # e.g., 'multiple_choice', 'text', 'true_false'
+    question = Column(String, nullable=False)
+    options = Column(JSON, nullable=True)
+    answer = Column(String, nullable=False)
+    room = relationship("Room", back_populates="puzzles")
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "title": self.title,
+            "type": self.type,
+            "question": self.question,
+            "answer": self.answer,
+            "options": self.options
+        }
+    
+    @staticmethod
+    def assign_options_id(options):
+        new_options = []
+        for i, opt in enumerate(options):
+            opt_id = str(uuid.uuid4())
+            new_options.append({"id": opt_id, **opt})
+        return new_options
+    
 
 class Task(Base):
     __tablename__ = "tasks"

@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional, List, Dict
 
+
 class UserCreate(BaseModel):
     email: EmailStr
     name: str
@@ -75,3 +76,37 @@ class UserOutput(BaseModel):
 class PasswordChange(BaseModel):
     old_password: str
     new_password: str
+
+
+# Output schema for option
+class OptionSchema(BaseModel):
+    text: str
+    id: str
+    
+class OptionCreate(BaseModel):
+    text: str
+    
+# Schema for puzzle
+class PuzzleBase(BaseModel):
+    type: str
+    question: str
+    options: Optional[List[OptionCreate]] = None
+    answer: str
+
+class PuzzleCreate(PuzzleBase):
+    room_id: int
+
+class PuzzleUpdate(BaseModel):
+    type: Optional[str] = None
+    question: Optional[str] = None
+    options: Optional[List[OptionCreate]] = None
+    answer: Optional[str] = None
+
+# Output schema for puzzle
+class PuzzleOut(PuzzleBase):
+    id: int
+    room_id: int
+    options: Optional[List[OptionSchema]] = None  
+    
+    class Config:
+        orm_mode = True

@@ -6,6 +6,7 @@ import Game from './components/game/Game';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useEffect } from 'react';
+import 'react-toastify/dist/ReactToastify.css';
 
 function AppContent() {
   const [currentView, setCurrentView] = useState('signup');
@@ -54,7 +55,7 @@ function AppContent() {
       
       {currentView === 'dashboard' && (
         <ProtectedRoute fallback={<EducatorLogin onLoginSuccess={handleLoginSuccess} onSignupClick={() => setCurrentView('signup')} />}>
-          <Dashboard />
+          <Dashboard setCurrentView={setCurrentView} />
         </ProtectedRoute>
       )}
       

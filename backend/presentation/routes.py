@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Body, status
 from sqlalchemy.orm import Session
 from backend.database.database import get_db
-from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService
+from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService, UserService, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
-from backend.application.service import UserService, get_user_service, get_current_user
 from backend.application.schemas import UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
-from backend.database.database import Room
-from typing import Optional
-from typing import List
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
+from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
+from backend.database.database import Room, Puzzle
+from typing import Optional, List
+
 router = APIRouter()
 
 class UserCreate(BaseModel):
@@ -54,7 +54,6 @@ def register_user(
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
 ):
-    print("➡️ Received registration for:", user.email, user.name)
     try:
         result = service.register_user(db, user)
         return {"access_token": result["access_token"], "token_type": "bearer", "user": result["user"]}
@@ -72,10 +71,18 @@ def login_user(
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
 ):
-    token = service.authenticate_user(db, user.email, user.password)
-    if not token:
+    result = service.authenticate_user(db, user.email, user.password)
+    if not result:
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    return {"access_token": token, "token_type": "bearer"}
+    return {
+        "access_token": result["access_token"], 
+        "token_type": "bearer",
+        "user": {
+            "id": result["user"].id,
+            "email": result["user"].email,
+            "name": result["user"].name
+        }
+    }
 
 # API endpoint for health check, no functionality, just to check if the server is running
 @router.get("/healthcheck", response_model=HealthcheckResponse)
@@ -87,6 +94,15 @@ def healthcheck():
 def create_task(task: TaskCreate, db: Session = Depends(get_db)):
     service = TaskService(db)
     service.create_task(task)
+
+# API endpoint to get user profile
+@router.get("/users/profile", response_model=UserOutput)
+def get_user_profile(
+    db: Session = Depends(get_db),
+    current_user: str = Depends(get_current_user),
+    service: UserService = Depends(get_user_service)
+):
+    return service.get_profile(db, current_user)
 
 # API endpoint to update user profile
 @router.put("/users/profile", response_model=UserOutput)
@@ -212,5 +228,69 @@ def delete_room(
         raise HTTPException(status_code=404, detail="Room not found")
     db.delete(room)
     db.commit()
+
     return {"detail": "Room deleted successfully"}
 # Room endpoint 
+
+
+
+@router.post("/puzzles", response_model=PuzzleOut)
+def create_puzzle(
+    puzzle: PuzzleCreate = Body(...),
+    db: Session = Depends(get_db)
+):  
+    options_with_ids = None
+    if puzzle.options is not None:
+        options_with_ids = Puzzle.assign_options_id([opt.model_dump() for opt in puzzle.options])
+    
+    puzzle.options = options_with_ids
+    validate_puzzle_type(puzzle.type, puzzle.options, puzzle.answer)
+    new_puzzle = Puzzle(**puzzle.model_dump())
+    db.add(new_puzzle)
+    db.commit()
+    db.refresh(new_puzzle)
+    return new_puzzle
+
+@router.get("/puzzles/{puzzle_id}", response_model=PuzzleOut)
+def get_puzzle(
+    puzzle_id: int,
+    db: Session = Depends(get_db)
+):
+    puzzle = db.query(Puzzle).filter(Puzzle.id == puzzle_id).first()
+    if not puzzle:
+        raise HTTPException(status_code=404, detail="Puzzle not found")
+    return puzzle
+
+@router.put("/puzzles/{puzzle_id}", response_model=PuzzleOut)
+def update_puzzle(puzzle_id: int, update_data: PuzzleUpdate, db: Session = Depends(get_db)):
+    puzzle = db.query(Puzzle).filter(Puzzle.id == puzzle_id).first()
+    if not puzzle:
+        raise HTTPException(status_code=404, detail="Puzzle not found")
+
+    update_data = update_data.model_dump(exclude_unset=True)
+    
+    # If updating type or options, re-validate
+    new_type = update_data.get("type", puzzle.type)
+    new_options = update_data.get("options", puzzle.options)
+    new_answer = update_data.get("answer", puzzle.answer)
+    validate_puzzle_type(new_type, new_options, new_answer)
+
+    for field, value in update_data.items():
+        if field == "options" and value is not None:
+            value = Puzzle.assign_options_id(value)
+        setattr(puzzle, field, value)
+
+    db.commit()
+    db.refresh(puzzle)
+    return puzzle
+
+@router.delete("/puzzles/{puzzle_id}")
+def delete_puzzle(puzzle_id: int, db: Session = Depends(get_db)):
+    puzzle = db.query(Puzzle).filter(Puzzle.id == puzzle_id).first()
+    if not puzzle:
+        raise HTTPException(status_code=404, detail="Puzzle not found")
+    
+    db.delete(puzzle)
+    db.commit()
+    return {"detail": f"Puzzle {puzzle_id} deleted successfully"}
+

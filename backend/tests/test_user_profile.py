@@ -69,6 +69,7 @@ def test_change_password_success():
     })
     assert login_res.status_code == 200
     assert "access_token" in login_res.json()
+    assert "user" in login_res.json()
 
 def test_change_password_incorrect_old():
     # Register a user
@@ -89,3 +90,65 @@ def test_change_password_incorrect_old():
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Old password is incorrect"
+
+def test_update_user_email_success():
+    client.post("/api/register", json={
+        "name": "Test User",
+        "email": "old@email.com",
+        "password": "oldpassword"
+    })
+    # Get auth token
+    token = get_auth_token("old@email.com", "oldpassword")
+
+    # Update email(not registered) and name
+    response = client.put("/api/users/profile", json={
+        "name": "Updated Name",
+        "email": "new@email.com"
+    }, headers={"Authorization": f"Bearer {token}"})
+    
+    assert response.status_code == 200
+    assert response.json()["name"] == "Updated Name"
+    assert response.json()["email"] == "new@email.com"
+
+def test_update_user_email_failed():
+    client.post("/api/register", json={
+        "name": "Test User1",
+        "email": "old1@email.com",
+        "password": "oldpassword1"
+    })
+    client.post("/api/register", json={
+        "name": "Test User2",
+        "email": "old2@email.com",
+        "password": "oldpassword2"
+    })
+    
+    # Get auth token
+    token = get_auth_token("old1@email.com", "oldpassword1")
+
+    # Update email(not registered) and name
+    response = client.put("/api/users/profile", json={
+        "name": "Updated Name1",
+        "email": "old2@email.com"
+    }, headers={"Authorization": f"Bearer {token}"})
+    
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Email already in use"
+
+def test_get_user_profile():
+    # Register a user
+    client.post("/api/register", json={
+        "name": "Get Profile User",
+        "email": "getprofile@email.com",
+        "password": "testpass"
+    })
+
+    # Get auth token
+    token = get_auth_token("getprofile@email.com", "testpass")
+
+    # Get user profile
+    response = client.get("/api/users/profile", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Get Profile User"
+    assert response.json()["email"] == "getprofile@email.com"
+    assert "id" in response.json()
