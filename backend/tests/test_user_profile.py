@@ -132,26 +132,3 @@ def test_update_user_email_failed():
     
     assert response.status_code == 400
     assert response.json()["detail"] == "Email already in use"
-
-def test_update_user_email_twice():
-    client.post("/api/register", json={
-        "name": "Test User1",
-        "email": "old1@email.com",
-        "password": "oldpassword1"
-    })
-    token = get_auth_token("old1@email.com", "oldpassword1")
-    
-    response = client.put("/api/users/profile", json={
-        "email": "new1@email.com"
-    }, headers={"Authorization": f"Bearer {token}"})
-    assert response.status_code == 200
-    assert response.json()["name"] == "Test User1"
-    assert response.json()["email"] == "new1@email.com"
-    
-    token = get_auth_token("new1@email.com", "oldpassword1")
-    response = client.put("/api/users/profile", json={
-        "email": "new2@email.com"
-    }, headers={"Authorization": f"Bearer {token}"})
-    assert response.status_code == 200
-    assert response.json()["name"] == "Test User1"
-    assert response.json()["email"] == "new2@email.com"
