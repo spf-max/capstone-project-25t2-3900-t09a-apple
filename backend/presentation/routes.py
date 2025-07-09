@@ -169,6 +169,11 @@ def create_puzzle(
     puzzle: PuzzleCreate = Body(...),
     db: Session = Depends(get_db)
 ):  
+    options_with_ids = None
+    if puzzle.options is not None:
+        options_with_ids = Puzzle.assign_options_id([opt.model_dump() for opt in puzzle.options])
+    
+    puzzle.options = options_with_ids
     validate_puzzle_type(puzzle.type, puzzle.options, puzzle.answer)
     new_puzzle = Puzzle(**puzzle.model_dump())
     db.add(new_puzzle)
@@ -201,6 +206,8 @@ def update_puzzle(puzzle_id: int, update_data: PuzzleUpdate, db: Session = Depen
     validate_puzzle_type(new_type, new_options, new_answer)
 
     for field, value in update_data.items():
+        if field == "options" and value is not None:
+            value = Puzzle.assign_options_id(value)
         setattr(puzzle, field, value)
 
     db.commit()

@@ -152,5 +152,3 @@ def test_get_user_profile():
     assert response.json()["name"] == "Get Profile User"
     assert response.json()["email"] == "getprofile@email.com"
     assert "id" in response.json()
-    
-    

@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from backend.persistence.repository import TaskRepository, UserRepository, get_user_repository
-from backend.application.schemas import UserCreate, UserUpdate, PasswordChange
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
@@ -97,14 +97,14 @@ class UserService:
 def get_user_service(repo: UserRepository = Depends(get_user_repository)):
     return UserService(repo)
 
-def validate_puzzle_type(puzzle_type: str, options: Optional[List[str]], answer: str):
+def validate_puzzle_type(puzzle_type: str, options: Optional[List[OptionSchema]], answer: str):
     if puzzle_type not in allowed_types:
         raise HTTPException(status_code=400, detail=f"Invalid puzzle type: {puzzle_type}. Allowed types are: {', '.join(allowed_types)}")
 
     if puzzle_type in {"multiple_choice", "true_false"}:
         if not options or not isinstance(options, list):
             raise HTTPException(status_code=400, detail="Options must be provided for this puzzle type")
-        if answer not in options:
+        if answer not in [opt['text'] for opt in options]:
             raise HTTPException(status_code=400, detail="Answer must be one of the options")
     
     return puzzle_type

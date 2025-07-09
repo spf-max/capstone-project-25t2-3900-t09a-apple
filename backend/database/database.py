@@ -3,6 +3,7 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session, relationship
 from typing import Optional
 from datetime import datetime
+import uuid
 
 Base = declarative_base()
 # Database setup
@@ -46,6 +47,24 @@ class Puzzle(Base):
     options = Column(JSON, nullable=True)
     answer = Column(String, nullable=False)
     room = relationship("Room", back_populates="puzzles")
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "title": self.title,
+            "type": self.type,
+            "question": self.question,
+            "answer": self.answer,
+            "options": self.options
+        }
+    
+    @staticmethod
+    def assign_options_id(options):
+        new_options = []
+        for i, opt in enumerate(options):
+            opt_id = str(uuid.uuid4())
+            new_options.append({"id": opt_id, **opt})
+        return new_options
     
 class Task(Base):
     __tablename__ = "tasks"

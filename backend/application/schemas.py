@@ -57,12 +57,21 @@ class UserOutput(BaseModel):
 class PasswordChange(BaseModel):
     old_password: str
     new_password: str
+
+
+# Output schema for option
+class OptionSchema(BaseModel):
+    text: str
+    id: str
+    
+class OptionCreate(BaseModel):
+    text: str
     
 # Schema for puzzle
 class PuzzleBase(BaseModel):
     type: str
     question: str
-    options: Optional[List[str]] = None
+    options: Optional[List[OptionCreate]] = None
     answer: str
 
 class PuzzleCreate(PuzzleBase):
@@ -71,13 +80,14 @@ class PuzzleCreate(PuzzleBase):
 class PuzzleUpdate(BaseModel):
     type: Optional[str] = None
     question: Optional[str] = None
-    options: Optional[List[str]] = None
+    options: Optional[List[OptionCreate]] = None
     answer: Optional[str] = None
 
 # Output schema for puzzle
 class PuzzleOut(PuzzleBase):
     id: int
     room_id: int
-
+    options: Optional[List[OptionSchema]] = None  # ✅ include option IDs
+    
     class Config:
         orm_mode = True
