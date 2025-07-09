@@ -6,7 +6,15 @@ from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
 from fastapi.security import OAuth2PasswordBearer
-
+from backend.database.database import get_db   
+from backend.database.database import Room   
+from fastapi import APIRouter
+from backend.application.schemas import (
+    RoomCreate,      
+    RoomResponse,    
+    RoomUpdate       
+)
+router = APIRouter(prefix="/rooms", tags=["rooms"])
 SECRET_KEY = "4f2a7e2be6c4723caaefdb3d6cbb4ed56e0e1e45d8b9cbfe9832cc45f3e7ae3c"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
@@ -95,5 +103,121 @@ class TaskService:
     def create_task(self, task_data: TaskCreate) -> TaskResponse:
         task = self.repo.create_task(task_data)
         return TaskResponse.from_orm(task)
+def get_db_session():                                 
+    """
+    Dependency: provide a database session and ensure it's closed afterwards.
+    """
+    db = get_db()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+class RoomService:                                    
+    """
+    Business logic for Room CRUD.
+    """
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create_room(self, room_in: RoomCreate) -> Room:
+        """
+        Create a new Room, including backgrounds & hotspots.
+        """
+        db_room = Room(
+            name=room_in.name,
+            description=room_in.description,
+            category=room_in.category,
+            level=room_in.level,
+            is_active=room_in.is_active,
+            time_limit=room_in.time_limit,
+            backgrounds=room_in.backgrounds,           
+            hotspots_by_bg=room_in.hotspots_by_bg      
+        )
+        self.db.add(db_room)
+        self.db.commit()
+        self.db.refresh(db_room)
+        return db_room
+
+    def get_room(self, room_id: int) -> Room:         
+        """
+        Fetch a Room by ID.
+        """
+        room = self.db.query(Room).filter(Room.id == room_id).first()
+        if not room:
+            raise HTTPException(status_code=404, detail="Room not found")
+        return room
+
+    def update_room(self, room_id: int, room_in: RoomUpdate) -> Room: 
+        """
+        Update Room fields. Only provided fields will be changed.
+        """
+        room = self.get_room(room_id)
+        for field, value in room_in.dict(exclude_unset=True).items():
+            setattr(room, field, value)
+        self.db.commit()
+        self.db.refresh(room)
+        return room
+
+    def delete_room(self, room_id: int) -> None:      
+        """
+        Delete a Room by ID.
+        """
+        room = self.get_room(room_id)
+        self.db.delete(room)
+        self.db.commit()
+
+
+
+
+@router.post("/", response_model=RoomResponse)      
+def create_room_endpoint(
+    payload: RoomCreate,
+    db: Session = Depends(get_db_session)
+):
+    """
+    Create a new Room.
+    """
+    service = RoomService(db)
+    return service.create_room(payload)
+
+
+@router.get("/{room_id}", response_model=RoomResponse)  
+def get_room_endpoint(
+    room_id: int,
+    db: Session = Depends(get_db_session)
+):
+    """
+    Get a Room by its ID.
+    """
+    service = RoomService(db)
+    return service.get_room(room_id)
+
+
+@router.put("/{room_id}", response_model=RoomResponse)  
+def update_room_endpoint(
+    room_id: int,
+    payload: RoomUpdate,
+    db: Session = Depends(get_db_session)
+):
+    """
+    Update an existing Room.
+    """
+    service = RoomService(db)
+    return service.update_room(room_id, payload)
+
+
+@router.delete("/{room_id}")                         
+def delete_room_endpoint(
+    room_id: int,
+    db: Session = Depends(get_db_session)
+):
+    """
+    Delete a Room.
+    """
+    service = RoomService(db)
+    service.delete_room(room_id)
+    return {"detail": "Room deleted"}
 
   

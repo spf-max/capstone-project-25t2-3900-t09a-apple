@@ -3,7 +3,7 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from typing import Optional
 from datetime import datetime
-
+from sqlalchemy import Column, Integer, String, Boolean, JSON
 Base = declarative_base()
 # Database setup
 DATABASE_URL = "sqlite:///./tasks.db"
@@ -33,7 +33,10 @@ class Room(Base):
     is_active = Column(Boolean, default=True)
     category    = Column(String, nullable=False)
     level       = Column(String, nullable=False)
-    
+    time_limit    = Column(Integer, nullable=False)
+    backgrounds   = Column(JSON, default=[])    
+    hotspots_by_bg= Column(JSON, default={})    # map bg index
+
 class Task(Base):
     __tablename__ = "tasks"
     

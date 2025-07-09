@@ -72,15 +72,19 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     setError(null);
     try {
       const data = await api.fetchRooms();
-      // Transform API data to match component state structure
       setRooms(data.map(r => ({
-        id: r.id.toString(),
-        title: r.name,
-        category: r.category || 'N/A',
-        level: r.level || 'Easy',
-        status: r.is_active ? 'Active' : 'Closed',
-        isActive: r.is_active,
-        created: r.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10)
+        id:         r.id.toString(),
+        title:      r.name,
+        description:r.description,               
+        category:   r.category || 'N/A',
+        level:      r.level || 'Easy',
+        status:     r.is_active ? 'Active' : 'Closed',
+        isActive:   r.is_active,
+        created:    r.created_at?.slice(0, 10) 
+                     || new Date().toISOString().slice(0, 10),
+        timeLimit:  r.time_limit,               
+        backgrounds:r.backgrounds,              
+        hotspotsByBg: r.hotspots_by_bg          
       })));
     } catch {
       setError('Failed to load games');
@@ -89,7 +93,6 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
     }
   };
 
-  // Load rooms on component mount
   useEffect(() => {
     loadRooms();
   }, []);
@@ -138,22 +141,28 @@ const Dashboard = ({ userName = "Aseila Ahmad" }) => {
 
   // Handle new game creation
   const handleCreateGame = (gameData) => {
-    // Add the new game to the rooms list
     setRooms(prev => [
       ...prev,
       {
-        id: gameData.id,
-        title: gameData.title,
-        category: gameData.category,
-        level: gameData.level,
-        status: gameData.status,
-        isActive: gameData.isActive,
-        created: gameData.created
+        id:           gameData.id.toString(),                          
+        title:        gameData.name,                                   
+        description:  gameData.description,                            
+        category:     gameData.category,
+        level:        gameData.level,
+        status:       gameData.is_active ? 'Active' : 'Closed',       
+        isActive:     gameData.is_active,                             
+        created:      gameData.created_at?.slice(0,10) 
+                         || new Date().toISOString().slice(0,10),     
+        timeLimit:    gameData.time_limit,                           
+        backgrounds:  gameData.backgrounds,                           
+        hotspotsByBg: gameData.hotspots_by_bg                        
       }
     ]);
     setSelectedTemplate(null);
     setActiveView('active-games');
-    setSuccessMessage(`Game "${truncateTitle(gameData.title)}" created successfully!`);
+    setSuccessMessage(
+      `Game "${truncateTitle(gameData.name)}" created successfully!`
+    );
     setShowSuccessModal(true);
   };
 

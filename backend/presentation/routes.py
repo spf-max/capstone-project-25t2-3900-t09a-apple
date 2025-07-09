@@ -22,6 +22,9 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    time_limit: int                             
+    backgrounds: List[str]                      # >>> support multiple backgrounds
+    hotspots_by_bg: dict[int, list[dict]]
 
 class RoomResponse(BaseModel):
     id: int
@@ -30,6 +33,9 @@ class RoomResponse(BaseModel):
     category: str
     level: str
     is_active: bool
+    time_limit: int                             
+    backgrounds: List[str]                      
+    hotspots_by_bg: dict[int, list[dict]] 
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -37,6 +43,9 @@ class RoomUpdate(BaseModel):
     category: Optional[str]
     level: Optional[str]
     is_active: Optional[bool]
+    time_limit: Optional[int]                   
+    backgrounds: Optional[List[str]]            
+    hotspots_by_bg: Optional[dict[int, list[dict]]]  
 
 # API endpoint for user registration
 @router.post("/register")
@@ -90,42 +99,94 @@ def update_user_profile(
     return service.update_profile(db, current_user, profile_data)
 
 # API endpoint to change user password
-@router.put("/users/change-password")
-def change_password(
-    password_data: PasswordChange = Body(...),
-    db: Session = Depends(get_db),
-    current_user: str = Depends(get_current_user),
-    service: UserService = Depends(get_user_service)
-):
-    return service.change_password(db, current_user, password_data)
 
-@router.post("/room", response_model=RoomResponse)
-def create_room(
+@router.post(
+    "/room",
+    response_model=RoomResponse,
+    status_code=status.HTTP_201_CREATED,
+    include_in_schema=False  
+)
+def create_room_alias(
     room: RoomCreate = Body(...),
     db: Session = Depends(get_db)
 ):
-    new_room = Room(**room.dict())
-    db.add(new_room)
+    """
+    Alias endpoint: accept same payload as /rooms
+    """
+    # delegate to the real handler
+    return create_room(room, db)
+
+@router.post(
+    "/rooms",
+    response_model=RoomResponse,
+    status_code=status.HTTP_201_CREATED
+)
+def create_room(
+    room: RoomCreate = Body(...),  # use the local RoomCreate with all fields
+    db: Session = Depends(get_db)
+):
+    """
+    Create a new Room with time_limit, multiple backgrounds and hotspot configuration.
+    """
+    db_room = Room(
+        name=room.name,
+        description=room.description,
+        category=room.category,
+        level=room.level,
+        is_active=room.is_active,
+        time_limit=room.time_limit,            
+        backgrounds=room.backgrounds,          
+        hotspots_by_bg=room.hotspots_by_bg     
+    )
+    db.add(db_room)
     db.commit()
-    db.refresh(new_room)
-    return new_room
+    db.refresh(db_room)
+    return db_room
 
 
-@router.get("/rooms", response_model=List[RoomResponse])
+@router.get(
+    "/rooms",
+    response_model=List[RoomResponse]
+)
 def list_rooms(db: Session = Depends(get_db)):
+    """
+    Return all rooms, including time_limit, backgrounds and hotspots_by_bg.
+    """
     return db.query(Room).all()
 
 
-
-@router.put("/room/{room_id}", response_model=RoomResponse)
-def update_room(
+@router.get(
+    "/rooms/{room_id}",
+    response_model=RoomResponse
+)
+def get_room(
     room_id: int,
-    room_data: RoomUpdate = Body(...),
     db: Session = Depends(get_db)
 ):
+    """
+    Fetch a single Room by its ID.
+    """
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
-        raise HTTPException(404, "Room not found")
+        raise HTTPException(status_code=404, detail="Room not found")
+    return room
+
+
+@router.put(
+    "/rooms/{room_id}",
+    response_model=RoomResponse
+)
+def update_room(
+    room_id: int,
+    room_data: RoomUpdate = Body(...),   
+    db: Session = Depends(get_db)
+):
+    """
+    Update provided fields of an existing Room.
+    """
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
 
     updates = room_data.dict(exclude_unset=True)
     for key, val in updates.items():
@@ -134,16 +195,22 @@ def update_room(
     db.refresh(room)
     return room
 
-@router.delete("/room/{room_id}", status_code=status.HTTP_200_OK)
+
+@router.delete(
+    "/rooms/{room_id}",
+    status_code=status.HTTP_200_OK
+)
 def delete_room(
     room_id: int,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db)
 ):
+    """
+    Delete a Room by its ID.
+    """
     room = db.query(Room).filter(Room.id == room_id).first()
-
-    if room is None:
-        raise HTTPException(404, "Room is not found")
-    
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
     db.delete(room)
     db.commit()
-    return {"detail": "Room is deleted successfully"}
+    return {"detail": "Room deleted successfully"}
+# Room endpoint 
