@@ -5,6 +5,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 from main import app
 from backend.database.database import Base, engine
+import uuid
 
 client = TestClient(app)
 
@@ -45,7 +46,11 @@ def test_create_valid_mcq_puzzle():
     response = client.post("/api/puzzles/", json={
         "type": "multiple_choice",
         "question": "What is the capital of France?",
-        "options": ["Paris", "London", "Rome"],
+        "options": [
+            {"text": "Paris"},
+            {"text": "London"},
+            {"text": "Rome"}
+        ],
         "answer": "Paris",
         "room_id": room_id
     })
@@ -59,7 +64,8 @@ def test_invalid_mcq_answer_not_in_options():
     response = client.post("/api/puzzles/", json={
         "type": "multiple_choice",
         "question": "Pick one",
-        "options": ["A", "B", "C"],
+        "options": 
+            [{"text": "A"}, {"text": "B"}, {"text": "C"}],
         "answer": "D",
         "room_id": room_id
     })
@@ -82,7 +88,10 @@ def test_create_true_false_puzzle():
     response = client.post("api/puzzles/", json={
         "type": "true_false",
         "question": "The Earth is round?",
-        "options": ["True", "False"],
+        "options": [
+            {"text": "True"},
+            {"text": "False"}
+        ],
         "answer": "True",
         "room_id": room_id
     })
@@ -162,7 +171,11 @@ def test_update_puzzle_to_MCQ():
     update_res = client.put(f"/api/puzzles/{pid}", json={
         "type": "multiple_choice",
         "question": "New MCQ Q",
-        "options": ["A", "B", "C"],
+        "options": [
+            {"text": "A"},
+            {"text": "B"},
+            {"text": "C"}
+        ],
         "answer": "A"
     })
     assert update_res.status_code == 200
@@ -188,3 +201,42 @@ def test_update_puzzle_to_MCQ_without_options():
     assert update_res.status_code == 400
     assert "Options must be provided" in update_res.json()["detail"]
 
+def test_options_id():
+    room_id = create_test_room()
+    response = client.post("/api/puzzles/", json={
+        "type": "true_false",
+        "question": "The Earth is round?",
+        "options": [
+            {"text": "True"},
+            {"text": "False"}
+        ],
+        "answer": "True",
+        "room_id": room_id
+    })
+    
+    assert response.status_code == 200, response.json()
+    data = response.json()
+
+    option_ids_before = [opt["id"] for opt in data["options"]]
+    assert len(option_ids_before) == 2
+    for oid in option_ids_before:
+        uuid.UUID(oid)
+
+    update_response = client.put(f"/api/puzzles/{data['id']}", json={
+        "options": [
+            {"text": "A"},
+            {"text": "B"},
+            {"text": "C"}
+        ],
+        "answer": "C"
+    })
+    
+    assert update_response.status_code == 200, update_response.json()
+    updated_data = update_response.json()
+
+    option_ids_after = [opt["id"] for opt in updated_data["options"]]
+    assert len(option_ids_after) == 3
+
+    option_texts = [opt["text"] for opt in updated_data["options"]]
+    assert "A" in option_texts and "B" in option_texts and "C" in option_texts
+    assert set(option_ids_before).isdisjoint(set(option_ids_after))

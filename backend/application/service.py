@@ -97,7 +97,7 @@ def validate_puzzle_type(puzzle_type: str, options: Optional[List[str]], answer:
     if puzzle_type in {"multiple_choice", "true_false"}:
         if not options or not isinstance(options, list):
             raise HTTPException(status_code=400, detail="Options must be provided for this puzzle type")
-        if answer not in options:
+        if answer not in [opt["text"] for opt in options]:
             raise HTTPException(status_code=400, detail="Answer must be one of the options")
     
     return puzzle_type
