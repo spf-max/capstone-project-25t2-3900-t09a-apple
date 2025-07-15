@@ -11,7 +11,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   
   // Game state management
-  const [currentScene, setCurrentScene] = useState('room1');
+  const [currentScene, setCurrentScene] = useState(0); // Changed to use index for preview data
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [inventory, setInventory] = useState([]);
@@ -37,37 +37,64 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
   // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
   
-  // Sample game scenes and hotspots
-  const gameScenes = {
-    room1: {
-      id: 'room1',
-      name: 'Laboratory Entrance',
-      image: '/images/escape-room/Lab1.png',
-      hotspots: [
-        { id: 'hotspot_1751508376403', x: 54.8, y: 40.4, width: 6.2, height: 10.4, type: 'navigation', tooltip: 'Enter to main laboratory', action: 'navigate', target: 'room2' },
-        { id: 'hotspot_1751508427706', x: 31, y: 74.1, width: 5.6, height: 7.3, type: 'puzzle', tooltip: 'Coffer', action: 'puzzle' },
-        { id: 'hotspot_1751508460183', x: 4.2, y: 37, width: 6.2, height: 9.4, type: 'clue', tooltip: 'Bookshelf', action: 'clue' },
-        { id: 'hotspot_1751508499801', x: 70.7, y: 41.1, width: 6.1, height: 7.3, type: 'puzzle', tooltip: 'Password lock', action: 'puzzle' },
-        { id: 'hotspot_1751508537995', x: 16.1, y: 49.1, width: 2.9, height: 4.3, type: 'interactive', tooltip: 'Blood stains', action: 'interact' },
-        { id: 'hotspot_1751508569646', x: 74.8, y: 23.2, width: 4.3, height: 5.5, type: 'interactive', tooltip: 'Clock', action: 'interact' },
-        { id: 'hotspot_1751508586437', x: 80.7, y: 63.5, width: 6.6, height: 9.1, type: 'interactive', tooltip: 'Experimental instruments', action: 'interact' }
-      ]
-    },
-    room2: {
-      id: 'room2',
-      name: 'Main Laboratory',
-      image: '/images/escape-room/Lab2.png',
-      hotspots: [
-        { id: 'hotspot_1751509196232', x: 2.9, y: 83.1, width: 10.9, height: 15.9, type: 'navigation', tooltip: 'Return to entrance', action: 'navigate', target: 'room1' },
-        { id: 'hotspot_1751509210962', x: 11, y: 30.4, width: 6.4, height: 7.4, type: 'clue', tooltip: 'Poster', action: 'clue' },
-        { id: 'hotspot_1751509222410', x: 16.7, y: 71.7, width: 6.6, height: 4.5, type: 'clue', tooltip: 'Book', action: 'clue' },
-        { id: 'hotspot_1751509232871', x: 36.7, y: 47.6, width: 4.4, height: 6.5, type: 'escape', tooltip: 'Escape', action: 'escape' },
-        { id: 'hotspot_1751509285379', x: 62.7, y: 55.4, width: 6.1, height: 8.2, type: 'interactive', tooltip: 'Computer', action: 'interact' },
-        { id: 'hotspot_1751509306662', x: 81.5, y: 33.6, width: 5.6, height: 7.3, type: 'puzzle', tooltip: 'Password Lock', action: 'puzzle' },
-        { id: 'hotspot_1751509321202', x: 86.8, y: 81.7, width: 5.8, height: 7.6, type: 'puzzle', tooltip: 'Confidential documents', action: 'puzzle' }
-      ]
+  // Get game scenes - either from preview data or default sample data
+  const getGameScenes = () => {
+    if (session?.isPreview && session?.gameData) {
+      // Game Editor preview mode
+      const { backgrounds, backgroundNames, hotspotsByBg } = session.gameData;
+      const scenes = {};
+      
+      backgrounds.forEach((bgUrl, index) => {
+        scenes[index] = {
+          id: index.toString(),
+          name: backgroundNames?.[index] || `Scene ${index + 1}`,
+          image: bgUrl,
+          hotspots: hotspotsByBg?.[index] || []
+        };
+      });
+      
+      return scenes;
+    } else if (session?.isPreview && session?.isDashboardPreview) {
+      // Dashboard preview mode - for now use default scenes
+      // TODO: Implement API call to fetch actual game data
+      console.log('Dashboard preview mode for room:', session.roomCode);
+      // Fall through to default scenes
     }
+    
+    // Default sample scenes for non-preview mode
+    return {
+      0: {
+        id: '0',
+        name: 'Laboratory Entrance',
+        image: '/images/escape-room/Lab1.png',
+        hotspots: [
+          { id: 'hotspot_1751508376403', x: 54.8, y: 40.4, width: 6.2, height: 10.4, type: 'navigation', tooltip: 'Enter to main laboratory', action: 'navigate', targetScene: '1' },
+          { id: 'hotspot_1751508427706', x: 31, y: 74.1, width: 5.6, height: 7.3, type: 'puzzle', tooltip: 'Coffer', action: 'puzzle' },
+          { id: 'hotspot_1751508460183', x: 4.2, y: 37, width: 6.2, height: 9.4, type: 'clue', tooltip: 'Bookshelf', action: 'clue' },
+          { id: 'hotspot_1751508499801', x: 70.7, y: 41.1, width: 6.1, height: 7.3, type: 'puzzle', tooltip: 'Password lock', action: 'puzzle' },
+          { id: 'hotspot_1751508537995', x: 16.1, y: 49.1, width: 2.9, height: 4.3, type: 'interactive', tooltip: 'Blood stains', action: 'interact' },
+          { id: 'hotspot_1751508569646', x: 74.8, y: 23.2, width: 4.3, height: 5.5, type: 'interactive', tooltip: 'Clock', action: 'interact' },
+          { id: 'hotspot_1751508586437', x: 80.7, y: 63.5, width: 6.6, height: 9.1, type: 'interactive', tooltip: 'Experimental instruments', action: 'interact' }
+        ]
+      },
+      1: {
+        id: '1',
+        name: 'Main Laboratory',
+        image: '/images/escape-room/Lab2.png',
+        hotspots: [
+          { id: 'hotspot_1751509196232', x: 2.9, y: 83.1, width: 10.9, height: 15.9, type: 'navigation', tooltip: 'Return to entrance', action: 'navigate', targetScene: '0' },
+          { id: 'hotspot_1751509210962', x: 11, y: 30.4, width: 6.4, height: 7.4, type: 'clue', tooltip: 'Poster', action: 'clue' },
+          { id: 'hotspot_1751509222410', x: 16.7, y: 71.7, width: 6.6, height: 4.5, type: 'clue', tooltip: 'Book', action: 'clue' },
+          { id: 'hotspot_1751509232871', x: 36.7, y: 47.6, width: 4.4, height: 6.5, type: 'escape', tooltip: 'Escape', action: 'escape' },
+          { id: 'hotspot_1751509285379', x: 62.7, y: 55.4, width: 6.1, height: 8.2, type: 'interactive', tooltip: 'Computer', action: 'interact' },
+          { id: 'hotspot_1751509306662', x: 81.5, y: 33.6, width: 5.6, height: 7.3, type: 'puzzle', tooltip: 'Password Lock', action: 'puzzle' },
+          { id: 'hotspot_1751509321202', x: 86.8, y: 81.7, width: 5.8, height: 7.6, type: 'puzzle', tooltip: 'Confidential documents', action: 'puzzle' }
+        ]
+      }
+    };
   };
+  
+  const gameScenes = getGameScenes();
 
   // Show leave confirmation dialog
   const handleLeaveClick = () => {
@@ -86,6 +113,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
+    console.log('Hotspot clicked:', hotspot);
+    
     // Set click position from event
     const clickX = event?.clientX || 400;
     const clickY = event?.clientY || 300;
@@ -107,7 +136,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     
     switch (hotspot.action) {
       case 'navigate':
-        handleNavigation(hotspot.target);
+        // Use targetScene for preview data, target for sample data
+        const targetSceneId = hotspot.targetScene || hotspot.target;
+        console.log('Navigation action:', { targetSceneId, targetScene: hotspot.targetScene, target: hotspot.target });
+        handleNavigation(targetSceneId);
         break;
       case 'puzzle':
         handlePuzzle(hotspot);
@@ -139,16 +171,31 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   
   // Handle scene navigation
   const handleNavigation = (targetScene) => {
-    if (gameScenes[targetScene]) {
+    console.log('Navigation triggered:', { targetScene, isPreview: session?.isPreview, isDashboardPreview: session?.isDashboardPreview, gameScenes: Object.keys(gameScenes) });
+    
+    let sceneId;
+    if (session?.isPreview && !session?.isDashboardPreview) {
+      // Game Editor preview mode - use numeric indices
+      sceneId = typeof targetScene === 'string' ? parseInt(targetScene) : targetScene;
+    } else {
+      // Regular game mode or Dashboard preview mode - use original format
+      sceneId = targetScene;
+    }
+    
+    console.log('Resolved sceneId:', sceneId, 'Scene exists:', !!gameScenes[sceneId]);
+    
+    if (gameScenes[sceneId]) {
       setIsTransitioning(true);
       setIsLoading(true);
       
       // Simulate loading time
       setTimeout(() => {
-        setCurrentScene(targetScene);
+        setCurrentScene(sceneId);
         setIsLoading(false);
         setIsTransitioning(false);
       }, 1500);
+    } else {
+      console.error('Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
     }
   };
   

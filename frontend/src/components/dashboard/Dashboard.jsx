@@ -142,26 +142,74 @@ const Dashboard = ({ setCurrentView }) => {
     setActiveView('create-form');
   };
 
-  // Handle new game creation
+  // Handle new game creation - open hotspot configuration in new tab
   const handleCreateGame = (gameData) => {
-    // Add the new game to the rooms list
-    setRooms(prev => [
-      ...prev,
-      {
-        id: gameData.id,
-        title: gameData.title,
-        category: gameData.category,
-        level: gameData.level,
-        status: gameData.status,
-        isActive: gameData.isActive,
-        created: gameData.created
+    // Store the game data temporarily in localStorage for the new tab
+    const gameEditorData = {
+      ...gameData,
+      timeLimit: gameData.timeLimit || 30,
+      timestamp: Date.now()
+    };
+    
+    localStorage.setItem('pendingGameData', JSON.stringify(gameEditorData));
+    
+    // Open game editor in new tab
+    const editorUrl = `/game-editor?data=${encodeURIComponent(JSON.stringify(gameEditorData))}`;
+    const editorWindow = window.open(editorUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
+    
+    // Listen for completion message from the editor window
+    const handleMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+      
+      if (event.data.type === 'GAME_CREATED' && event.data.success) {
+        // Handle successful game creation
+        const createdGame = event.data.gameData;
+        setRooms(prev => [
+          ...prev,
+          {
+            id: createdGame.id.toString(),
+            title: createdGame.name,
+            category: gameData.category,
+            level: gameData.level,
+            status: createdGame.is_active ? 'Active' : 'Closed',
+            isActive: createdGame.is_active,
+            created: new Date().toISOString().slice(0, 10)
+          }
+        ]);
+        
+        setSelectedTemplate(null);
+        setActiveView('active-games');
+        setSuccessMessage(`Game "${truncateTitle(createdGame.name)}" created successfully!`);
+        setShowSuccessModal(true);
+        
+        // Clean up localStorage
+        localStorage.removeItem('pendingGameData');
+        
+        // Remove event listener
+        window.removeEventListener('message', handleMessage);
+      } else if (event.data.type === 'GAME_EDITOR_CLOSED') {
+        // Editor was closed without completing
+        localStorage.removeItem('pendingGameData');
+        window.removeEventListener('message', handleMessage);
       }
-    ]);
-    setSelectedTemplate(null);
-    setActiveView('active-games');
-    setSuccessMessage(`Game "${truncateTitle(gameData.title)}" created successfully!`);
+    };
+    
+    window.addEventListener('message', handleMessage);
+    
+    // Check if the editor window was closed manually
+    const checkClosed = setInterval(() => {
+      if (editorWindow.closed) {
+        clearInterval(checkClosed);
+        localStorage.removeItem('pendingGameData');
+        window.removeEventListener('message', handleMessage);
+      }
+    }, 1000);
+    
+    // Show a message to the user
+    setSuccessMessage('Game editor opened in new tab. Configure your game there and return here when done.');
     setShowSuccessModal(true);
   };
+
 
   const handleBackToTemplates = () => {
     setSelectedTemplate(null);
@@ -314,6 +362,23 @@ const Dashboard = ({ setCurrentView }) => {
         handleJoinSubmit(e);
       }
     }
+  };
+
+  // Handle game preview
+  const handlePreviewGame = (room) => {
+    // Open the game in preview mode using the sample data
+    // TODO: In a real implementation, you would fetch the room data and convert it to preview format
+    const previewUrl = `/game?room=${room.id}&name=Preview%20Player`;
+    window.open(previewUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
+    
+    setSuccessMessage(`Preview opened for "${truncateTitle(room.title)}"!`);
+    setShowSuccessModal(true);
+  };
+
+  // Handle game editing - show edit form first
+  const handleEditGame = (room) => {
+    setEditingRoom(room);
+    setActiveView('edit');
   };
 
 
@@ -487,14 +552,19 @@ const Dashboard = ({ setCurrentView }) => {
                             </td>
                             <td>
                               <div className="action-buttons">
-                                <button className="action-button preview" title="Preview Game">
+                                <button 
+                                  className="action-button preview" 
+                                  title="Preview Game"
+                                  onClick={() => handlePreviewGame(room)}
+                                >
                                   <Eye className="button-icon" />
                                   <span>Preview</span>
                                 </button>
-                                <button className="action-button edit" title="Edit Game" onClick={() => {
-                                  setEditingRoom(room);
-                                  setActiveView('edit');
-                                }}>
+                                <button 
+                                  className="action-button edit" 
+                                  title="Edit Game"
+                                  onClick={() => handleEditGame(room)}
+                                >
                                   <Edit2 className="button-icon" />
                                   <span>Edit</span>
                                 </button>
@@ -622,14 +692,19 @@ const Dashboard = ({ setCurrentView }) => {
                             </td>
                             <td>
                               <div className="action-buttons">
-                                <button className="action-button preview" title="Preview Game">
+                                <button 
+                                  className="action-button preview" 
+                                  title="Preview Game"
+                                  onClick={() => handlePreviewGame(room)}
+                                >
                                   <Eye className="button-icon" />
                                   <span>Preview</span>
                                 </button>
-                                <button className="action-button edit" title="Edit Game" onClick={() => {
-                                  setEditingRoom(room);
-                                  setActiveView('edit');
-                                }}>
+                                <button 
+                                  className="action-button edit" 
+                                  title="Edit Game"
+                                  onClick={() => handleEditGame(room)}
+                                >
                                   <Edit2 className="button-icon" />
                                   <span>Edit</span>
                                 </button>
@@ -702,6 +777,7 @@ const Dashboard = ({ setCurrentView }) => {
                 selectedTemplate={selectedTemplate}
               />
             )}
+
 
             {activeView === 'join-games' && (
               <div>
