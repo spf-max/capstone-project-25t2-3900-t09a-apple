@@ -7,7 +7,7 @@ from backend.application.schemas import UserCreate, UserResponse, UserLogin, Use
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 from backend.database.database import Room, Puzzle
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 
 router = APIRouter()
 
@@ -22,6 +22,9 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    time_limit: int
+    backgrounds: Optional[List[str]] = None
+    hotspots_by_bg: Optional[Dict[str, Any]] = None
 
 class RoomResponse(BaseModel):
     id: int
@@ -30,6 +33,9 @@ class RoomResponse(BaseModel):
     category: str
     level: str
     is_active: bool
+    time_limit: int
+    backgrounds: Optional[List[str]] = None
+    hotspots_by_bg: Optional[Dict[str, Any]] = None
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -37,6 +43,9 @@ class RoomUpdate(BaseModel):
     category: Optional[str]
     level: Optional[str]
     is_active: Optional[bool]
+    time_limit: Optional[int]
+    backgrounds: Optional[List[str]]
+    hotspots_by_bg: Optional[Dict[str, Any]]
 
 # API endpoint for user registration
 @router.post("/register")
@@ -120,7 +129,20 @@ def create_room(
     room: RoomCreate = Body(...),
     db: Session = Depends(get_db)
 ):
-    new_room = Room(**room.dict())
+    data = room.dict()
+    new_room = Room(
+        name            = data["name"],
+        description     = data.get("description"),
+        category        = data["category"],
+        level           = data["level"],
+        is_active       = data.get("is_active", True),
+        time_limit      = data["time_limit"],
+        backgrounds     = data.get("backgrounds", []),
+        background_names = data.get("background_names", {}),
+        hotspots_by_bg  = data.get("hotspots_by_bg", {})
+     )
+
+
     db.add(new_room)
     db.commit()
     db.refresh(new_room)

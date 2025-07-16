@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 
 class UserCreate(BaseModel):
     email: EmailStr
@@ -20,6 +20,10 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    time_limit: int
+    backgrounds: Optional[List[str]] = None
+    background_names: Optional[Dict[int,str]] = {}
+    hotspots_by_bg: Optional[Dict[str, Any]] = None
 
 class RoomResponse(BaseModel):
     id: int
@@ -28,6 +32,10 @@ class RoomResponse(BaseModel):
     category: str
     level: str
     is_active: bool
+    time_limit: int
+    backgrounds: Optional[List[str]] = None
+    background_names: Optional[Dict[int,str]] = {}
+    hotspots_by_bg: Optional[Dict[str, Any]] = None
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -35,6 +43,10 @@ class RoomUpdate(BaseModel):
     category: Optional[str]
     level: Optional[str]
     is_active: Optional[bool]
+    time_limit: int
+    backgrounds: Optional[List[str]] = None
+    background_names: Optional[Dict[int,str]] = {}
+    hotspots_by_bg: Optional[Dict[str, Any]] = None
 
     class Config:
         orm_mode = True
