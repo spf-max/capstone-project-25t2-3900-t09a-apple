@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Home,
@@ -25,6 +25,7 @@ import Avatar from 'boring-avatars';
 
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
+//import GameEditorInterface from './GameEditorInterface';
 import EditGamePage from './EditGamePage';
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
@@ -51,6 +52,7 @@ const Dashboard = ({ setCurrentView }) => {
   const [selectedTemplate, setSelectedTemplate] = useState(null);
 
   // Room/game data management
+  //const [pendingGameData, setPendingGameData] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);

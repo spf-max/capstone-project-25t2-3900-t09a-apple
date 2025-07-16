@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Save } from 'lucide-react';
 import styled from 'styled-components';
+import api from '../../utils/api'; 
 
 const Container = styled.div``;
 
@@ -190,7 +191,9 @@ const CancelButton = styled.button`
   }
 `;
 
-const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
+
+
+const GameCreatePage = ({ onBack, onSave, selectedTemplate = null }) => {
   const [formData, setFormData] = useState({
     title: '',
     category: '',
@@ -198,9 +201,11 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
     timeLimit: '',
     description: '',
   });
-
+  //control form step & editor step
+  //onst [step, setStep] = useState<'form'|'editor'>('form');
+  // If a template preset is passed in, prefill fields
   useEffect(() => {
-    if (selectedTemplate && selectedTemplate.preset) {
+    if (selectedTemplate?.preset) {
       setFormData(prev => ({
         ...prev,
         ...selectedTemplate.preset
@@ -214,26 +219,62 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       [field]: value
     }));
   };
-  const handleSave = () => {
-    if (!formData.title || !formData.category || !formData.level ||
-      !formData.timeLimit || !formData.description) {
+
+  // When clicking Continue, POST to /api/room
+  /*
+  const handleContinue = () => {
+    const { title, category, level, timeLimit, description } = formData;
+    if (!title || !category || !level || !timeLimit || !description) {
+      alert('Please fill in all fields');
+      return;
+    }
+    setStep('editor');
+  };
+
+  if (step === 'editor') {
+    return (
+      <GameEditorInterface
+         gameData={{
+          title: formData.title,
+          description: formData.description,
+          category: formData.category,
+          level: formData.level,
+          timeLimit: Number(formData.timeLimit)
+        }}
+        onBack={() => setStep('form')}
+        onComplete={onSave}  
+      />
+    );
+  }
+    */
+  
+  const handleSave = async () => {
+    const { title, category, level, timeLimit, description } = formData;
+    if (!title || !category || !level || !timeLimit || !description) {
       alert('Please fill in all fields');
       return;
     }
 
-    // Pass the form data to parent component for hotspot configuration
-    const gameData = {
-      title: formData.title,
-      description: formData.description,
-      category: formData.category,
-      level: formData.level,
-      timeLimit: parseInt(formData.timeLimit),
-      template: selectedTemplate ? selectedTemplate.id : 'custom'
+    // build payload matching FastAPI schema
+    const payload = {
+      name: title,
+      description,
+      category,
+      level,
+      time_limit: parseInt(formData.timeLimit, 10),
+      is_active: true,
+      backgrounds: [],       // Editor will fill this
+      hotspots_by_bg: {}     // Editor will fill this
     };
 
-    onSave && onSave(gameData);
+    try {
+      const newRoom = await api.createRoom(payload);
+      onSave && onSave(newRoom);
+    } catch (err) {
+      alert(`Failed to create room: ${err.message}`);
+    }
   };
-
+  
   return (
     <Container>
       <TitleContainer>
@@ -246,6 +287,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
 
       <CreateGameContainer>
         <CreateGameForm>
+          {/* Game Information Section */}
           <FormSection>
             <SectionTitle>Game Information</SectionTitle>
             <FormGrid>
@@ -255,14 +297,14 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
                   type="text"
                   placeholder="Enter game title"
                   value={formData.title}
-                  onChange={(e) => handleInputChange('title', e.target.value)}
+                  onChange={e => handleInputChange('title', e.target.value)}
                 />
               </FormGroup>
               <FormGroup>
                 <FormLabel>Category</FormLabel>
                 <FormSelect
                   value={formData.category}
-                  onChange={(e) => handleInputChange('category', e.target.value)}
+                  onChange={e => handleInputChange('category', e.target.value)}
                 >
                   <option value="">Select category</option>
                   <option value="chemistry">Chemistry</option>
@@ -273,7 +315,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
                 <FormLabel>Difficulty Level</FormLabel>
                 <FormSelect
                   value={formData.level}
-                  onChange={(e) => handleInputChange('level', e.target.value)}
+                  onChange={e => handleInputChange('level', e.target.value)}
                 >
                   <option value="">Select level</option>
                   <option value="Easy">⭐ Easy</option>
@@ -287,25 +329,27 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
                   type="number"
                   placeholder="30"
                   value={formData.timeLimit}
-                  onChange={(e) => handleInputChange('timeLimit', e.target.value)}
+                  onChange={e => handleInputChange('timeLimit', e.target.value)}
                 />
               </FormGroup>
             </FormGrid>
           </FormSection>
 
+          {/* Game Description Section */}
           <FormSection>
             <SectionTitle>Game Description</SectionTitle>
             <FormGroup>
               <FormLabel>Description</FormLabel>
               <FormTextarea
+                rows={4}
                 placeholder="Describe your escape room game..."
                 value={formData.description}
-                onChange={(e) => handleInputChange('description', e.target.value)}
-                rows={4}
+                onChange={e => handleInputChange('description', e.target.value)}
               />
             </FormGroup>
           </FormSection>
 
+          {/* Actions */}
           <FormButtonContainer>
             <SaveButton onClick={handleSave}>
               <Save size={20} />
@@ -321,4 +365,4 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
   );
 };
 
-export default CreateGame;
+export default GameCreatePage;

@@ -1,8 +1,12 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { ArrowLeft, Upload, Save, X, Plus, Trash2, Edit, MousePointer, Eye, Trash, AlertTriangle } from 'lucide-react';
 import './GameEditorInterface.css';
-
+import api from '../../utils/api'; 
 const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
+  useEffect(() => {
+  console.log("👉 gameData:", gameData);
+}, [gameData]);
+
   const [backgrounds, setBackgrounds] = useState(gameData?.backgrounds || []);
   const [backgroundNames, setBackgroundNames] = useState(gameData?.backgroundNames || {});
   const [currentBgIndex, setCurrentBgIndex] = useState(0);
@@ -256,15 +260,39 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
     setEditingHotspot(null);
   };
 
-  const handleComplete = () => {
-    const completeData = {
-      ...gameData,
-      backgrounds,
-      backgroundNames,
-      hotspotsByBg
+  // called when user clicks the top-right "Save & Create Game" button
+  const handleComplete = async () => {
+    // build payload with fallbacks:
+    const payload = {
+      // backend expects "name" and "time_limit"
+      name:       gameData.name      // if backend-sourced
+                  ?? gameData.title // if from CreateGamePage
+                  ?? 'Untitled Game',
+      description: gameData.description,
+      category:    gameData.category,
+      level:       gameData.level,
+      time_limit:  gameData.time_limit // if backend-sourced
+                  ?? gameData.timeLimit // if from CreateGamePage
+                  ?? 0,
+      is_active:      gameData.is_active ?? true,
+      backgrounds:    backgrounds,
+      hotspots_by_bg: hotspotsByBg
     };
-    onComplete(completeData);
+
+    try {
+      // call your API util
+      const newRoom = await api.createRoom(payload);
+      alert(`Room created (ID: ${newRoom.id})`);
+      onBack();
+    } catch (err) {
+      console.error(err);
+      alert(`Save failed: ${err.message}`);
+    }
   };
+
+
+
+
 
   const handlePreview = () => {
     // Create preview data
@@ -313,7 +341,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         </button>
         <div className="header-title">
           <h1>{gameData?.isEdit ? 'Edit Game Scenes & Hotspots' : 'Configure Game Scenes & Hotspots'}</h1>
-          <p>{gameData?.title}</p>
+          <p>{gameData?.name}</p>
         </div>
         <div className="header-actions">
           <button className="preview-btn" onClick={handlePreview}>
