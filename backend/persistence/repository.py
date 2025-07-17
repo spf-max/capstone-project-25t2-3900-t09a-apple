@@ -17,6 +17,14 @@ class UserRepository:
         db.refresh(user)
         return user
     
+    def update_user_password(self, db: Session, email: str, new_password: str):
+        user = self.get_user_by_email(db, email)
+        if user:
+            user.password = new_password
+            db.commit()
+            db.refresh(user)
+            return user
+
 def get_db():
     db = SessionLocal()
     try:

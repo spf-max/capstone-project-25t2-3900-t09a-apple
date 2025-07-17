@@ -7,10 +7,21 @@ from jose import JWTError,jwt
 from datetime import datetime, timedelta
 from fastapi.security import OAuth2PasswordBearer
 from typing import List, Optional
+import os
+from dotenv import load_dotenv
+from itsdangerous import URLSafeTimedSerializer
+from email.mime.text import MIMEText
+import smtplib
 
-SECRET_KEY = "4f2a7e2be6c4723caaefdb3d6cbb4ed56e0e1e45d8b9cbfe9832cc45f3e7ae3c"
+load_dotenv()
+
+EMAIL_SENDER = os.getenv("EMAIL_SENDER")
+EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
+SECRET_KEY = os.getenv("SECRET_KEY")
+SALT = "reset-password-salt"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
+serializer = URLSafeTimedSerializer(SECRET_KEY)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
 allowed_types = {"multiple_choice", "text", "true_false"}
@@ -108,6 +119,28 @@ def validate_puzzle_type(puzzle_type: str, options: Optional[List[OptionSchema]]
             raise HTTPException(status_code=400, detail="Answer must be one of the options")
     
     return puzzle_type
+
+def generate_reset_token(email: str):
+    return serializer.dumps(email, salt=SALT)
+
+def verify_reset_token(token: str, max_age: int = 3600):
+    try:
+        return serializer.loads(token, salt=SALT, max_age=max_age)
+    except Exception:
+        return None
+
+def send_password_reset_email(email: str):
+    token = generate_reset_token(email)
+    link = f"http://localhost:3000/reset-password?token={token}"
+    msg = MIMEText(f"Click to reset your password: {link}")
+    msg["Subject"] = "Password Reset"
+    msg["From"] = EMAIL_SENDER
+    msg["To"] = email
+
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
+        smtp.login(EMAIL_SENDER, EMAIL_PASSWORD)
+        smtp.send_message(msg)
+
 # Business logic
 class TaskService:
     def __init__(self, db: Session):

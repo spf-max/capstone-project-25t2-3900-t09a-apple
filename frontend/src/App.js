@@ -3,6 +3,7 @@ import EducatorSignup from './components/auth/EducatorSignup';
 import EducatorLogin from './components/auth/EducatorLogin';
 import Dashboard from './components/dashboard/Dashboard';
 import Game from './components/game/Game';
+import GameEditorPage from './pages/GameEditorPage';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useEffect } from 'react';
@@ -24,6 +25,12 @@ function AppContent() {
     // Check if URL indicates game path (no auth required)
     if (window.location.pathname === '/game') {
       setCurrentView('game');
+      return;
+    }
+    
+    // Check if URL indicates game editor path (requires auth)
+    if (window.location.pathname === '/game-editor') {
+      setCurrentView('game-editor');
       return;
     }
     
@@ -61,6 +68,12 @@ function AppContent() {
       
       {currentView === 'game' && (
         <Game />
+      )}
+      
+      {currentView === 'game-editor' && (
+        <ProtectedRoute fallback={<EducatorLogin onLoginSuccess={handleLoginSuccess} onSignupClick={() => setCurrentView('signup')} />}>
+          <GameEditorPage />
+        </ProtectedRoute>
       )}
     </>
   );

@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
-// 图片管理器 - 处理本地图片加载和错误处理
+// Image Manager - Handles local image loading and error handling
 export const ImageManager = {
-  // 默认占位图片
+  // Default placeholder image
   placeholderImage: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI4MDAiIHZpZXdCb3g9IjAgMCAxMjAwIDgwMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjEyMDAiIGhlaWdodD0iODAwIiBmaWxsPSIjMzMzIi8+Cjx0ZXh0IHg9IjYwMCIgeT0iNDAwIiBmaWxsPSIjNjY2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMjQiPkltYWdlIE5vdCBGb3VuZDwvdGV4dD4KPHN2Zz4=',
   
-  // 检查图片是否存在
+  // Check if image exists
   checkImageExists: (imagePath) => {
     return new Promise((resolve) => {
       const img = new Image();
@@ -15,14 +15,14 @@ export const ImageManager = {
     });
   },
 
-  // 获取图片路径，如果不存在则返回占位图
+  // Get image path, return placeholder if not exists
   getImagePath: async (imageName) => {
     const imagePath = `/images/escape-room/${imageName}`;
     const exists = await ImageManager.checkImageExists(imagePath);
     return exists ? imagePath : ImageManager.placeholderImage;
   },
 
-  // 预加载所有游戏图片
+  // Preload all game images
   preloadGameImages: async (scenes) => {
     const imagePromises = Object.values(scenes).map(async (scene) => {
       const imagePath = await ImageManager.getImagePath(scene.imageFile || `${scene.id}.jpg`);
@@ -33,7 +33,7 @@ export const ImageManager = {
   }
 };
 
-// 智能图片组件 - 自动处理加载和错误
+// Smart image component - automatically handles loading and errors
 export const SmartImage = ({ 
   src, 
   alt, 
@@ -97,12 +97,12 @@ export const SmartImage = ({
   );
 };
 
-// 游戏场景配置 - 现在支持本地图片
+// Game scene configuration - now supports local images
 export const createGameScenes = () => ({
   room1: {
     id: 'room1',
     name: 'Mysterious Office',
-    imageFile: 'room1.jpg', // 对应 public/images/escape-room/room1.jpg
+    imageFile: 'room1.jpg', // Corresponds to public/images/escape-room/room1.jpg
     hotspots: [
       { id: 'door1', x: 50, y: 30, width: 12, height: 25, type: 'navigation', tooltip: 'Enter Secret Room', action: 'navigate', target: 'room2' },
       { id: 'safe1', x: 15, y: 45, width: 8, height: 12, type: 'puzzle', tooltip: 'Mysterious Safe', action: 'puzzle' },
@@ -113,7 +113,7 @@ export const createGameScenes = () => ({
   room2: {
     id: 'room2',
     name: 'Hidden Chamber',
-    imageFile: 'room2.jpg', // 对应 public/images/escape-room/room2.jpg
+    imageFile: 'room2.jpg', // Corresponds to public/images/escape-room/room2.jpg
     hotspots: [
       { id: 'door2', x: 85, y: 35, width: 10, height: 20, type: 'navigation', tooltip: 'Return to Office', action: 'navigate', target: 'room1' },
       { id: 'chest1', x: 30, y: 65, width: 12, height: 10, type: 'puzzle', tooltip: 'Ancient Chest', action: 'puzzle' },
@@ -122,13 +122,13 @@ export const createGameScenes = () => ({
       { id: 'mirror1', x: 75, y: 15, width: 12, height: 15, type: 'puzzle', tooltip: 'Magic Mirror', action: 'puzzle' }
     ]
   },
-  // 您可以轻松添加更多房间
+  // You can easily add more rooms
   room3: {
     id: 'room3',
     name: 'Your Custom Room',
-    imageFile: 'custom-room.jpg', // 您的自定义图片
+    imageFile: 'custom-room.jpg', // Your custom image
     hotspots: [
-      // 自定义热点
+      // Custom hotspots
     ]
   }
 });
