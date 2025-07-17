@@ -16,9 +16,36 @@ const Game = () => {
     const urlParams = new URLSearchParams(window.location.search);
     const roomCode = urlParams.get('room');
     const studentName = urlParams.get('name');
+    const isPreview = urlParams.get('preview') === 'true';
     
-    if (roomCode && studentName) {
-      // Create session from URL parameters
+    if (isPreview && roomCode) {
+      // Dashboard preview mode - preview an existing saved game
+      const sessionData = {
+        roomCode: roomCode,
+        studentName: decodeURIComponent(studentName),
+        joinedAt: new Date().toISOString(),
+        isPreview: true,
+        isDashboardPreview: true
+      };
+      setSession(sessionData);
+    } else if (isPreview) {
+      // Game Editor preview mode - load data from localStorage
+      const previewData = localStorage.getItem('previewGameData');
+      if (previewData) {
+        const gameData = JSON.parse(previewData);
+        const sessionData = {
+          roomCode: 'PREVIEW',
+          studentName: decodeURIComponent(studentName),
+          joinedAt: new Date().toISOString(),
+          isPreview: true,
+          gameData: gameData
+        };
+        setSession(sessionData);
+      } else {
+        setError('Preview data not found. Please return to the game editor.');
+      }
+    } else if (roomCode && studentName) {
+      // Regular game mode - create session from URL parameters
       const sessionData = {
         roomCode: roomCode,
         studentName: decodeURIComponent(studentName),

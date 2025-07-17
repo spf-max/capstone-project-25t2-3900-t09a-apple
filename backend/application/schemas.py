@@ -126,6 +126,13 @@ class PuzzleOut(PuzzleBase):
     class Config:
         orm_mode = True
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+class PasswordResetConfirm(BaseModel):
+    token: str
+    new_password: str
+
 class StudentRoomInfo(BaseModel):
     room_id: int
     room_name: str

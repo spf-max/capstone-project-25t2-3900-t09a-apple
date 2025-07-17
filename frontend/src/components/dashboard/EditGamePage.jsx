@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, Settings } from 'lucide-react';
 import styled from 'styled-components';
 import api from '../../utils/api';
 
@@ -113,10 +113,38 @@ const FormTextarea = styled.textarea`
 
 const FormButtonContainer = styled.div`
   display: flex;
-  gap: 15px;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 20px;
   padding-top: 20px;
   border-top: 1px solid #ecf0f1;
+`;
+
+const ButtonRow = styled.div`
+  display: flex;
+  gap: 15px;
+  justify-content: flex-end;
+`;
+
+const ButtonDescription = styled.div`
+  background: #f8f9fa;
+  padding: 16px;
+  border-radius: 8px;
+  border-left: 4px solid #3498db;
+  margin-bottom: 16px;
+`;
+
+const DescriptionTitle = styled.h4`
+  margin: 0 0 8px 0;
+  color: #2c3e50;
+  font-size: 16px;
+  font-weight: 600;
+`;
+
+const DescriptionText = styled.p`
+  margin: 0;
+  color: #5d6d7e;
+  font-size: 14px;
+  line-height: 1.5;
 `;
 
 const PrimaryButton = styled.button`
@@ -147,6 +175,23 @@ const SecondaryButton = styled.button`
   cursor: pointer;
   &:hover {
     background-color: #d5dbdb;
+  }
+`;
+
+const SceneEditorButton = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background-color: #9b59b6;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    background-color: #8e44ad;
   }
 `;
 
@@ -203,6 +248,70 @@ export default function EditGamePage({ room, onBack, onSave }) {
     } catch (err) {
       alert(`Update failed: ${err.message}`);
     }
+  };
+
+  const handleOpenSceneEditor = () => {
+    const { title, category, level, timeLimit, description } = formData;
+    
+    // Create game editor data with current form values
+    const gameEditorData = {
+      title: title,
+      description: description,
+      category: category,
+      level: level,
+      timeLimit: parseInt(timeLimit) || 30,
+      roomId: room.id,
+      isEdit: true,
+      timestamp: Date.now()
+    };
+    
+    localStorage.setItem('editingGameData', JSON.stringify(gameEditorData));
+    
+    // Open game editor in new tab
+    const editorUrl = `/game-editor?edit=${room.id}&data=${encodeURIComponent(JSON.stringify(gameEditorData))}`;
+    const editorWindow = window.open(editorUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
+    
+    // Listen for completion message from the editor window
+    const handleMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+      
+      if (event.data.type === 'GAME_UPDATED' && event.data.success) {
+        // Handle successful game update from scene editor
+        const updatedGame = event.data.gameData;
+        onSave({
+          id: updatedGame.id.toString(),
+          title: updatedGame.name,
+          category: gameEditorData.category,
+          level: gameEditorData.level,
+          status: updatedGame.is_active ? 'Active' : 'Closed',
+          isActive: updatedGame.is_active,
+          created: updatedGame.created_at?.slice(0, 10) || room.created,
+          timeLimit: gameEditorData.timeLimit,
+          description: gameEditorData.description,
+        });
+        
+        // Clean up localStorage
+        localStorage.removeItem('editingGameData');
+        
+        // Remove event listener
+        window.removeEventListener('message', handleMessage);
+      } else if (event.data.type === 'GAME_EDITOR_CLOSED') {
+        // Editor was closed without completing
+        localStorage.removeItem('editingGameData');
+        window.removeEventListener('message', handleMessage);
+      }
+    };
+    
+    window.addEventListener('message', handleMessage);
+    
+    // Check if the editor window was closed manually
+    const checkClosed = setInterval(() => {
+      if (editorWindow.closed) {
+        clearInterval(checkClosed);
+        localStorage.removeItem('editingGameData');
+        window.removeEventListener('message', handleMessage);
+      }
+    }, 1000);
   };
 
   return (
@@ -271,10 +380,24 @@ export default function EditGamePage({ room, onBack, onSave }) {
       </FormSection>
 
       <FormButtonContainer>
-        <PrimaryButton onClick={handleSave}>
-          <Save size={20} /> Save
-        </PrimaryButton>
-        <SecondaryButton onClick={onBack}>Cancel</SecondaryButton>
+        <ButtonDescription>
+          <DescriptionTitle>Editing Options</DescriptionTitle>
+          <DescriptionText>
+            <strong>Edit Scenes & Hotspots:</strong> Open the full game editor to modify backgrounds, hotspots, puzzles, and clues in a new tab.
+            <br />
+            <strong>Save Info Only:</strong> Save only the basic game information (title, category, description, etc.) without modifying scenes.
+          </DescriptionText>
+        </ButtonDescription>
+        
+        <ButtonRow>
+          <SceneEditorButton onClick={handleOpenSceneEditor}>
+            <Settings size={20} /> Edit Scenes & Hotspots
+          </SceneEditorButton>
+          <PrimaryButton onClick={handleSave}>
+            <Save size={20} /> Save Info Only
+          </PrimaryButton>
+          <SecondaryButton onClick={onBack}>Cancel</SecondaryButton>
+        </ButtonRow>
       </FormButtonContainer>
     </Container>
   );

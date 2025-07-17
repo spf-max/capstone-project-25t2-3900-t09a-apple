@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { ArrowLeft, Save } from 'lucide-react';
 import styled from 'styled-components';
-import api from '../../utils/api';
 
 const Container = styled.div``;
 
@@ -215,44 +214,24 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       [field]: value
     }));
   };
-  const handleSave = async () => {
-
+  const handleSave = () => {
     if (!formData.title || !formData.category || !formData.level ||
       !formData.timeLimit || !formData.description) {
       alert('Please fill in all fields');
       return;
     }
 
-
-    const payload = {
-      name: formData.title,
+    // Pass the form data to parent component for hotspot configuration
+    const gameData = {
+      title: formData.title,
       description: formData.description,
-      is_active: true,
       category: formData.category,
-      level: formData.level
+      level: formData.level,
+      timeLimit: parseInt(formData.timeLimit),
+      template: selectedTemplate ? selectedTemplate.id : 'custom'
     };
 
-    try {
-
-      const newRoom = await api.createRoom(payload);
-
-
-      const gameData = {
-        id: newRoom.id.toString(),
-        title: newRoom.name,
-        category: formData.category,
-        level: formData.level,
-        status: newRoom.is_active ? 'Active' : 'Closed',
-        isActive: newRoom.is_active,
-        created: new Date().toISOString().slice(0, 10),
-        template: selectedTemplate ? selectedTemplate.id : 'custom'
-      };
-
-
-      onSave && onSave(gameData);
-    } catch (err) {
-      alert(`Create failed: ${err.message}`);
-    }
+    onSave && onSave(gameData);
   };
 
   return (

@@ -6,8 +6,10 @@ from pydantic import BaseModel, EmailStr
 from backend.application.schemas import RoomCodeJoin, RoomCodeValidation, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
+from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
 from backend.database.database import Room, Puzzle
 from typing import Optional, List
+from backend.application.service import send_password_reset_email, verify_reset_token
 
 router = APIRouter()
 
@@ -255,3 +257,23 @@ def delete_puzzle(puzzle_id: int, db: Session = Depends(get_db)):
     db.delete(puzzle)
     db.commit()
     return {"detail": f"Puzzle {puzzle_id} deleted successfully"}
+
+@router.post("/request-password-reset")
+def request_password_reset(data: PasswordResetRequest, db: Session = Depends(get_db), service: UserService = Depends(get_user_service)):
+    user = service.repo.get_user_by_email(db, data.email)
+    if not user:
+        raise HTTPException(status_code=404, detail="Email not found")
+    send_password_reset_email(data.email)
+    return {"message": "Password reset email sent."}
+
+@router.post("/reset-password")
+def reset_password(data: PasswordResetConfirm, db: Session = Depends(get_db), service: UserService = Depends(get_user_service)):
+    email = verify_reset_token(data.token)
+    if not email:
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
+
+    updated_user = service.repo.update_user_password(db, email, data.new_password)
+    if not updated_user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {"message": "Password updated successfully."}
