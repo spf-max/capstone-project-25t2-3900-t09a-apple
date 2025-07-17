@@ -103,6 +103,16 @@ class Task(Base):
     title = Column(String,nullable=False)
     completed = Column(Boolean, default=False)
 
+class PreviewSession(Base):
+    __tablename__ = "preview_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    room = relationship("Room")
+
+
 # =========================
 # DATABASE UTILITIES
 # =========================

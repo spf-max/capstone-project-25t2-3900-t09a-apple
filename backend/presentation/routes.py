@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
-from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot
+from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
 from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService, UserService, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
 from backend.application.schemas import UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
@@ -290,3 +290,50 @@ def delete_puzzle(puzzle_id: int, db: Session = Depends(get_db)):
     db.delete(puzzle)
     db.commit()
     return {"detail": f"Puzzle {puzzle_id} deleted successfully"}
+
+# ==========================================================
+# PREVIEW ROUTES
+# ==========================================================
+@router.post("/preview/{room_id}")
+def create_preview_session(room_id: int, db: Session = Depends(get_db)):
+    # check room exists
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    
+    preview = PreviewSession(room_id=room_id)
+    db.add(preview)
+    db.commit()
+    db.refresh(preview)
+    return {"preview_id": preview.id, "room_id": room_id}
+
+
+@router.get("/preview/{preview_id}")
+def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
+    preview = db.query(PreviewSession).filter(PreviewSession.id == preview_id).first()
+    if not preview:
+        raise HTTPException(status_code=404, detail="Preview session not found")
+
+    # Fetch backgrounds and hotspots for the room
+    backgrounds = db.query(Background).filter(Background.room_id == preview.room_id).all()
+
+    scene_data = []
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        scene_data.append({
+            "scene": bg.scene_name,
+            "image_path": bg.image_path,
+            "hotspots": [
+                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
+                for h in hotspots
+            ]
+        })
+
+    puzzles = db.query(Puzzle).filter(Puzzle.room_id == preview.room_id).all()
+
+    return {
+        "room_id": preview.room_id,
+        "preview_id": preview.id,
+        "scenes": scene_data,
+        "puzzles": [p.to_dict() for p in puzzles]
+    }
