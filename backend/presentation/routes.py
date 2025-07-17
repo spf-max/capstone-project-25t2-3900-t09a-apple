@@ -203,6 +203,16 @@ class HotspotCreate(BaseModel):
 
 @router.post("/hotspots/batch")
 def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)):
+     # Validate target_room_id if provided
+    for h in hotspots:
+        if h.target_room_id is not None:
+            exists = db.query(Room).filter(Room.id == h.target_room_id).first()
+            if not exists:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid target_room_id: {h.target_room_id}"
+                )
+    
     hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
     db.add_all(hotspot_objs)
     db.commit()
@@ -210,23 +220,32 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
 
 @router.get("/background/{background_id}/hotspots")
 def get_hotspots(background_id: int, db: Session = Depends(get_db)):
+    background = db.query(Background).filter(Background.id == background_id).first()
+    if not background:
+        raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
     return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
 
 @router.get("/room/{room_id}/navigation")
 def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
+
     backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
-    navigation = []
+    if not backgrounds:
+        raise HTTPException(status_code=404, detail=f"No backgrounds found for room {room_id}")
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        
+        navigation = []
     for bg in backgrounds:
         hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
         navigation.append({
             "scene": bg.scene_name,
             "background_id": bg.id,
             "hotspots": [
-                {
-                    "x": h.x, "y": h.y,
-                    "width": h.width, "height": h.height,
-                    "target_room_id": h.target_room_id
-                } for h in hotspots
+                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
+                for h in hotspots
             ]
         })
     return navigation
