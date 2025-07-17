@@ -319,6 +319,20 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
 
     scene_data = []
     for bg in backgrounds:
+        preview = db.query(PreviewSession).filter(PreviewSession.id == preview_id).first()
+    if not preview:
+        raise HTTPException(status_code=404, detail=f"Preview session {preview_id} not found")
+
+    room = db.query(Room).filter(Room.id == preview.room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail=f"Room for preview {preview_id} not found")
+
+    backgrounds = db.query(Background).filter(Background.room_id == preview.room_id).all()
+    if not backgrounds:
+        raise HTTPException(status_code=404, detail="No backgrounds found for preview")
+
+    scene_data = []
+    for bg in backgrounds:
         hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
         scene_data.append({
             "scene": bg.scene_name,
