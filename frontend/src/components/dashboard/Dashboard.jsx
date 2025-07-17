@@ -468,36 +468,37 @@ const Dashboard = ({ setCurrentView }) => {
 
 
 
-                <div className="games-table-container">
-                  {isLoading && (
-                    <div className="loading-container">
-                      <div className="loading-icon"></div>
-                    </div>
-                  )}
+                {!isLoading && !error && rooms.filter(room => room.isActive).length === 0 && (
+                  <div className="empty-state">
+                    <div className="empty-icon">🚀</div>
+                    <h3 className="empty-title">No active games</h3>
+                    <p className="empty-message">Create and activate your first escape room to get started!</p>
+                    <button
+                      className="create-button"
+                      onClick={() => setActiveView('create')}
+                    >
+                      <Plus className="button-icon" />
+                      Create New Game
+                    </button>
+                  </div>
+                )}
 
-                  {error && (
-                    <div className="error-box">
-                      {error}
-                      <button onClick={handleRetry}>Retry</button>
-                    </div>
-                  )}
+                {(isLoading || error || rooms.filter(room => room.isActive).length > 0) && (
+                  <div className="games-table-container">
+                    {isLoading && (
+                      <div className="loading-container">
+                        <div className="loading-icon"></div>
+                      </div>
+                    )}
 
-                  {!isLoading && !error && rooms.filter(room => room.isActive).length === 0 && (
-                    <div className="empty-state">
-                      <div className="empty-icon">🚀</div>
-                      <h3 className="empty-title">No active games</h3>
-                      <p className="empty-message">Create and activate your first escape room to get started!</p>
-                      <button
-                        className="create-button"
-                        onClick={() => setActiveView('create')}
-                      >
-                        <Plus className="button-icon" />
-                        Create New Game
-                      </button>
-                    </div>
-                  )}
+                    {error && (
+                      <div className="error-box">
+                        {error}
+                        <button onClick={handleRetry}>Retry</button>
+                      </div>
+                    )}
 
-                  {!isLoading && !error && rooms.filter(room => room.isActive).length > 0 && (
+                    {!isLoading && !error && rooms.filter(room => room.isActive).length > 0 && (
                     <table className="games-table">
                       <thead>
                         <tr>
@@ -599,45 +600,48 @@ const Dashboard = ({ setCurrentView }) => {
                         ))}
                       </tbody>
                     </table>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
             {activeView === 'games' && (
               <div>
                 <h1 className="page-title">All Games</h1>
+                <p className="page-subtitle">Manage all your escape room games in one place</p>
 
-                <div className="games-table-container">
-                  {isLoading && (
-                    <div className="loading-container">
-                      <div className="loading-icon"></div>
-                    </div>
-                  )}
+                {!isLoading && !error && rooms.length === 0 && (
+                  <div className="empty-state">
+                    <div className="empty-icon">🎮</div>
+                    <h3 className="empty-title">No games yet</h3>
+                    <p className="empty-message">Create your first escape room to get started!</p>
+                    <button
+                      className="create-button"
+                      onClick={() => setActiveView('create')}
+                    >
+                      <Plus className="button-icon" />
+                      Create New Game
+                    </button>
+                  </div>
+                )}
 
-                  {error && (
-                    <div className="error-box">
-                      {error}
-                      <button onClick={handleRetry}>Retry</button>
-                    </div>
-                  )}
+                {(isLoading || error || rooms.length > 0) && (
+                  <div className="games-table-container">
+                    {isLoading && (
+                      <div className="loading-container">
+                        <div className="loading-icon"></div>
+                      </div>
+                    )}
 
-                  {!isLoading && !error && rooms.length === 0 && (
-                    <div className="empty-state">
-                      <div className="empty-icon">🎮</div>
-                      <h3 className="empty-title">No games yet</h3>
-                      <p className="empty-message">Create your first escape room to get started!</p>
-                      <button
-                        className="create-button"
-                        onClick={() => setActiveView('create')}
-                      >
-                        <Plus className="button-icon" />
-                        Create New Game
-                      </button>
-                    </div>
-                  )}
+                    {error && (
+                      <div className="error-box">
+                        {error}
+                        <button onClick={handleRetry}>Retry</button>
+                      </div>
+                    )}
 
-                  {!isLoading && !error && rooms.length > 0 && (
+                    {!isLoading && !error && rooms.length > 0 && (
                     <table className="games-table">
                       <thead>
                         <tr>
@@ -739,8 +743,9 @@ const Dashboard = ({ setCurrentView }) => {
                         ))}
                       </tbody>
                     </table>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
