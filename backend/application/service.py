@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from backend.persistence.repository import TaskRepository, UserRepository, get_user_repository
-from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
+from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, RoomCodeValidation
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
@@ -21,7 +21,24 @@ def get_current_user(token: str = Depends(oauth2_scheme)):
         return payload.get("sub")
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
-    
+
+def get_current_user_id(token: str = Depends(oauth2_scheme), user_repo: UserRepository = Depends(get_user_repository)):
+    """get current user ID"""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        email = payload.get("sub")
+        if not email:
+            raise HTTPException(status_code=401, detail="Invalid token")
+
+        # get id from email
+        user = user_repo.get_user_by_email(user_repo.db, email)
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+
+        return user.id
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
 def create_access_token(data: dict, expires_delta: timedelta = None):
     to_encode = data.copy()
     expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
@@ -44,7 +61,7 @@ class TaskResponse(BaseModel):
 class UserService:
     def __init__(self, repo: UserRepository):
         self.repo = repo
-    
+
     def register_user(self, db: Session, user: UserCreate):
         existing_user = self.repo.get_user_by_email(db, user.email)
         if existing_user:
@@ -69,7 +86,7 @@ class UserService:
     # update user name
     def update_profile(self, db: Session, email: str, update: UserUpdate):
         user = self.repo.get_user_by_email(db, email)
-        
+
         if update.email and update.email != user.email:
             existing_user = self.repo.get_user_by_email(db, update.email)
             if existing_user:
@@ -82,20 +99,84 @@ class UserService:
         db.commit()
         db.refresh(user)
         return user
-    
+
     # change user password given the correct old password
     def change_password(self, db: Session, email: str, password_data: PasswordChange):
         user = self.repo.get_user_by_email(db, email)
         if password_data.old_password != user.password:
             raise HTTPException(status_code=400, detail="Old password is incorrect")
-        
+
         user.password = password_data.new_password
         db.commit()
         db.refresh(user)
         return {"message": "Password updated successfully"}
 
+class RoomService:
+    def __init__(self, room_repo: RoomRepository):
+        self.room_repo = room_repo
+
+    def create_room_with_code(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True):
+        return self.room_repo.create_room_with_code(name, description, category, level, creator_id, is_active)
+
+    def validate_room_code(self, room_code: str) -> RoomCodeValidation:
+        room = self.room_repo.get_room_by_code(room_code)
+
+        if not room:
+            return RoomCodeValidation(
+                valid=False,
+                message="Room code not found"
+            )
+
+        if not room.is_active:
+            return RoomCodeValidation(
+                valid=False,
+                message="Room is not active"
+            )
+
+        return RoomCodeValidation(
+            valid=True,
+            room=room,
+            message="Room code is valid"
+        )
+
+    def get_creator_rooms(self, creator_id: int):
+        return self.room_repo.get_rooms_by_creator(creator_id)
+
+
+class UserRoomService:
+    def __init__(self, participation_repo: RoomParticipationRepository, room_repo: RoomRepository):
+        self.participation_repo = participation_repo
+        self.room_repo = room_repo
+
+    def join_room_by_code(self, user_id: int, room_code: str):
+        room = self.room_repo.get_room_by_code(room_code)
+        if not room:
+            raise HTTPException(status_code=404, detail="Room not found")
+
+        if not room.is_active:
+            raise HTTPException(status_code=400, detail="Room is not active")
+
+        try:
+            participation = self.participation_repo.join_room(user_id, room.id)
+            return {
+                "participation": participation,
+                "room": room,
+                "message": "Successfully joined room"
+            }
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
 def get_user_service(repo: UserRepository = Depends(get_user_repository)):
     return UserService(repo)
+
+def get_room_service(repo: RoomRepository = Depends(get_room_repository)):
+    return RoomService(repo)
+
+def get_user_room_service(
+    participation_repo: RoomParticipationRepository = Depends(get_participation_repository),
+    room_repo: RoomRepository = Depends(get_room_repository)
+):
+    return UserRoomService(participation_repo, room_repo)
 
 def validate_puzzle_type(puzzle_type: str, options: Optional[List[OptionSchema]], answer: str):
     if puzzle_type not in allowed_types:
@@ -106,15 +187,16 @@ def validate_puzzle_type(puzzle_type: str, options: Optional[List[OptionSchema]]
             raise HTTPException(status_code=400, detail="Options must be provided for this puzzle type")
         if answer not in [opt['text'] for opt in options]:
             raise HTTPException(status_code=400, detail="Answer must be one of the options")
-    
+
     return puzzle_type
 # Business logic
 class TaskService:
     def __init__(self, db: Session):
         self.repo = TaskRepository(db)
-    
+
     def create_task(self, task_data: TaskCreate) -> TaskResponse:
         task = self.repo.create_task(task_data)
         return TaskResponse.from_orm(task)
 
-  
+
+

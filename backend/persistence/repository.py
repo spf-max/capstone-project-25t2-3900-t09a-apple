@@ -1,22 +1,91 @@
 from sqlalchemy.orm import Session
-from backend.database.database import Task, TaskDatabase, User, SessionLocal, get_db
+from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db
 from typing import List, Optional
 from fastapi import Depends
+from datetime import datetime
 
 class UserRepository:
     def __init__(self, db: Session):
         self.db = db
-    
+
     def get_user_by_email(self, db: Session, email: str):
         return db.query(User).filter(User.email == email).first()
-    
+
     def create_user(self, db: Session, email: str, password: str, name: str):
         user = User(email=email, name=name, password=password)
         db.add(user)
         db.commit()
         db.refresh(user)
         return user
-    
+
+
+class RoomRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def get_room_by_code(self, room_code: str) -> Optional[Room]:
+        return self.db.query(Room).filter(Room.room_code == room_code).first()
+
+    def get_room_by_id(self, room_id: int) -> Optional[Room]:
+        return self.db.query(Room).filter(Room.id == room_id).first()
+
+    def create_room_with_code(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True) -> Room:
+        room_code = Room.generate_room_code()
+
+        while self.get_room_by_code(room_code):
+            room_code = Room.generate_room_code()
+
+        room = Room(
+            name=name,
+            description=description,
+            category=category,
+            level=level,
+            creator_id=creator_id,
+            is_active=is_active,
+            room_code=room_code
+        )
+        self.db.add(room)
+        self.db.commit()
+        self.db.refresh(room)
+        return room
+
+    def get_rooms_by_creator(self, creator_id: int) -> List[Room]:
+        return self.db.query(Room).filter(Room.creator_id == creator_id).all()
+
+
+class RoomParticipationRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def get_participation(self, user_id: int, room_id: int) -> Optional[RoomParticipation]:
+        return self.db.query(RoomParticipation).filter(
+            RoomParticipation.user_id == user_id,
+            RoomParticipation.room_id == room_id
+    ).first()
+
+    def join_room(self, user_id: int, room_id: int) -> RoomParticipation:
+        existing = self.get_participation(user_id, room_id)
+
+        if existing:
+            raise ValueError("User has already joined this room")
+
+        participation = RoomParticipation(
+            user_id=user_id,
+            room_id=room_id,
+            is_active=True
+        )
+        self.db.add(participation)
+        self.db.commit()
+        self.db.refresh(participation)
+        return participation
+
+    def get_user_current_room(self, user_id: int) -> Optional[RoomParticipation]:
+        return self.db.query(RoomParticipation).filter(
+            RoomParticipation.user_id == user_id,
+            RoomParticipation.is_active == True
+        ).first()
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -27,10 +96,16 @@ def get_db():
 def get_user_repository(db: Session = Depends(get_db)):
     return UserRepository(db)
 
+def get_room_repository(db: Session = Depends(get_db)):
+    return RoomRepository(db)
+
+def get_participation_repository(db: Session = Depends(get_db)):
+    return RoomParticipationRepository(db)
+
 class TaskRepository:
     def __init__(self, db: Session):
         self.db_layer = TaskDatabase(db)
-        
+
     def create_task(self, title: str, completed: bool = False) -> Task:
         if not title or not title.strip():
             raise ValueError("Title can't be nothing")
