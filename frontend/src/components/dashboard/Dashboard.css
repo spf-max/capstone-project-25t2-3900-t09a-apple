@@ -125,6 +125,11 @@
   overflow-x: visible;
   height: 100%;
   position: relative;
+  width: 100%;
+}
+
+.main-content > div {
+  width: 100%;
 }
 
 .page-title {
@@ -145,6 +150,11 @@
   padding: 24px;
   overflow: visible !important;
   position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 100%;
+  margin: 0;
+  min-height: 500px;
 }
 
 .games-table {
@@ -500,27 +510,42 @@
   color: inherit;
 }
 
-.empty-state {
-  text-align: center;
-  padding: 60px 20px;
+.main-content .empty-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  padding: 120px 80px !important;
+  min-height: 500px !important;
+  background: white !important;
+  border: 2px dashed #e5e7eb !important;
+  border-radius: 16px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
 }
 
-.empty-icon {
-  font-size: 64px;
-  margin-bottom: 16px;
+.main-content .empty-state .empty-icon {
+  display: block !important;
+  font-size: 80px !important;
+  margin-bottom: 24px !important;
 }
 
-.empty-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: #1f2937;
-  margin-bottom: 8px;
+.main-content .empty-state .empty-title {
+  display: block !important;
+  font-size: 28px !important;
+  font-weight: 600 !important;
+  color: #1f2937 !important;
+  margin: 0 0 12px 0 !important;
 }
 
-.empty-message {
-  font-size: 16px;
-  color: #6b7280;
-  margin-bottom: 24px;
+.main-content .empty-state .empty-message {
+  display: block !important;
+  font-size: 18px !important;
+  color: #6b7280 !important;
+  margin: 0 0 32px 0 !important;
+  max-width: 400px !important;
 }
 
 .create-button {
