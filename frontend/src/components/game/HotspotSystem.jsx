@@ -116,7 +116,11 @@ const HotspotSystem = ({
           {/* Hotspot visual indicator */}
           <div className="hotspot-indicator">
             <div className="hotspot-pulse"></div>
-            <div className="hotspot-dot"></div>
+            <div className="hotspot-dot">
+              {hotspot.type === 'navigation' && (
+                <div className="navigation-arrow">→</div>
+              )}
+            </div>
           </div>
           
           {/* Hotspot tooltip */}
