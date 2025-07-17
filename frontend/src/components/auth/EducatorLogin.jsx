@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import './EducatorLogin.css';
 import { useAuth } from '../../contexts/AuthContext';
 
-const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
+const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick }) => {
   const { login } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
@@ -81,7 +81,7 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick }) => {
   };
 
   const handleForgotPassword = () => {
-    // TODO: Implement forgot password functionality
+    onForgotPasswordClick?.();
   };
 
   const isFormValid = formData.email && formData.password;
