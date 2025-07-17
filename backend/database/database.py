@@ -103,6 +103,7 @@ class Task(Base):
     title = Column(String,nullable=False)
     completed = Column(Boolean, default=False)
 
+
 class PreviewSession(Base):
     __tablename__ = "preview_sessions"
 
@@ -111,7 +112,6 @@ class PreviewSession(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     room = relationship("Room")
-
 
 # =========================
 # DATABASE UTILITIES
