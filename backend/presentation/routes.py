@@ -183,6 +183,10 @@ def upload_background(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
 ):
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    
     path = os.path.join(UPLOAD_FOLDER, file.filename)
     with open(path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
@@ -192,6 +196,25 @@ def upload_background(
     db.commit()
     db.refresh(background)
     return {"detail": "Uploaded", "background_id": background.id}
+
+
+@router.delete("/backgrounds/{background_id}")
+def delete_background(background_id: int = Path(..., gt=0), db: Session = Depends(get_db)):
+    background = db.query(Background).filter(Background.id == background_id).first()
+    if not background:
+        raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
+
+    # Optionally delete the file from disk if it exists
+    if os.path.exists(background.image_path):
+        try:
+            os.remove(background.image_path)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to delete image file: {e}")
+
+    db.delete(background)
+    db.commit()
+
+    return {"detail": f"Background {background_id} deleted successfully"}
 
 # ==========================================================
 # HOTSPOT ROUTES
