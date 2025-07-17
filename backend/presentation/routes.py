@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session
 from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot
 from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService, UserService, get_user_service, get_current_user, validate_puzzle_type
