@@ -147,7 +147,7 @@ const Dashboard = ({ setCurrentView }) => {
     // Store the game data temporarily in localStorage for the new tab
     const gameEditorData = {
       ...gameData,
-      timeLimit: gameData.timeLimit || 30,
+      timeLimit: gameData.timeLimit && gameData.timeLimit !== '' ? parseInt(gameData.timeLimit) : 30,
       timestamp: Date.now()
     };
     

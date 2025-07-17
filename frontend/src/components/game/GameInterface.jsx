@@ -4,6 +4,8 @@ import GameViewport from './GameViewport';
 import HotspotSystem from './HotspotSystem';
 import NavigationTransition, { SceneTransition, LoadingTransition } from './NavigationTransition';
 import VisualFeedback, { ParticleEffect, RippleEffect, FloatingText, HoverGlow } from './VisualFeedback';
+import GameTimer from './GameTimer';
+import TimerWarning from './TimerWarning';
 import './GameInterface.css';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
@@ -32,6 +34,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Control states
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  
+  // Timer states
+  const [timeLimit, setTimeLimit] = useState(30); // Default 30 minutes
+  const [isGamePaused, setIsGamePaused] = useState(false);
+  const [timerWarnings, setTimerWarnings] = useState([]);
+  const [isGameEnded, setIsGameEnded] = useState(false);
   
   // Development mode state - disabled
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
@@ -345,6 +353,62 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
+
+  // Timer handlers
+  const handleTimeUp = () => {
+    setIsGameEnded(true);
+    setIsGamePaused(true);
+    
+    // Show time up modal
+    setModalContent({
+      type: 'timeUp',
+      title: '⏰ Time\'s Up!',
+      content: 'The time limit has been reached. Your game session has ended.\n\nDon\'t worry - you can always try again to improve your escape time!',
+      showCloseButton: true
+    });
+    setShowModal(true);
+  };
+
+  const handleTimerWarning = (message, type) => {
+    const warning = {
+      id: Date.now() + Math.random(),
+      message,
+      type
+    };
+    
+    setTimerWarnings(prev => [...prev, warning]);
+  };
+
+  const handleWarningClose = (warningId) => {
+    setTimerWarnings(prev => prev.filter(w => w.id !== warningId));
+  };
+
+  // Get time limit from game data
+  useEffect(() => {
+    console.log('Session data:', session);
+    console.log('Game data:', session?.gameData);
+    console.log('Time limit from game data:', session?.gameData?.timeLimit);
+    
+    if (session?.gameData?.timeLimit) {
+      console.log('Using time limit from game data:', session.gameData.timeLimit);
+      setTimeLimit(session.gameData.timeLimit);
+    } else if (session?.isDashboardPreview) {
+      // For dashboard preview, try to get from pendingGameData
+      const pendingData = localStorage.getItem('pendingGameData');
+      if (pendingData) {
+        const gameData = JSON.parse(pendingData);
+        console.log('Using time limit from pending game data:', gameData.timeLimit);
+        setTimeLimit(gameData.timeLimit || 30);
+      } else {
+        console.log('No pending game data, using default: 30');
+        setTimeLimit(30);
+      }
+    } else {
+      console.log('Using default time limit: 30');
+      // Default to 30 minutes for all game modes
+      setTimeLimit(30);
+    }
+  }, [session]);
   
   // Get puzzle content based on hotspot ID
   const getPuzzleContent = (hotspotId) => {
@@ -482,6 +546,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             <div className="clues-counter">
               <span>{discoveredClues.length} clues found</span>
             </div>
+            
+            <GameTimer
+              timeLimitMinutes={timeLimit}
+              onTimeUp={handleTimeUp}
+              onWarning={handleTimerWarning}
+              isPaused={isGamePaused}
+              className="game-timer"
+            />
           </div>
           
           <div className="game-controls">
@@ -668,6 +740,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       )}
 
       {/* Development Tools - Disabled */}
+      
+      {/* Timer Warnings */}
+      {timerWarnings.map(warning => (
+        <TimerWarning
+          key={warning.id}
+          message={warning.message}
+          type={warning.type}
+          onClose={() => handleWarningClose(warning.id)}
+        />
+      ))}
     </GameViewport>
   );
 };
