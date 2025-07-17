@@ -1,13 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, Body, status
+from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
-from backend.database.database import get_db
+from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot
 from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService, UserService, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
 from backend.application.schemas import UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
-from backend.database.database import Room, Puzzle
 from typing import Optional, List
+import os
+import shutil
 
 router = APIRouter()
 
@@ -163,6 +164,72 @@ def delete_room(
     db.delete(room)
     db.commit()
     return {"detail": "Room is deleted successfully"}
+
+# ==========================================================
+# BACKGROUND ROUTES
+# ==========================================================
+
+UPLOAD_FOLDER = "uploads/backgrounds"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+@router.post("/room/{room_id}/background")
+def upload_background(
+    room_id: int,
+    scene_name: str = Form("Scene"),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    path = os.path.join(UPLOAD_FOLDER, file.filename)
+    with open(path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    background = Background(room_id=room_id, scene_name=scene_name, image_path=path)
+    db.add(background)
+    db.commit()
+    db.refresh(background)
+    return {"detail": "Uploaded", "background_id": background.id}
+
+# ==========================================================
+# HOTSPOT ROUTES
+# ==========================================================
+
+class HotspotCreate(BaseModel):
+    background_id: int
+    x: float
+    y: float
+    width: float
+    height: float
+    target_room_id: Optional[int] = None
+
+@router.post("/hotspots/batch")
+def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)):
+    hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
+    db.add_all(hotspot_objs)
+    db.commit()
+    return {"detail": "Batch created", "count": len(hotspot_objs)}
+
+@router.get("/background/{background_id}/hotspots")
+def get_hotspots(background_id: int, db: Session = Depends(get_db)):
+    return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+
+@router.get("/room/{room_id}/navigation")
+def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
+    backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+    navigation = []
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        navigation.append({
+            "scene": bg.scene_name,
+            "background_id": bg.id,
+            "hotspots": [
+                {
+                    "x": h.x, "y": h.y,
+                    "width": h.width, "height": h.height,
+                    "target_room_id": h.target_room_id
+                } for h in hotspots
+            ]
+        })
+    return navigation
 
 @router.post("/puzzles", response_model=PuzzleOut)
 def create_puzzle(
