@@ -1,15 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException, Body, status
+from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session
-from backend.database.database import get_db
+from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot
 from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService, UserService, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
 from backend.application.schemas import UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
+import os
+import shutil
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
 from backend.database.database import Room, Puzzle
 from typing import Optional, List
 from backend.application.service import send_password_reset_email, verify_reset_token
+
 
 router = APIRouter()
 
@@ -165,6 +168,114 @@ def delete_room(
     db.delete(room)
     db.commit()
     return {"detail": "Room is deleted successfully"}
+
+# ==========================================================
+# BACKGROUND ROUTES
+# ==========================================================
+
+UPLOAD_FOLDER = "uploads/backgrounds"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+@router.post("/room/{room_id}/background")
+def upload_background(
+    room_id: int,
+    scene_name: str = Form("Scene"),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    
+    path = os.path.join(UPLOAD_FOLDER, file.filename)
+    with open(path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    background = Background(room_id=room_id, scene_name=scene_name, image_path=path)
+    db.add(background)
+    db.commit()
+    db.refresh(background)
+    return {"detail": "Uploaded", "background_id": background.id}
+
+
+@router.delete("/backgrounds/{background_id}")
+def delete_background(background_id: int = Path(..., gt=0), db: Session = Depends(get_db)):
+    background = db.query(Background).filter(Background.id == background_id).first()
+    if not background:
+        raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
+
+    # Optionally delete the file from disk if it exists
+    if os.path.exists(background.image_path):
+        try:
+            os.remove(background.image_path)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to delete image file: {e}")
+
+    db.delete(background)
+    db.commit()
+
+    return {"detail": f"Background {background_id} deleted successfully"}
+
+# ==========================================================
+# HOTSPOT ROUTES
+# ==========================================================
+
+class HotspotCreate(BaseModel):
+    background_id: int
+    x: float
+    y: float
+    width: float
+    height: float
+    target_room_id: Optional[int] = None
+
+@router.post("/hotspots/batch")
+def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)):
+     # Validate target_room_id if provided
+    for h in hotspots:
+        if h.target_room_id is not None:
+            exists = db.query(Room).filter(Room.id == h.target_room_id).first()
+            if not exists:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid target_room_id: {h.target_room_id}"
+                )
+    
+    hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
+    db.add_all(hotspot_objs)
+    db.commit()
+    return {"detail": "Batch created", "count": len(hotspot_objs)}
+
+@router.get("/background/{background_id}/hotspots")
+def get_hotspots(background_id: int, db: Session = Depends(get_db)):
+    background = db.query(Background).filter(Background.id == background_id).first()
+    if not background:
+        raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
+    return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+
+@router.get("/room/{room_id}/navigation")
+def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
+
+    backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+    if not backgrounds:
+        raise HTTPException(status_code=404, detail=f"No backgrounds found for room {room_id}")
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        
+        navigation = []
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        navigation.append({
+            "scene": bg.scene_name,
+            "background_id": bg.id,
+            "hotspots": [
+                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
+                for h in hotspots
+            ]
+        })
+    return navigation
 
 @router.post("/puzzles", response_model=PuzzleOut)
 def create_puzzle(
