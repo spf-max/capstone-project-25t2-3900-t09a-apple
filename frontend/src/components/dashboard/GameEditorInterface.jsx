@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowLeft, Upload, Save, X, Plus, Trash2, Edit, MousePointer, Eye, Trash, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Upload, Save, X, Plus, Trash2, Edit, MousePointer, Eye, Trash, AlertTriangle, Library, BookmarkPlus } from 'lucide-react';
 import './GameEditorInterface.css';
+import AssetLibraryModal from '../library/AssetLibraryModal';
 
 const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   const [backgrounds, setBackgrounds] = useState(gameData?.backgrounds || []);
@@ -21,6 +22,10 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   
   // Delete confirmation modal
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  
+  // Asset library modal
+  const [showAssetLibrary, setShowAssetLibrary] = useState(false);
+  const [assetLibraryType, setAssetLibraryType] = useState('all');
   
   const imageRef = useRef(null);
   const containerRef = useRef(null);
@@ -221,6 +226,66 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
     setDrawingType(null);
   };
 
+  // Handle assets from library
+  const handleAssetsFromLibrary = (assets) => {
+    assets.forEach(asset => {
+      if (asset.type === 'background' && asset.src) {
+        const newIndex = backgrounds.length;
+        setBackgrounds(prev => [...prev, asset.src]);
+        setBackgroundNames(prev => ({
+          ...prev,
+          [newIndex]: asset.name || `Scene ${newIndex + 1}`
+        }));
+        setCurrentBgIndex(newIndex);
+      }
+    });
+  };
+
+  // Handle saving assets to personal library
+  const handleSaveToLibrary = (type, assetData) => {
+    try {
+      // Get existing personal library from localStorage
+      const existingLibrary = JSON.parse(localStorage.getItem('personalLibrary') || '[]');
+      
+      // Create new asset with unique ID and metadata
+      const newAsset = {
+        ...assetData,
+        id: `personal_${type}_${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        usedCount: 0
+      };
+      
+      // Check if asset already exists (by name and type)
+      const existingAsset = existingLibrary.find(asset => 
+        asset.name === newAsset.name && asset.type === newAsset.type
+      );
+      
+      if (existingAsset) {
+        alert(`"${assetData.name}" is already in your personal library!`);
+        return;
+      }
+      
+      // Add new asset to library
+      const updatedLibrary = [...existingLibrary, newAsset];
+      
+      // Save to localStorage
+      localStorage.setItem('personalLibrary', JSON.stringify(updatedLibrary));
+      
+      // Trigger custom event to notify other components
+      window.dispatchEvent(new CustomEvent('personalLibraryUpdated'));
+      
+      console.log('Saved to library:', newAsset);
+      alert(`"${assetData.name}" has been saved to your personal library!`);
+      
+      // In a real implementation, you would make an API call here:
+      // await apiClient.post('/user/library/assets', newAsset);
+      
+    } catch (error) {
+      console.error('Error saving to library:', error);
+      alert('Failed to save to library. Please try again.');
+    }
+  };
+
   const handleHotspotClick = (hotspot, e) => {
     e.stopPropagation();
     setSelectedHotspot(hotspot.id);
@@ -357,14 +422,28 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
                 →
               </button>
               {backgrounds.length > 0 && (
-                <button 
-                  onClick={handleDeleteBackground}
-                  className="delete-scene-btn"
-                  title="Delete current scene"
-                  disabled={backgrounds.length <= 1}
-                >
-                  <Trash size={14} />
-                </button>
+                <>
+                  <button 
+                    onClick={() => handleSaveToLibrary('background', {
+                      name: backgroundNames[currentBgIndex] || `Scene ${currentBgIndex + 1}`,
+                      src: backgrounds[currentBgIndex],
+                      type: 'background',
+                      category: gameData?.category || 'general'
+                    })}
+                    className="save-to-library-btn"
+                    title="Save current background to personal library"
+                  >
+                    <BookmarkPlus size={14} />
+                  </button>
+                  <button 
+                    onClick={handleDeleteBackground}
+                    className="delete-scene-btn"
+                    title="Delete current scene"
+                    disabled={backgrounds.length <= 1}
+                  >
+                    <Trash size={14} />
+                  </button>
+                </>
               )}
             </div>
             
@@ -395,6 +474,16 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
                 style={{ display: 'none' }}
               />
             </label>
+            <button 
+              className="library-btn"
+              onClick={() => {
+                setAssetLibraryType('background');
+                setShowAssetLibrary(true);
+              }}
+            >
+              <Library size={16} />
+              Browse Background Library
+            </button>
           </div>
 
           {/* Hotspot Tools */}
@@ -601,6 +690,20 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
           onCancel={() => setShowDeleteModal(false)}
         />
       )}
+
+      {/* Asset Library Modal */}
+      <AssetLibraryModal
+        isOpen={showAssetLibrary}
+        onClose={() => setShowAssetLibrary(false)}
+        onConfirm={assetLibraryType === 'background' ? handleAssetsFromLibrary : assetLibraryType === 'all' ? null : handleAssetsFromLibrary}
+        assetType={assetLibraryType}
+        title={
+          assetLibraryType === 'background' ? 'Select Backgrounds from My Library' :
+          assetLibraryType === 'all' ? 'Browse My Personal Library' :
+          'Select Assets from My Library'
+        }
+        multiSelect={assetLibraryType !== 'all'}
+      />
     </div>
   );
 };
@@ -618,6 +721,10 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   // Escape-specific settings
   const [requiredPuzzles, setRequiredPuzzles] = useState(hotspot.requiredPuzzles || 0);
   const [escapeMessage, setEscapeMessage] = useState(hotspot.escapeMessage || 'Congratulations! You have escaped!');
+  
+  // Asset library modal state
+  const [showAssetLibrary, setShowAssetLibrary] = useState(false);
+  const [assetLibraryType, setAssetLibraryType] = useState('puzzle');
   
   // Determine which tabs should be available based on hotspot type
   const getAvailableTabs = () => {
@@ -738,6 +845,129 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
     return total;
   };
 
+  const handleAssetsFromLibrary = (assets) => {
+    if (assetLibraryType === 'puzzle') {
+      const newPuzzles = assets.map(asset => ({
+        id: `puzzle_${Date.now()}_${Math.random()}`,
+        question: asset.question || '',
+        answer: asset.answer || '',
+        type: 'text',
+        options: []
+      }));
+      setPuzzles([...puzzles, ...newPuzzles]);
+    } else if (assetLibraryType === 'clue') {
+      const newClues = assets.map(asset => ({
+        id: `clue_${Date.now()}_${Math.random()}`,
+        text: asset.text || '',
+        unlockAfter: 0
+      }));
+      setClues([...clues, ...newClues]);
+    }
+    setShowAssetLibrary(false);
+  };
+
+  const handleSavePuzzleToLibrary = (puzzle) => {
+    const assetData = {
+      name: puzzle.question.substring(0, 50) + (puzzle.question.length > 50 ? '...' : ''),
+      type: 'puzzle',
+      category: gameData?.category || 'general',
+      difficulty: 'medium', // You could add difficulty selection
+      description: 'Custom puzzle created in game editor',
+      question: puzzle.question,
+      answer: puzzle.answer,
+      puzzleType: puzzle.type,
+      options: puzzle.options
+    };
+    
+    try {
+      // Get existing personal library from localStorage
+      const existingLibrary = JSON.parse(localStorage.getItem('personalLibrary') || '[]');
+      
+      // Create new asset with unique ID and metadata
+      const newAsset = {
+        ...assetData,
+        id: `personal_puzzle_${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        usedCount: 0
+      };
+      
+      // Check if asset already exists (by name and type)
+      const existingAsset = existingLibrary.find(asset => 
+        asset.name === newAsset.name && asset.type === newAsset.type
+      );
+      
+      if (existingAsset) {
+        alert(`"${assetData.name}" is already in your personal library!`);
+        return;
+      }
+      
+      // Add new asset to library
+      const updatedLibrary = [...existingLibrary, newAsset];
+      
+      // Save to localStorage
+      localStorage.setItem('personalLibrary', JSON.stringify(updatedLibrary));
+      
+      // Trigger custom event to notify other components
+      window.dispatchEvent(new CustomEvent('personalLibraryUpdated'));
+      
+      alert(`Puzzle "${assetData.name}" has been saved to your personal library!`);
+      
+    } catch (error) {
+      console.error('Error saving puzzle to library:', error);
+      alert('Failed to save puzzle to library. Please try again.');
+    }
+  };
+
+  const handleSaveClueToLibrary = (clue) => {
+    const assetData = {
+      name: clue.text.substring(0, 50) + (clue.text.length > 50 ? '...' : ''),
+      type: 'clue',
+      category: gameData?.category || 'general',
+      difficulty: 'easy', // You could add difficulty selection
+      description: 'Custom clue created in game editor',
+      text: clue.text,
+      unlockAfter: clue.unlockAfter
+    };
+    
+    try {
+      // Get existing personal library from localStorage
+      const existingLibrary = JSON.parse(localStorage.getItem('personalLibrary') || '[]');
+      
+      // Create new asset with unique ID and metadata
+      const newAsset = {
+        ...assetData,
+        id: `personal_clue_${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        usedCount: 0
+      };
+      
+      // Check if asset already exists (by name and type)
+      const existingAsset = existingLibrary.find(asset => 
+        asset.name === newAsset.name && asset.type === newAsset.type
+      );
+      
+      if (existingAsset) {
+        alert(`"${assetData.name}" is already in your personal library!`);
+        return;
+      }
+      
+      // Add new asset to library
+      const updatedLibrary = [...existingLibrary, newAsset];
+      
+      // Save to localStorage
+      localStorage.setItem('personalLibrary', JSON.stringify(updatedLibrary));
+      
+      // Trigger custom event to notify other components
+      window.dispatchEvent(new CustomEvent('personalLibraryUpdated'));
+      
+      alert(`Clue "${assetData.name}" has been saved to your personal library!`);
+      
+    } catch (error) {
+      console.error('Error saving clue to library:', error);
+      alert('Failed to save clue to library. Please try again.');
+    }
+  };
+
   const handleSave = () => {
     const updatedHotspot = {
       ...hotspot,
@@ -759,14 +989,15 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>Configure {hotspot.type.charAt(0).toUpperCase() + hotspot.type.slice(1)} Hotspot</h2>
-          <button onClick={onClose} className="close-btn">
-            <X size={20} />
-          </button>
-        </div>
+    <>
+      <div className="modal-overlay" onClick={onClose}>
+        <div className="modal-content" onClick={e => e.stopPropagation()}>
+          <div className="modal-header">
+            <h2>Configure {hotspot.type.charAt(0).toUpperCase() + hotspot.type.slice(1)} Hotspot</h2>
+            <button onClick={onClose} className="close-btn">
+              <X size={20} />
+            </button>
+          </div>
 
         <div className="modal-tabs">
           {availableTabs.map(tab => (
@@ -869,16 +1100,36 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="tab-description">
                 <p>Create puzzles that players must solve when they interact with this hotspot.</p>
               </div>
-              <button onClick={addPuzzle} className="add-btn">
-                <Plus size={16} /> Add Puzzle
-              </button>
+              <div className="action-buttons">
+                <button onClick={addPuzzle} className="add-btn">
+                  <Plus size={16} /> Add Puzzle
+                </button>
+                <button 
+                  onClick={() => {
+                    setAssetLibraryType('puzzle');
+                    setShowAssetLibrary(true);
+                  }}
+                  className="library-action-btn"
+                >
+                  <Library size={16} /> Add from Library
+                </button>
+              </div>
               {puzzles.map((puzzle, index) => (
                 <div key={puzzle.id} className="config-card">
                   <div className="card-header">
                     <h4>Puzzle {index + 1}</h4>
-                    <button onClick={() => removePuzzle(puzzle.id)} className="delete-btn">
-                      <Trash2 size={16} />
-                    </button>
+                    <div className="card-actions">
+                      <button 
+                        onClick={() => handleSavePuzzleToLibrary(puzzle)}
+                        className="save-to-library-btn-small"
+                        title="Save puzzle to personal library"
+                      >
+                        <BookmarkPlus size={14} />
+                      </button>
+                      <button onClick={() => removePuzzle(puzzle.id)} className="delete-btn">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
                   <div className="form-group">
                     <label>Question</label>
@@ -931,16 +1182,36 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="tab-description">
                 <p>Add helpful clues that will guide players. You can set when each clue becomes available.</p>
               </div>
-              <button onClick={addClue} className="add-btn">
-                <Plus size={16} /> Add Clue
-              </button>
+              <div className="action-buttons">
+                <button onClick={addClue} className="add-btn">
+                  <Plus size={16} /> Add Clue
+                </button>
+                <button 
+                  onClick={() => {
+                    setAssetLibraryType('clue');
+                    setShowAssetLibrary(true);
+                  }}
+                  className="library-action-btn"
+                >
+                  <Library size={16} /> Add from Library
+                </button>
+              </div>
               {clues.map((clue, index) => (
                 <div key={clue.id} className="config-card">
                   <div className="card-header">
                     <h4>Clue {index + 1}</h4>
-                    <button onClick={() => removeClue(clue.id)} className="delete-btn">
-                      <Trash2 size={16} />
-                    </button>
+                    <div className="card-actions">
+                      <button 
+                        onClick={() => handleSaveClueToLibrary(clue)}
+                        className="save-to-library-btn-small"
+                        title="Save clue to personal library"
+                      >
+                        <BookmarkPlus size={14} />
+                      </button>
+                      <button onClick={() => removeClue(clue.id)} className="delete-btn">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
                   <div className="form-group">
                     <label>Clue Text</label>
@@ -1007,6 +1278,19 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         </div>
       </div>
     </div>
+      
+      {/* Asset Library Modal */}
+      {showAssetLibrary && (
+        <AssetLibraryModal
+          isOpen={showAssetLibrary}
+          onClose={() => setShowAssetLibrary(false)}
+          onConfirm={handleAssetsFromLibrary}
+          assetType={assetLibraryType}
+          title={assetLibraryType === 'puzzle' ? 'Select Puzzles from My Library' : 'Select Clues from My Library'}
+          multiSelect={true}
+        />
+      )}
+    </>
   );
 };
 
