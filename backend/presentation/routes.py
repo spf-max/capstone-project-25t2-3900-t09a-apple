@@ -279,8 +279,6 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
                     "width": h.width, "height": h.height,
                     "target_room_id": h.target_room_id
                 } for h in hotspots
-                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
-                for h in hotspots
             ]
         })
     return navigation

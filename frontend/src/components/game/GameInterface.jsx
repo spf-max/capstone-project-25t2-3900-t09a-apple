@@ -5,11 +5,14 @@ import HotspotSystem from './HotspotSystem';
 import NavigationTransition, { SceneTransition, LoadingTransition } from './NavigationTransition';
 import VisualFeedback, { ParticleEffect, RippleEffect, FloatingText, HoverGlow } from './VisualFeedback';
 import './GameInterface.css';
+import MultipleChoiceModal from '../modals/MultipleChoiceModal';
+import TrueOrFalseModal from '../modals/TrueOrFalseModal';
+import TextInputModal from '../modals/InputTextModal';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
   // State for controlling the leave confirmation dialog
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
-  
+
   // Game state management
   const [currentScene, setCurrentScene] = useState(0); // Changed to use index for preview data
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -19,31 +22,37 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [gameProgress, setGameProgress] = useState(0);
   const [solvedPuzzles, setSolvedPuzzles] = useState([]);
   const [canEscape, setCanEscape] = useState(false);
-  
+
   // Interaction modal state
   const [showModal, setShowModal] = useState(false);
   const [modalContent, setModalContent] = useState({ type: '', title: '', content: '', hotspot: null });
   const [showEscapeModal, setShowEscapeModal] = useState(false);
-  
+
+  const [showMCModal, setShowMCModal] = useState(false);
+  const [showTOFModal, setShowTOFModal] = useState(false);
+  const [showTIModal,setShowTIModal] = useState(false);
+  const [currentPuzzle, setCurrentPuzzle] = useState(null);
+  const [attemptCount, setAttemptCount] = useState({});
+
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
   const [clickPosition, setClickPosition] = useState({ x: 0, y: 0 });
-  
+
   // Control states
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  
+
   // Development mode state - disabled
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
   // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
-  
+
   // Get game scenes - either from preview data or default sample data
   const getGameScenes = () => {
     if (session?.isPreview && session?.gameData) {
       // Game Editor preview mode
       const { backgrounds, backgroundNames, hotspotsByBg } = session.gameData;
       const scenes = {};
-      
+
       backgrounds.forEach((bgUrl, index) => {
         scenes[index] = {
           id: index.toString(),
@@ -52,7 +61,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           hotspots: hotspotsByBg?.[index] || []
         };
       });
-      
+
       return scenes;
     } else if (session?.isPreview && session?.isDashboardPreview) {
       // Dashboard preview mode - for now use default scenes
@@ -60,7 +69,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       console.log('Dashboard preview mode for room:', session.roomCode);
       // Fall through to default scenes
     }
-    
+
     // Default sample scenes for non-preview mode
     return {
       0: {
@@ -93,7 +102,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       }
     };
   };
-  
+
   const gameScenes = getGameScenes();
 
   // Show leave confirmation dialog
@@ -110,30 +119,30 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handleCancelLeave = () => {
     setShowLeaveDialog(false);
   };
-  
+
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
     console.log('Hotspot clicked:', hotspot);
-    
+
     // Set click position from event
     const clickX = event?.clientX || 400;
     const clickY = event?.clientY || 300;
     setClickPosition({ x: clickX, y: clickY });
-    
+
     // Add visual feedback
     const effectId = Date.now();
-    setActiveEffects(prev => [...prev, { 
-      id: effectId, 
-      type: 'ripple', 
+    setActiveEffects(prev => [...prev, {
+      id: effectId,
+      type: 'ripple',
       position: clickPosition,
       color: getHotspotColor(hotspot.type)
     }]);
-    
+
     // Remove effect after animation
     setTimeout(() => {
       setActiveEffects(prev => prev.filter(effect => effect.id !== effectId));
     }, 1000);
-    
+
     switch (hotspot.action) {
       case 'navigate':
         // Use targetScene for preview data, target for sample data
@@ -157,7 +166,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         break;
     }
   };
-  
+
   // Get color for hotspot type
   const getHotspotColor = (type) => {
     const colors = {
@@ -168,11 +177,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     };
     return colors[type] || '#667eea';
   };
-  
+
   // Handle scene navigation
   const handleNavigation = (targetScene) => {
     console.log('Navigation triggered:', { targetScene, isPreview: session?.isPreview, isDashboardPreview: session?.isDashboardPreview, gameScenes: Object.keys(gameScenes) });
-    
+
     let sceneId;
     if (session?.isPreview && !session?.isDashboardPreview) {
       // Game Editor preview mode - use numeric indices
@@ -181,13 +190,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       // Regular game mode or Dashboard preview mode - use original format
       sceneId = targetScene;
     }
-    
+
     console.log('Resolved sceneId:', sceneId, 'Scene exists:', !!gameScenes[sceneId]);
-    
+
     if (gameScenes[sceneId]) {
       setIsTransitioning(true);
       setIsLoading(true);
-      
+
       // Simulate loading time
       setTimeout(() => {
         setCurrentScene(sceneId);
@@ -198,30 +207,99 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       console.error('Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
     }
   };
-  
+
+  const getPuzzleData = (hotspotId) => {
+    const puzzles = {
+      // Lab1 puzzles
+      hotspot_1751508427706: {
+        type: "multiple_choice",
+        question: "If CO2 causes acidosis or alkalosis, what type is it?",
+        options: [
+          { value: "A", text: "Metabolic" },
+          { value: "B", text: "Respiratory" },
+          { value: "C", text: "Combined" },
+          { value: "D", text: "None" }
+        ],
+        answer: "B",
+      },
+      hotspot_1751508499801: {
+        type: "true_false",
+        question: "Unpredictable variations in measurement are known as random errors.",
+        options: [
+          { value: "True", text: "True" },
+          { value: "False", text: "False" }
+        ],
+        answer: "True",
+      },
+      // Lab2 puzzles
+      hotspot_1751509306662: {
+        type: "multiple_choice",
+        question: "If HCO3- (bicarbonate) caused the acidosis or the alkalosis, what type is it?",
+        options: [
+          { value: "A", text: "Metabolic" },
+          { value: "B", text: "Respiratory" },
+          { value: "C", text: "Combined" },
+          { value: "D", text: "None" }
+        ],
+        answer: "B",
+      },
+      hotspot_1751509321202: {
+        type: "text",
+        question: "Which error type is due to consistent bias in measurement?",
+        answer: "Systematic",
+      }
+    };
+
+    return puzzles[hotspotId];
+  };
+
   // Handle puzzle interactions
   const handlePuzzle = (hotspot) => {
-    // Show puzzle modal based on hotspot ID
-    const puzzleContent = getPuzzleContent(hotspot.id);
-    setModalContent({
-      type: 'puzzle',
-      title: puzzleContent.title,
-      content: puzzleContent.content,
-      hotspot: hotspot
+    // check if the puzzle had been solved
+    if (solvedPuzzles.includes(hotspot.id)) {
+      addFloatingText('✨Solved✨');
+      return;
+    }
+
+    // fetch puzzleData
+    const puzzleData = getPuzzleData(hotspot.id);
+    const attempts = attemptCount[hotspot.id] || 0;
+    setCurrentPuzzle({
+      ...puzzleData,
+      hotspotId: hotspot.id,
+      hotspot: hotspot,
+      attemptCount: attempts
     });
-    setShowModal(true);
-    
-    // Add to solved puzzles and discovered clues if not already found
-    if (!discoveredClues.includes(hotspot.id)) {
-      setDiscoveredClues(prev => [...prev, hotspot.id]);
-      setSolvedPuzzles(prev => [...prev, hotspot.id]);
-      setGameProgress(prev => Math.min(100, prev + 20));
-      
-      // Check if all puzzles are solved to enable escape
-      checkEscapeCondition([...solvedPuzzles, hotspot.id]);
+
+    if (puzzleData.type === 'true_false') {
+      setShowTOFModal(true);
+    } else if (puzzleData.type === 'multiple_choice') {
+      setShowMCModal(true);
+    } else if (puzzleData.type === 'text') {
+      setShowTIModal(true);
     }
   };
-  
+
+  const handlePuzzleSubmit = (result) => {
+    const puzzleId = result.puzzle.hotspotId;
+
+    if (result.isCorrect) {
+      // correct answer
+      if (!solvedPuzzles.includes(result.puzzle.hotspotId)) {
+        setSolvedPuzzles(prev => [...prev, result.puzzle.hotspotId]);
+        setDiscoveredClues(prev => [...prev, result.puzzle.hotspotId]);
+        setGameProgress(prev => Math.min(100, prev + 25));
+
+        checkEscapeCondition([...solvedPuzzles, result.puzzle.hotspotId]);
+      }
+    } else {
+      setAttemptCount(prev => ({
+        ...prev,
+        [puzzleId]: (prev[puzzleId] || 0) + 1
+      }));
+    }
+  };
+
   // Handle clue discoveries
   const handleClue = (hotspot) => {
     // Show clue modal based on hotspot ID
@@ -233,13 +311,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       hotspot: hotspot
     });
     setShowModal(true);
-    
+
     if (!discoveredClues.includes(hotspot.id)) {
       setDiscoveredClues(prev => [...prev, hotspot.id]);
       setGameProgress(prev => Math.min(100, prev + 15));
     }
   };
-  
+
   // Handle general interactions
   const handleInteraction = (hotspot) => {
     // Show interaction modal based on hotspot ID
@@ -251,11 +329,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       hotspot: hotspot
     });
     setShowModal(true);
-    
+
     // Update progress
     setGameProgress(prev => Math.min(100, prev + 10));
   };
-  
+
   // Add floating text effect
   const addFloatingText = (text, type) => {
     const effectId = Date.now();
@@ -266,12 +344,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       textType: type,
       position: { x: clickPosition.x, y: clickPosition.y - 50 }
     }]);
-    
+
     setTimeout(() => {
       setActiveEffects(prev => prev.filter(effect => effect.id !== effectId));
     }, 2000);
   };
-  
+
   // Check if all puzzles are solved to enable escape
   const checkEscapeCondition = (currentSolvedPuzzles) => {
     const totalPuzzles = [
@@ -283,7 +361,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     const allSolved = totalPuzzles.every(puzzleId => currentSolvedPuzzles.includes(puzzleId));
     setCanEscape(allSolved);
   };
-  
+
   // Handle escape attempt
   const handleEscape = () => {
     if (canEscape) {
@@ -298,7 +376,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       setShowModal(true);
     }
   };
-  
+
   // Handle successful escape
   const handleSuccessfulEscape = () => {
     setShowEscapeModal(false);
@@ -306,22 +384,22 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     alert('🎉 Congratulations! You have successfully escaped the laboratory!');
     window.close(); // Close the game window
   };
-  
+
   // Control handlers
   const toggleAudio = () => {
     setAudioEnabled(!audioEnabled);
   };
-  
+
   const resetView = () => {
     // Reset any view transformations
     window.location.reload();
   };
-  
+
   const openSettings = () => {
     // Could open a settings modal in the future
     alert('Settings panel - coming soon!');
   };
-  
+
   const toggleFullscreen = async () => {
     try {
       if (!document.fullscreenElement) {
@@ -335,46 +413,17 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       console.warn('Fullscreen not supported:', error);
     }
   };
-  
+
   // Listen for fullscreen changes
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
     };
-    
+
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
-  
-  // Get puzzle content based on hotspot ID
-  const getPuzzleContent = (hotspotId) => {
-    const puzzles = {
-      // Lab1 puzzles
-      hotspot_1751508427706: {
-        title: '💰 Mysterious Coffer',
-        content: 'An old wooden coffer with intricate carvings. There\'s a 4-digit combination lock on the front. The wood seems to tell a story of past experiments and discoveries.\n\nYou notice some symbols carved around the lock that match those you\'ve seen elsewhere in the laboratory.\n\nHint: Look for clues about important numbers in this room.'
-      },
-      hotspot_1751508499801: {
-        title: '🔐 Electronic Password Lock',
-        content: 'A modern digital lock with a keypad showing numbers 0-9. The display reads "ENTER 4-DIGIT CODE".\n\nThere are some scratches around certain numbers, suggesting they\'ve been pressed frequently. The lock appears to control access to something important.\n\nHint: Time might be the key to unlocking this.'
-      },
-      // Lab2 puzzles
-      hotspot_1751509306662: {
-        title: '🔐 Advanced Security Lock',
-        content: 'A sophisticated electronic lock with biometric scanner and keypad. The display shows multiple security protocols are active.\n\nYou notice several access attempts have been made recently. The screen displays: "ENTER 4-DIGIT CODE" followed by "BIOMETRIC SCAN REQUIRED".\n\nHint: This lock seems connected to the main laboratory systems.'
-      },
-      hotspot_1751509321202: {
-        title: '📁 Classified Document Safe',
-        content: 'A heavy-duty document safe containing what appears to be highly classified research files. The lock mechanism is complex with multiple tumblers.\n\nThrough a small viewing window, you can see folders marked "TOP SECRET" and "PROJECT GENESIS".\n\nHint: The combination might be related to significant dates in scientific history.'
-      }
-    };
-    
-    return puzzles[hotspotId] || {
-      title: '🧩 Unknown Puzzle',
-      content: 'Something seems to be hidden here, but more information is needed to solve it.'
-    };
-  };
-  
+
   // Get clue content based on hotspot ID
   const getClueContent = (hotspotId) => {
     const clues = {
@@ -393,13 +442,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         content: 'A thick research manual titled "Laboratory Security Protocols". Flipping through the pages, you find important information:\n\n"Emergency procedures require all security systems to be disengaged before escape protocols can be activated."\n\n"Biometric locks respond to milestone year codes."\n"Document safes use reverse chronological sequences."\n\nA bookmark points to: "Escape route activation: ALL LOCKS MUST BE OPENED"'
       }
     };
-    
+
     return clues[hotspotId] || {
       title: '🔍 Mysterious Clue',
       content: 'There\'s some interesting information here, but careful observation is needed to understand its meaning.'
     };
   };
-  
+
   // Get interaction content based on hotspot ID
   const getInteractionContent = (hotspotId) => {
     const interactions = {
@@ -422,16 +471,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         content: 'The central computer system for the entire laboratory. Multiple monitors display various systems:\n\nSecurity Status: ACTIVE\nEscape Protocol: LOCKED\nSystems Online: 4/6\n\nA warning message flashes: "All security locks must be disengaged before emergency protocols can be activated."\n\nThe system shows that 2 security locks are still engaged.'
       }
     };
-    
+
     return interactions[hotspotId] || {
       title: '🔍 Item Inspection',
       content: 'Carefully examined this item and found some interesting details, but more information is needed to fully understand it.'
     };
   };
-  
+
   // Get current scene data
   const getCurrentScene = () => gameScenes[currentScene];
-  
+
   // Update hotspot discovery status
   const updateHotspots = (sceneHotspots) => {
     return sceneHotspots.map(hotspot => ({
@@ -441,9 +490,9 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   const scene = getCurrentScene();
-  
+
   return (
-    <GameViewport 
+    <GameViewport
       aspectRatio="16:9"
       enableFullscreen={false}
       enableAudio={false}
@@ -452,72 +501,72 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       <div className="game-interface">
         {/* Header trigger area */}
         <div className="header-trigger-area"></div>
-        
+
         {/* Game Header UI */}
         <div className="game-header">
           <div className="player-info">
             <h2>{session.studentName}</h2>
             <span className="room-code">Room: {session.roomCode}</span>
           </div>
-          
+
           <div className="game-status">
             <div className="current-scene">
               <Eye size={16} />
               <span>{scene.name}</span>
             </div>
-            
+
             <div className="progress-container">
               <div className="progress-label">
                 <Lightbulb size={14} />
                 <span>Progress: {gameProgress}%</span>
               </div>
               <div className="progress-bar">
-                <div 
-                  className="progress-fill" 
+                <div
+                  className="progress-fill"
                   style={{ width: `${gameProgress}%` }}
                 />
               </div>
             </div>
-            
+
             <div className="clues-counter">
               <span>{discoveredClues.length} clues found</span>
             </div>
           </div>
-          
+
           <div className="game-controls">
             {/* Game Viewport Controls - moved from GameViewport */}
-            <button 
+            <button
               className={`control-btn ${audioEnabled ? 'active' : ''}`}
               onClick={toggleAudio}
               title={audioEnabled ? 'Mute Audio' : 'Enable Audio'}
             >
               {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
             </button>
-            
-            <button 
+
+            <button
               className="control-btn"
               onClick={resetView}
               title="Reset View"
             >
               <RotateCcw size={16} />
             </button>
-            
-            <button 
+
+            <button
               className="control-btn"
               onClick={openSettings}
               title="Settings"
             >
               <Settings size={16} />
             </button>
-            
-            <button 
+
+            <button
               className={`control-btn ${isFullscreen ? 'active' : ''}`}
               onClick={toggleFullscreen}
               title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
             >
               <Maximize size={16} />
             </button>
-            
+
             <HoverGlow glowColor="#e53e3e" intensity="medium">
               <button className="leave-game-btn" onClick={handleLeaveClick}>
                 <LogOut size={18} />
@@ -526,7 +575,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             </HoverGlow>
           </div>
         </div>
-        
+
         {/* Main Game Content */}
         <div className="game-content">
           <LoadingTransition isLoading={isLoading}>
@@ -539,8 +588,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             />
           </LoadingTransition>
         </div>
-        
-        
+
+
         {/* Visual Effects Overlay */}
         <div className="effects-overlay">
           {activeEffects.map(effect => (
@@ -587,7 +636,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           </div>
         </div>
       )}
-      
+
       {/* Interaction Modal */}
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
@@ -596,8 +645,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               <h3 className={`modal-title ${modalContent.type}`}>
                 {modalContent.title}
               </h3>
-              <button 
-                className="modal-close" 
+              <button
+                className="modal-close"
                 onClick={() => setShowModal(false)}
               >
                 <X size={20} />
@@ -607,7 +656,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               <p className="modal-text">{modalContent.content}</p>
             </div>
             <div className="modal-footer">
-              <button 
+              <button
                 className="modal-btn primary"
                 onClick={() => setShowModal(false)}
               >
@@ -650,13 +699,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               </div>
             </div>
             <div className="modal-footer">
-              <button 
+              <button
                 className="modal-btn secondary"
                 onClick={() => setShowEscapeModal(false)}
               >
                 Stay and Explore
               </button>
-              <button 
+              <button
                 className="modal-btn primary escape-btn"
                 onClick={handleSuccessfulEscape}
               >
@@ -668,6 +717,33 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       )}
 
       {/* Development Tools - Disabled */}
+      {showMCModal && currentPuzzle && (
+        <MultipleChoiceModal
+          show={showMCModal}
+          puzzle={currentPuzzle}
+          attemptCount={attemptCount[currentPuzzle?.hotspotId] || 0}
+          onHide={() => setShowMCModal(false)}
+          onSubmit={handlePuzzleSubmit}
+        />
+      )}
+      {showTOFModal && currentPuzzle && currentPuzzle.type === 'true_false' && (
+        <TrueOrFalseModal
+          show={showTOFModal}
+          puzzle={currentPuzzle}
+          attemptCount={attemptCount[currentPuzzle.hotspotId] || 0}
+          onHide={() => setShowTOFModal(false)}
+          onSubmit={handlePuzzleSubmit}
+        />
+       )}
+      {showTIModal && currentPuzzle && currentPuzzle.type === 'text' && (
+        <TextInputModal
+          show={showTIModal}
+          puzzle={currentPuzzle}
+          attemptCount={attemptCount[currentPuzzle.hotspotId] || 0}
+          onHide={() => setShowTIModal(false)}
+          onSubmit={handlePuzzleSubmit}
+        />
+       )}  
     </GameViewport>
   );
 };
