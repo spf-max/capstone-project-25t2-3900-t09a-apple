@@ -1,5 +1,6 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional, List
+from datetime import datetime
 
 class UserCreate(BaseModel):
     email: EmailStr
@@ -28,6 +29,13 @@ class RoomResponse(BaseModel):
     category: str
     level: str
     is_active: bool
+    room_code: Optional[str] = None
+    creator_id: int
+    created_at: datetime
+    creator: UserResponse
+
+    class Config:
+        orm_mode = True
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -38,6 +46,35 @@ class RoomUpdate(BaseModel):
 
     class Config:
         orm_mode = True
+
+class RoomCodeJoin(BaseModel):
+    room_code: str
+
+class RoomParticipationResponse(BaseModel):
+    id: int
+    user_id: int
+    room_id: int
+    joined_at: datetime
+    is_active: bool
+    last_activity: datetime
+    user: UserResponse
+    room: RoomResponse
+
+    class Config:
+        orm_mode = True
+
+class RoomCodeValidation(BaseModel):
+    valid: bool
+    room: Optional[RoomResponse] = None
+    message: str
+
+class ParticipantInfo(BaseModel):
+    user_id: int
+    user_name: str
+    user_email: str
+    joined_at: datetime
+    last_activity: datetime
+    is_active: bool
 
 # Input schema for updating user profile
 class UserUpdate(BaseModel):
@@ -63,10 +100,10 @@ class PasswordChange(BaseModel):
 class OptionSchema(BaseModel):
     text: str
     id: str
-    
+
 class OptionCreate(BaseModel):
     text: str
-    
+
 # Schema for puzzle
 class PuzzleBase(BaseModel):
     type: str
@@ -88,13 +125,28 @@ class PuzzleOut(PuzzleBase):
     id: int
     room_id: int
     options: Optional[List[OptionSchema]] = None  # ✅ include option IDs
-    
+
     class Config:
         orm_mode = True
-        
+
 class PasswordResetRequest(BaseModel):
     email: EmailStr
-    
+
 class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str
+
+class StudentRoomInfo(BaseModel):
+    room_id: int
+    room_name: str
+    room_description: Optional[str]
+    room_code: str
+    teacher_name: str
+    joined_at: datetime
+    is_active: bool
+    last_activity: datetime
+
+class ShareCodeResponse(BaseModel):
+    room_code: str
+    message: str
+    room_id: int
