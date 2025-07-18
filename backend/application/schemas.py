@@ -29,10 +29,13 @@ class RoomResponse(BaseModel):
     category: str
     level: str
     is_active: bool
-    room_code: str
+    room_code: Optional[str] = None
     creator_id: int
     created_at: datetime
     creator: UserResponse
+
+    class Config:
+        orm_mode = True
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -142,3 +145,8 @@ class StudentRoomInfo(BaseModel):
     joined_at: datetime
     is_active: bool
     last_activity: datetime
+
+class ShareCodeResponse(BaseModel):
+    room_code: str
+    message: str
+    room_id: int

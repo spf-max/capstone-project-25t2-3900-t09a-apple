@@ -37,12 +37,7 @@ class RoomRepository:
     def get_room_by_id(self, room_id: int) -> Optional[Room]:
         return self.db.query(Room).filter(Room.id == room_id).first()
 
-    def create_room_with_code(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True) -> Room:
-        room_code = Room.generate_room_code()
-
-        while self.get_room_by_code(room_code):
-            room_code = Room.generate_room_code()
-
+    def create_room(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True) -> Room:
         room = Room(
             name=name,
             description=description,
@@ -50,12 +45,40 @@ class RoomRepository:
             level=level,
             creator_id=creator_id,
             is_active=is_active,
-            room_code=room_code
+            room_code=None
         )
         self.db.add(room)
         self.db.commit()
         self.db.refresh(room)
         return room
+
+    def generate_and_set_room_code(self, room_id: int) -> str:
+        room = self.get_room_by_id(room_id)
+        if not room:
+            raise ValueError("Room not found")
+
+        if room.room_code:
+            return room.room_code
+
+        room_code = Room.generate_room_code()
+        while self.get_room_by_code(room_code):
+            room_code = Room.generate_room_code()
+
+        room.room_code = room_code
+        self.db.commit()
+        self.db.refresh(room)
+        return room_code
+
+    def get_room_share_code(self, room_id: int, creator_id: int) -> Optional[str]:
+        room = self.db.query(Room).filter(
+            Room.id == room_id,
+            Room.creator_id == creator_id
+        ).first()
+        return room.room_code if room else None
+
+    def get_rooms_by_creator(self, creator_id: int) -> List[Room]:
+        return self.db.query(Room).filter(Room.creator_id == creator_id).all()
+
 
     def get_rooms_by_creator(self, creator_id: int) -> List[Room]:
         return self.db.query(Room).filter(Room.creator_id == creator_id).all()

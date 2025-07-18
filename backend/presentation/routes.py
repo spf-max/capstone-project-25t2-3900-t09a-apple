@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from backend.database.database import get_db
 from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
-from backend.application.schemas import RoomCodeJoin, RoomCodeValidation, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
+from backend.application.schemas import RoomCodeJoin, RoomCodeValidation, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
@@ -117,16 +117,39 @@ def change_password(
 ):
     return service.change_password(db, current_user, password_data)
 
+# @router.post("/room", response_model=RoomResponse)
+# def create_room(
+#     room: RoomCreate = Body(...),
+#     db: Session = Depends(get_db)
+# ):
+#     new_room = Room(**room.dict())
+#     db.add(new_room)
+#     db.commit()
+#     db.refresh(new_room)
+#     return new_room
+
 @router.post("/room", response_model=RoomResponse)
 def create_room(
     room: RoomCreate = Body(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id),
+    service: RoomService = Depends(get_room_service)
 ):
-    new_room = Room(**room.dict())
-    db.add(new_room)
-    db.commit()
-    db.refresh(new_room)
-    return new_room
+    try:
+        new_room = service.create_room(
+            name=room.name,
+            description=room.description,
+            category=room.category,
+            level=room.level,
+            creator_id=current_user_id,
+            is_active=room.is_active
+        )
+        return new_room
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Failed to create room")
+
 
 
 @router.get("/rooms", response_model=List[RoomResponse])
@@ -165,6 +188,22 @@ def delete_room(
     db.delete(room)
     db.commit()
     return {"detail": "Room is deleted successfully"}
+
+@router.post("/rooms/{room_id}/share-code", response_model=ShareCodeResponse)
+def generate_share_code(
+    room_id: int,
+    current_user_id: int = Depends(get_current_user_id),
+    service: RoomService = Depends(get_room_service)
+):
+    return service.generate_share_code(room_id, current_user_id)
+
+@router.get("/rooms/{room_id}/share-code", response_model=ShareCodeResponse)
+def get_share_code(
+    room_id: int,
+    current_user_id: int = Depends(get_current_user_id),
+    service: RoomService = Depends(get_room_service)
+):
+    return service.get_share_code(room_id, current_user_id)
 
 @router.get("/rooms/validate/{room_code}", response_model=RoomCodeValidation)
 def validate_room_code(

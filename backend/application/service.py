@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from backend.database.database import Room
 from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, RoomCodeValidation
 from fastapi import Depends, HTTPException
@@ -126,8 +127,42 @@ class RoomService:
     def __init__(self, room_repo: RoomRepository):
         self.room_repo = room_repo
 
-    def create_room_with_code(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True):
-        return self.room_repo.create_room_with_code(name, description, category, level, creator_id, is_active)
+    def create_room(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True):
+        return self.room_repo.create_room(name, description, category, level, creator_id, is_active)
+
+    def generate_share_code(self, room_id: int, creator_id: int) -> dict:
+        room = self.room_repo.db.query(Room).filter(
+            Room.id == room_id,
+            Room.creator_id == creator_id
+        ).first()
+
+        if not room:
+            raise HTTPException(status_code=404, detail="Room not found or access denied")
+
+        if not room.is_active:
+            raise HTTPException(status_code=400, detail="Cannot generate code for inactive room")
+
+        try:
+            room_code = self.room_repo.generate_and_set_room_code(room_id)
+            return {
+                "room_code": room_code,
+                "message": "Share code generated successfully",
+                "room_id": room_id
+            }
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    def get_share_code(self, room_id: int, creator_id: int) -> dict:
+        room_code = self.room_repo.get_room_share_code(room_id, creator_id)
+
+        if room_code is None:
+            raise HTTPException(status_code=404, detail="Room not found or no share code generated")
+
+        return {
+            "room_code": room_code,
+            "message": "Share code retrieved successfully",
+            "room_id": room_id
+        }
 
     def validate_room_code(self, room_code: str) -> RoomCodeValidation:
         room = self.room_repo.get_room_by_code(room_code)

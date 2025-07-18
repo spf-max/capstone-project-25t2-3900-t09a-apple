@@ -39,7 +39,7 @@ class Room(Base):
     is_active = Column(Boolean, default=True)
     category    = Column(String, nullable=False)
     level       = Column(String, nullable=False)
-    room_code = Column(String, unique=True, nullable=False, index=True)
+    room_code = Column(String, unique=True, nullable=True, index=True)
     creator_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
