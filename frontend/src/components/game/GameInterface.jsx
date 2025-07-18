@@ -8,6 +8,7 @@ import './GameInterface.css';
 import MultipleChoiceModal from '../modals/MultipleChoiceModal';
 import TrueOrFalseModal from '../modals/TrueOrFalseModal';
 import TextInputModal from '../modals/InputTextModal';
+import ClueModal from '../modals/ClueModal';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
   // State for controlling the leave confirmation dialog
@@ -30,9 +31,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   const [showMCModal, setShowMCModal] = useState(false);
   const [showTOFModal, setShowTOFModal] = useState(false);
-  const [showTIModal,setShowTIModal] = useState(false);
+  const [showTIModal, setShowTIModal] = useState(false);
   const [currentPuzzle, setCurrentPuzzle] = useState(null);
   const [attemptCount, setAttemptCount] = useState({});
+
+  const [showClueModal, setShowClueModal] = useState(false);
+  const [clueContent, setClueContent] = useState({ content: "" });
 
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
@@ -304,13 +308,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handleClue = (hotspot) => {
     // Show clue modal based on hotspot ID
     const clueContent = getClueContent(hotspot.id);
-    setModalContent({
-      type: 'clue',
-      title: clueContent.title,
-      content: clueContent.content,
-      hotspot: hotspot
-    });
-    setShowModal(true);
+    setClueContent(clueContent);
+    setShowClueModal(true);
 
     if (!discoveredClues.includes(hotspot.id)) {
       setDiscoveredClues(prev => [...prev, hotspot.id]);
@@ -429,22 +428,18 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     const clues = {
       // Lab1 clues
       hotspot_1751508460183: {
-        title: '📚 Ancient Bookshelf',
         content: 'A tall bookshelf filled with old scientific journals and research papers. As you examine the books, you notice a particular journal is slightly pulled out.\n\nOpening it, you find a handwritten note:\n\n"The old coffer holds secrets from 1953 - the year this laboratory was founded."\n"The modern lock responds to the current time - check the clock for hints."\n\nSome numbers are circled: 1, 9, 5, 3'
       },
       // Lab2 clues
       hotspot_1751509210962: {
-        title: '📊 Research Progress Poster',
         content: 'A detailed poster showing the laboratory\'s research timeline and achievements:\n\n"PROJECT GENESIS - TIMELINE"\n1953: Laboratory establishment\n1967: First breakthrough\n1982: Major discovery\n2001: Final protocol\n\nAt the bottom: "Security codes based on milestone years. Advanced lock: 1982, Document safe: 2001"'
       },
       hotspot_1751509222410: {
-        title: '📚 Research Manual',
         content: 'A thick research manual titled "Laboratory Security Protocols". Flipping through the pages, you find important information:\n\n"Emergency procedures require all security systems to be disengaged before escape protocols can be activated."\n\n"Biometric locks respond to milestone year codes."\n"Document safes use reverse chronological sequences."\n\nA bookmark points to: "Escape route activation: ALL LOCKS MUST BE OPENED"'
       }
     };
 
     return clues[hotspotId] || {
-      title: '🔍 Mysterious Clue',
       content: 'There\'s some interesting information here, but careful observation is needed to understand its meaning.'
     };
   };
@@ -734,7 +729,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onHide={() => setShowTOFModal(false)}
           onSubmit={handlePuzzleSubmit}
         />
-       )}
+      )}
       {showTIModal && currentPuzzle && currentPuzzle.type === 'text' && (
         <TextInputModal
           show={showTIModal}
@@ -743,7 +738,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onHide={() => setShowTIModal(false)}
           onSubmit={handlePuzzleSubmit}
         />
-       )}  
+      )}
+      <ClueModal
+        show={showClueModal}
+        onHide={() => setShowClueModal(false)}
+        clue={clueContent.content}
+        title={clueContent.title}
+      />
     </GameViewport>
   );
 };
