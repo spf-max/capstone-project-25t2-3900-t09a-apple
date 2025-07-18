@@ -1,6 +1,6 @@
+from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session
-from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot
 from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService, UserService, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
 from backend.application.schemas import UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
@@ -131,7 +131,7 @@ def create_room(
     db.refresh(new_room)
     return new_room
 
-
+# Still need debug and modify
 @router.get("/rooms", response_model=List[RoomResponse])
 def list_rooms(db: Session = Depends(get_db)):
     return db.query(Room).all()
@@ -187,6 +187,7 @@ def upload_background(
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
     
+
     path = os.path.join(UPLOAD_FOLDER, file.filename)
     with open(path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
@@ -196,7 +197,6 @@ def upload_background(
     db.commit()
     db.refresh(background)
     return {"detail": "Uploaded", "background_id": background.id}
-
 
 @router.delete("/backgrounds/{background_id}")
 def delete_background(background_id: int = Path(..., gt=0), db: Session = Depends(get_db)):
@@ -230,6 +230,7 @@ class HotspotCreate(BaseModel):
 
 @router.post("/hotspots/batch")
 def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)):
+
      # Validate target_room_id if provided
     for h in hotspots:
         if h.target_room_id is not None:
@@ -254,6 +255,8 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
 
 @router.get("/room/{room_id}/navigation")
 def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
+    backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+    navigation = []
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
@@ -271,6 +274,11 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
             "scene": bg.scene_name,
             "background_id": bg.id,
             "hotspots": [
+                {
+                    "x": h.x, "y": h.y,
+                    "width": h.width, "height": h.height,
+                    "target_room_id": h.target_room_id
+                } for h in hotspots
                 {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
                 for h in hotspots
             ]
@@ -336,6 +344,67 @@ def delete_puzzle(puzzle_id: int, db: Session = Depends(get_db)):
     db.delete(puzzle)
     db.commit()
     return {"detail": f"Puzzle {puzzle_id} deleted successfully"}
+
+# ==========================================================
+# PREVIEW ROUTES
+# ==========================================================
+@router.post("/preview/{room_id}")
+def create_preview_session(room_id: int, db: Session = Depends(get_db)):
+    # check room exists
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    
+    preview = PreviewSession(room_id=room_id)
+    db.add(preview)
+    db.commit()
+    db.refresh(preview)
+    return {"preview_id": preview.id, "room_id": room_id}
+
+
+@router.get("/preview/{preview_id}")
+def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
+    preview = db.query(PreviewSession).filter(PreviewSession.id == preview_id).first()
+    if not preview:
+        raise HTTPException(status_code=404, detail="Preview session not found")
+
+    # Fetch backgrounds and hotspots for the room
+    backgrounds = db.query(Background).filter(Background.room_id == preview.room_id).all()
+
+    scene_data = []
+    for bg in backgrounds:
+        preview = db.query(PreviewSession).filter(PreviewSession.id == preview_id).first()
+    if not preview:
+        raise HTTPException(status_code=404, detail=f"Preview session {preview_id} not found")
+
+    room = db.query(Room).filter(Room.id == preview.room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail=f"Room for preview {preview_id} not found")
+
+    backgrounds = db.query(Background).filter(Background.room_id == preview.room_id).all()
+    if not backgrounds:
+        raise HTTPException(status_code=404, detail="No backgrounds found for preview")
+
+    scene_data = []
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        scene_data.append({
+            "scene": bg.scene_name,
+            "image_path": bg.image_path,
+            "hotspots": [
+                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
+                for h in hotspots
+            ]
+        })
+
+    puzzles = db.query(Puzzle).filter(Puzzle.room_id == preview.room_id).all()
+
+    return {
+        "room_id": preview.room_id,
+        "preview_id": preview.id,
+        "scenes": scene_data,
+        "puzzles": [p.to_dict() for p in puzzles]
+    }
 
 @router.post("/request-password-reset")
 def request_password_reset(data: PasswordResetRequest, db: Session = Depends(get_db), service: UserService = Depends(get_user_service)):
