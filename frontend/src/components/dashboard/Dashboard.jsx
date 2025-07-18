@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Home,
@@ -28,6 +28,7 @@ import CreateGame from './GameCreatePage';
 import EditGamePage from './EditGamePage';
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
+import PinModal from '../modals/PinModal';
 import SettingPage from './SettingPage';
 import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -72,6 +73,12 @@ const Dashboard = ({ setCurrentView }) => {
   const [joinErrors, setJoinErrors] = useState({});
   const [isJoining, setIsJoining] = useState(false);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 300, left: 500 });
+
+  // PIN modal states
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [currentPin, setCurrentPin] = useState('');
+  const [pinRoom, setPinRoom] = useState(null);
+  const [isGeneratingPin, setIsGeneratingPin] = useState(false);
   // Fetch all rooms/games from the API
   const loadRooms = async () => {
     setIsLoading(true);
@@ -147,7 +154,7 @@ const Dashboard = ({ setCurrentView }) => {
     // Store the game data temporarily in localStorage for the new tab
     const gameEditorData = {
       ...gameData,
-      timeLimit: gameData.timeLimit || 30,
+      timeLimit: gameData.timeLimit && gameData.timeLimit !== '' ? parseInt(gameData.timeLimit) : 30,
       timestamp: Date.now()
     };
     
@@ -263,8 +270,10 @@ const Dashboard = ({ setCurrentView }) => {
         alert(`View results for: ${room.title}`);
         break;
       case 'share':
-        // Handle share action
-        alert(`Share game: ${room.title}`);
+        // Handle share action - open PIN modal
+        setPinRoom(room);
+        setCurrentPin('');
+        setShowPinModal(true);
         break;
       case 'delete':
         handleDelete(room);
@@ -272,6 +281,37 @@ const Dashboard = ({ setCurrentView }) => {
       default:
         break;
     }
+  };
+
+  // Generate PIN for room (mock implementation)
+  const handleGeneratePin = async () => {
+    if (!pinRoom) return;
+    
+    setIsGeneratingPin(true);
+    
+    // Simulate API call delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    try {
+      // Generate random 4-digit PIN (numbers only)
+      const pin = Array.from({ length: 4 }, () => 
+        Math.floor(Math.random() * 10)
+      ).join('');
+      
+      setCurrentPin(pin);
+    } catch (error) {
+      console.error('Failed to generate PIN:', error);
+      setError('Failed to generate PIN. Please try again.');
+    } finally {
+      setIsGeneratingPin(false);
+    }
+  };
+
+  const handleClosePinModal = () => {
+    setShowPinModal(false);
+    setCurrentPin('');
+    setPinRoom(null);
+    setIsGeneratingPin(false);
   };
 
   // Validate Join Games form input
@@ -804,7 +844,7 @@ const Dashboard = ({ setCurrentView }) => {
                             className={`field-input ${joinErrors.studentName ? 'error' : ''}`}
                             value={joinForm.studentName}
                             onChange={(e) => handleJoinInputChange('studentName', e.target.value)}
-                            onKeyPress={(e) => handleKeyPress(e, 'studentName')}
+                            onKeyDown={(e) => handleKeyPress(e, 'studentName')}
                             disabled={isJoining}
                           />
                           {joinErrors.studentName && (
@@ -828,7 +868,7 @@ const Dashboard = ({ setCurrentView }) => {
                             className={`field-input room-code-input ${joinErrors.roomCode ? 'error' : ''}`}
                             value={joinForm.roomCode}
                             onChange={(e) => handleJoinInputChange('roomCode', e.target.value)}
-                            onKeyPress={(e) => handleKeyPress(e, 'roomCode')}
+                            onKeyDown={(e) => handleKeyPress(e, 'roomCode')}
                             maxLength={4}
                             disabled={isJoining}
                           />
@@ -928,6 +968,14 @@ const Dashboard = ({ setCurrentView }) => {
         title="Delete Game"
         message="Are you sure you want to delete this game:"
         itemName={gameToDelete?.title}
+      />
+      <PinModal
+        show={showPinModal}
+        onHide={handleClosePinModal}
+        roomTitle={pinRoom?.title}
+        pin={currentPin}
+        onGeneratePin={handleGeneratePin}
+        isGenerating={isGeneratingPin}
       />
 
 
