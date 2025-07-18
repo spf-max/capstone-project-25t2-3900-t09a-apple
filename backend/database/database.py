@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, ForeignKey, JSON
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, ForeignKey, JSON, Float
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session, relationship
 from typing import Optional
@@ -18,6 +18,10 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
+# =========================
+# MODELS
+# =========================
 
 class User(Base):
     __tablename__ = "users"
@@ -46,6 +50,7 @@ class Room(Base):
     puzzles = relationship("Puzzle", back_populates="room", cascade="all, delete-orphan")
     creator = relationship("User", back_populates="created_rooms")
     participants = relationship("RoomParticipation", back_populates="room", cascade="all, delete-orphan")
+    backgrounds = relationship("Background", back_populates="room", cascade="all, delete-orphan")
 
     @staticmethod
     def generate_room_code():
@@ -64,6 +69,32 @@ class RoomParticipation(Base):
 
     user = relationship("User", back_populates="room_participations")
     room = relationship("Room", back_populates="participants")
+
+
+class Background(Base):
+    __tablename__ = "backgrounds"
+
+    id = Column(Integer, primary_key=True, index=True)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    image_path = Column(String, nullable=False)  # Path or URL to the background image
+    scene_name = Column(String, nullable=True)
+
+    room = relationship("Room", back_populates="backgrounds")
+    hotspots = relationship("Hotspot", back_populates="background", cascade="all, delete-orphan")
+
+class Hotspot(Base):
+    __tablename__ = "hotspots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    background_id = Column(Integer, ForeignKey("backgrounds.id"), nullable=False)
+    x = Column(Float, nullable=False)
+    y = Column(Float, nullable=False)
+    width = Column(Float, nullable=False)
+    height = Column(Float, nullable=False)
+    target_room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
+
+    background = relationship("Background", back_populates="hotspots")
+    target_room = relationship("Room", foreign_keys=[target_room_id])
 
 class Puzzle(Base):
     __tablename__ = "puzzles"
@@ -101,6 +132,20 @@ class Task(Base):
     id = Column(Integer, primary_key=True)
     title = Column(String,nullable=False)
     completed = Column(Boolean, default=False)
+
+
+class PreviewSession(Base):
+    __tablename__ = "preview_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    room = relationship("Room")
+
+# =========================
+# DATABASE UTILITIES
+# =========================
 
 def create_tables():
     Base.metadata.create_all(bind=engine)
