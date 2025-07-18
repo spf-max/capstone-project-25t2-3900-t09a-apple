@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db
+from backend.database.database import PuzzleAttempt, Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db
 from typing import List, Optional
 from fastapi import Depends
 from datetime import datetime
@@ -116,6 +116,43 @@ class RoomParticipationRepository:
             RoomParticipation.is_active == True
         ).first()
 
+class PuzzleAttemptRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def get_or_create_attempt(self, user_id: int, puzzle_id: int) -> PuzzleAttempt:
+        attempt = self.db.query(PuzzleAttempt).filter(
+            PuzzleAttempt.user_id == user_id,
+            PuzzleAttempt.puzzle_id == puzzle_id
+        ).first()
+
+        if not attempt:
+            attempt = PuzzleAttempt(
+                user_id=user_id,
+                puzzle_id=puzzle_id,
+                attempts_count=0,
+                is_solved=False
+            )
+            self.db.add(attempt)
+            self.db.commit()
+            self.db.refresh(attempt)
+
+        return attempt
+
+    def increment_attempts(self, attempt: PuzzleAttempt) -> PuzzleAttempt:
+        attempt.attempts_count += 1
+        attempt.updated_at = datetime.utcnow()
+        self.db.commit()
+        self.db.refresh(attempt)
+        return attempt
+
+    def mark_as_solved(self, attempt: PuzzleAttempt) -> PuzzleAttempt:
+        attempt.is_solved = True
+        attempt.updated_at = datetime.utcnow()
+        self.db.commit()
+        self.db.refresh(attempt)
+        return attempt
+
 
 def get_db():
     db = SessionLocal()
@@ -132,6 +169,9 @@ def get_room_repository(db: Session = Depends(get_db)):
 
 def get_participation_repository(db: Session = Depends(get_db)):
     return RoomParticipationRepository(db)
+
+def get_puzzle_attempt_repository(db: Session = Depends(get_db)):
+    return PuzzleAttemptRepository(db)
 
 class TaskRepository:
     def __init__(self, db: Session):

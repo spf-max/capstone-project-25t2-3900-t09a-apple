@@ -2,9 +2,9 @@ from backend.database.database import get_db, Room, Puzzle, Task, User, Backgrou
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session
 from backend.database.database import get_db
-from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
+from backend.application.service import HealthcheckResponse, PuzzleSubmissionService, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_puzzle_submission_service, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
-from backend.application.schemas import RoomCodeJoin, RoomCodeValidation, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
+from backend.application.schemas import PuzzleSubmission, PuzzleSubmissionResponse, RoomCodeJoin, RoomCodeValidation, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 import os
@@ -132,6 +132,10 @@ def change_password(
 #     db.refresh(new_room)
 #     return new_room
 
+
+# ==========================================================
+# ROOM ROUTES
+# ==========================================================
 @router.post("/room", response_model=RoomResponse)
 def create_room(
     room: RoomCreate = Body(...),
@@ -347,6 +351,10 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
         })
     return navigation
 
+# ==========================================================
+# PUZZLES ROUTES
+# ==========================================================
+
 @router.post("/puzzles", response_model=PuzzleOut)
 def create_puzzle(
     puzzle: PuzzleCreate = Body(...),
@@ -406,6 +414,27 @@ def delete_puzzle(puzzle_id: int, db: Session = Depends(get_db)):
     db.delete(puzzle)
     db.commit()
     return {"detail": f"Puzzle {puzzle_id} deleted successfully"}
+
+@router.post("/puzzles/{puzzle_id}/submit", response_model=PuzzleSubmissionResponse)
+def submit_puzzle_answer(
+    puzzle_id: int,
+    submission: PuzzleSubmission = Body(...),
+    current_user_id: int = Depends(get_current_user_id),
+    service: PuzzleSubmissionService = Depends(get_puzzle_submission_service)
+):
+    try:
+        result = service.submit_answer(
+            user_id=current_user_id,
+            puzzle_id=puzzle_id,
+            student_answer=submission.answer
+        )
+        return PuzzleSubmissionResponse(**result)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Failed to submit answer")
+
 
 # ==========================================================
 # PREVIEW ROUTES

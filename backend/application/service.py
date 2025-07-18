@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from backend.database.database import Room
-from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
+from backend.database.database import Puzzle, Room, get_db
+from backend.persistence.repository import PuzzleAttemptRepository, RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_puzzle_attempt_repository, get_room_repository, get_user_repository, RoomRepository
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, RoomCodeValidation
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
@@ -223,6 +223,76 @@ def get_user_room_service(
     room_repo: RoomRepository = Depends(get_room_repository)
 ):
     return UserRoomService(participation_repo, room_repo)
+
+class PuzzleSubmissionService:
+    def __init__(self, db: Session, attempt_repo: PuzzleAttemptRepository):
+        self.db = db
+        self.attempt_repo = attempt_repo
+
+    def submit_answer(self, user_id: int, puzzle_id: int, student_answer: str) -> dict:
+
+        puzzle = self.db.query(Puzzle).filter(Puzzle.id == puzzle_id).first()
+        if not puzzle:
+            raise HTTPException(status_code=404, detail="Puzzle not found")
+
+        attempt = self.attempt_repo.get_or_create_attempt(user_id, puzzle_id)
+
+        if attempt.is_solved:
+            return {
+                "correct": True,
+                "attempts": attempt.attempts_count,
+                "message": "Already solved!",
+                "is_solved": True
+            }
+
+        attempt = self.attempt_repo.increment_attempts(attempt)
+
+        is_correct = self._validate_answer(puzzle, student_answer)
+
+        if is_correct:
+            attempt = self.attempt_repo.mark_as_solved(attempt)
+            return {
+                "correct": True,
+                "attempts": attempt.attempts_count,
+                "message": "Correct! Well done!",
+                "is_solved": True
+            }
+        else:
+            return {
+                "correct": False,
+                "attempts": attempt.attempts_count,
+                "message": "Incorrect, please try again.",
+                "is_solved": False
+            }
+
+    def _validate_answer(self, puzzle: Puzzle, student_answer: str) -> bool:
+
+        if puzzle.type == "multiple_choice":
+            if puzzle.options:
+                valid_options = [opt['text'] for opt in puzzle.options if isinstance(opt, dict) and 'text' in opt]
+                return student_answer in valid_options and student_answer == puzzle.answer
+            return student_answer == puzzle.answer
+
+        elif puzzle.type == "true_false":
+            student_lower = student_answer.lower().strip()
+            correct_lower = puzzle.answer.lower().strip()
+            return student_lower in ["true", "false"] and student_lower == correct_lower
+
+        elif puzzle.type == "text":
+            correct = str(puzzle.answer).strip().lower()
+            student = str(student_answer).strip().lower()
+            return correct == student
+
+        else:
+            correct = str(puzzle.answer).strip().lower()
+            student = str(student_answer).strip().lower()
+            return correct == student
+
+def get_puzzle_submission_service(
+    db: Session = Depends(get_db),
+    attempt_repo: PuzzleAttemptRepository = Depends(get_puzzle_attempt_repository)
+):
+    return PuzzleSubmissionService(db, attempt_repo)
 
 def validate_puzzle_type(puzzle_type: str, options: Optional[List[OptionSchema]], answer: str):
     if puzzle_type not in allowed_types:

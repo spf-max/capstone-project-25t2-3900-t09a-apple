@@ -116,6 +116,7 @@ class Puzzle(Base):
             "question": self.question,
             "answer": self.answer,
             "options": self.options
+            # "room_id": self.room_id
         }
 
     @staticmethod
@@ -125,6 +126,21 @@ class Puzzle(Base):
             opt_id = str(uuid.uuid4())
             new_options.append({"id": opt_id, **opt})
         return new_options
+
+class PuzzleAttempt(Base):
+    __tablename__ = "puzzle_attempts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    puzzle_id = Column(Integer, ForeignKey('puzzles.id'), nullable=False)
+    attempts_count = Column(Integer, default=0)
+    is_solved = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+    user = relationship("User")
+    puzzle = relationship("Puzzle")
 
 class Task(Base):
     __tablename__ = "tasks"

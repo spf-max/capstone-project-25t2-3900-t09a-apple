@@ -129,6 +129,15 @@ class PuzzleOut(PuzzleBase):
     class Config:
         orm_mode = True
 
+class PuzzleSubmission(BaseModel):
+    answer: str
+
+class PuzzleSubmissionResponse(BaseModel):
+    correct: bool
+    attempts: int
+    message: str
+    is_solved: bool
+
 class PasswordResetRequest(BaseModel):
     email: EmailStr
 
