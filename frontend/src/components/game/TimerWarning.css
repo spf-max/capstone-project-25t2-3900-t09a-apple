@@ -1,0 +1,178 @@
+/* Timer Warning Component Styles */
+.timer-warning {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  max-width: 400px;
+  min-width: 300px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  transition: all 0.3s ease;
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+.timer-warning.animate-in {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.timer-warning.animate-out {
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+.warning-content {
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  gap: 12px;
+}
+
+.warning-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.warning-message {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.warning-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.warning-close:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.warning-progress {
+  position: relative;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.warning-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0%;
+  transition: width 0.1s ease;
+}
+
+/* Warning type styles */
+.timer-warning.warning {
+  border-left: 4px solid #f59e0b;
+}
+
+.timer-warning.warning .warning-icon {
+  color: #f59e0b;
+}
+
+.timer-warning.warning .warning-message {
+  color: #92400e;
+}
+
+.timer-warning.warning .warning-progress-bar {
+  background: #f59e0b;
+}
+
+.timer-warning.critical {
+  border-left: 4px solid #ef4444;
+  background: rgba(254, 242, 242, 0.98);
+  animation: criticalShake 0.5s ease-in-out;
+}
+
+.timer-warning.critical .warning-icon {
+  color: #ef4444;
+}
+
+.timer-warning.critical .warning-message {
+  color: #dc2626;
+}
+
+.timer-warning.critical .warning-progress-bar {
+  background: #ef4444;
+}
+
+/* Animations */
+@keyframes warningProgress {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+@keyframes criticalShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .timer-warning {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    max-width: none;
+    min-width: auto;
+  }
+  
+  .warning-content {
+    padding: 12px;
+  }
+  
+  .warning-message {
+    font-size: 13px;
+  }
+}
+
+/* Multiple warnings stack */
+.timer-warning:nth-child(2) {
+  top: 90px;
+}
+
+.timer-warning:nth-child(3) {
+  top: 160px;
+}
+
+/* Warning sound indicator */
+.timer-warning.with-sound::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  background: #10b981;
+  border-radius: 50%;
+  animation: soundPulse 1s infinite;
+}
+
+@keyframes soundPulse {
+  0%, 100% { 
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% { 
+    opacity: 0.5;
+    transform: scale(1.2);
+  }
+}
