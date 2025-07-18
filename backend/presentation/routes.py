@@ -326,8 +326,6 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
 
 @router.get("/room/{room_id}/navigation")
 def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
-    backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
-    navigation = []
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
@@ -335,23 +333,16 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
     backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
     if not backgrounds:
         raise HTTPException(status_code=404, detail=f"No backgrounds found for room {room_id}")
-    for bg in backgrounds:
-        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
 
-        navigation = []
+    navigation = []
     for bg in backgrounds:
         hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
         navigation.append({
             "scene": bg.scene_name,
             "background_id": bg.id,
-            "hotspots":[
-                {
-                    "x": h.x, "y": h.y,
-                    "width": h.width, "height": h.height,
-                    "target_room_id": h.target_room_id
-                } for h in hotspots
-                # {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
-                # for h in hotspots
+            "hotspots": [
+                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
+                for h in hotspots
             ]
         })
     return navigation

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import EducatorSignup from './components/auth/EducatorSignup';
 import EducatorLogin from './components/auth/EducatorLogin';
+import ForgotPassword from './components/auth/ForgotPassword';
+import ResetPassword from './components/auth/ResetPassword';
 import Dashboard from './components/dashboard/Dashboard';
 import Game from './components/game/Game';
 import GameEditorPage from './pages/GameEditorPage';
@@ -11,6 +13,7 @@ import 'react-toastify/dist/ReactToastify.css';
 
 function AppContent() {
   const [currentView, setCurrentView] = useState('signup');
+  const [resetToken, setResetToken] = useState(null);
   const { isAuthenticated, isLoading } = useAuth();
 
   const handleLoginSuccess = () => {
@@ -31,6 +34,15 @@ function AppContent() {
     // Check if URL indicates game editor path (requires auth)
     if (window.location.pathname === '/game-editor') {
       setCurrentView('game-editor');
+      return;
+    }
+    
+    // Check if URL has reset token
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = urlParams.get('token');
+    if (token) {
+      setResetToken(token);
+      setCurrentView('reset-password');
       return;
     }
     
@@ -57,6 +69,20 @@ function AppContent() {
         <EducatorLogin 
           onLoginSuccess={handleLoginSuccess}
           onSignupClick={() => setCurrentView('signup')}
+          onForgotPasswordClick={() => setCurrentView('forgot-password')}
+        />
+      )}
+      
+      {currentView === 'forgot-password' && (
+        <ForgotPassword 
+          onBackToLogin={() => setCurrentView('login')}
+        />
+      )}
+      
+      {currentView === 'reset-password' && (
+        <ResetPassword 
+          token={resetToken}
+          onBackToLogin={() => setCurrentView('login')}
         />
       )}
       
