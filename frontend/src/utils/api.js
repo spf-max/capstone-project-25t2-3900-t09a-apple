@@ -91,6 +91,14 @@ class ApiClient {
   getUserProfile() {
     return this.get('/users/profile');
   }
+
+  forgotPassword(email) {
+    return this.post('/request-password-reset', { email });
+  }
+
+  resetPassword(token, newPassword) {
+    return this.post('/reset-password', { token, new_password: newPassword });
+  }
 }
 
 export default new ApiClient();
