@@ -11,6 +11,7 @@ import MultipleChoiceModal from '../modals/MultipleChoiceModal';
 import TrueOrFalseModal from '../modals/TrueOrFalseModal';
 import TextInputModal from '../modals/InputTextModal';
 import ClueModal from '../modals/ClueModal';
+import InteractionModal from '../modals/InteractionModal';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
   // State for controlling the leave confirmation dialog
@@ -39,6 +40,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   const [showClueModal, setShowClueModal] = useState(false);
   const [clueContent, setClueContent] = useState({ content: "" });
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [clueUnlockTime, setClueUnlockTime] = useState(120);
+
+  const [interaction, setInteraction] = useState({ title: '', content: '' });
+  const [showInteractionModal, setShowInteractionModal] = useState(false);
 
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
@@ -314,6 +320,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle clue discoveries
   const handleClue = (hotspot) => {
+    if (elapsedTime < clueUnlockTime) {
+      addFloatingText(`Clue unlocks in ${Math.ceil((clueUnlockTime - elapsedTime) / 60)} mins`);
+      return;
+    }
     // Show clue modal based on hotspot ID
     const clueContent = getClueContent(hotspot.id);
     setClueContent(clueContent);
@@ -329,13 +339,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handleInteraction = (hotspot) => {
     // Show interaction modal based on hotspot ID
     const interactionContent = getInteractionContent(hotspot.id);
-    setModalContent({
-      type: 'interactive',
+    setInteraction({
       title: interactionContent.title,
       content: interactionContent.content,
-      hotspot: hotspot
     });
-    setShowModal(true);
+    setShowInteractionModal(true);
 
     // Update progress
     setGameProgress(prev => Math.min(100, prev + 10));
@@ -486,36 +494,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       setTimeLimit(30);
     }
   }, [session]);
-  
-  // Get puzzle content based on hotspot ID
-  const getPuzzleContent = (hotspotId) => {
-    const puzzles = {
-      // Lab1 puzzles
-      hotspot_1751508427706: {
-        title: '💰 Mysterious Coffer',
-        content: 'An old wooden coffer with intricate carvings. There\'s a 4-digit combination lock on the front. The wood seems to tell a story of past experiments and discoveries.\n\nYou notice some symbols carved around the lock that match those you\'ve seen elsewhere in the laboratory.\n\nHint: Look for clues about important numbers in this room.'
-      },
-      hotspot_1751508499801: {
-        title: '🔐 Electronic Password Lock',
-        content: 'A modern digital lock with a keypad showing numbers 0-9. The display reads "ENTER 4-DIGIT CODE".\n\nThere are some scratches around certain numbers, suggesting they\'ve been pressed frequently. The lock appears to control access to something important.\n\nHint: Time might be the key to unlocking this.'
-      },
-      // Lab2 puzzles
-      hotspot_1751509306662: {
-        title: '🔐 Advanced Security Lock',
-        content: 'A sophisticated electronic lock with biometric scanner and keypad. The display shows multiple security protocols are active.\n\nYou notice several access attempts have been made recently. The screen displays: "ENTER 4-DIGIT CODE" followed by "BIOMETRIC SCAN REQUIRED".\n\nHint: This lock seems connected to the main laboratory systems.'
-      },
-      hotspot_1751509321202: {
-        title: '📁 Classified Document Safe',
-        content: 'A heavy-duty document safe containing what appears to be highly classified research files. The lock mechanism is complex with multiple tumblers.\n\nThrough a small viewing window, you can see folders marked "TOP SECRET" and "PROJECT GENESIS".\n\nHint: The combination might be related to significant dates in scientific history.'
-      }
-    };
     
-    return puzzles[hotspotId] || {
-      title: '🧩 Unknown Puzzle',
-      content: 'Something seems to be hidden here, but more information is needed to solve it.'
-    };
-  };
-  
   // Get clue content based on hotspot ID
   const getClueContent = (hotspotId) => {
     const clues = {
@@ -624,6 +603,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               timeLimitMinutes={timeLimit}
               onTimeUp={handleTimeUp}
               onWarning={handleTimerWarning}
+              onTick={(remaining) => setElapsedTime(timeLimit * 60 - remaining)}
               isPaused={isGamePaused}
               className="game-timer"
             />
@@ -854,6 +834,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         show={showClueModal}
         onHide={() => setShowClueModal(false)}
         clue={clueContent.content}
+      />
+      <InteractionModal
+        show={showInteractionModal}
+        onHide={() => setShowInteractionModal(false)}
+        title={interaction.title}
+        content={interaction.content}
       />
     </GameViewport>
   );
