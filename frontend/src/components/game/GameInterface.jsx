@@ -854,7 +854,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         show={showClueModal}
         onHide={() => setShowClueModal(false)}
         clue={clueContent.content}
-        title={clueContent.title}
       />
     </GameViewport>
   );

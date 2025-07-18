@@ -108,30 +108,58 @@ const ClueText = styled.p`
 
 const ClueModal = ({ show, onHide, clue }) => {
   const [displayedText, setDisplayedText] = useState("");
-  const [hasDisplayed, setHasDisplayed] = useState(false);
+  const displayRef = useRef(null);
+  const isDisplayingRef = useRef(false);
   const scrollContainerRef = useRef(null);
 
   useEffect(() => {
-    if (!show) return;
+    if (displayRef.current) {
+      clearTimeout(displayRef.current);
+      displayRef.current = null;
+    }
+    isDisplayingRef.current = false;
 
-    if (hasDisplayed) {
-      setDisplayedText(clue);
+    if (!show || !clue) {
+      setDisplayedText("");
       return;
     }
 
     setDisplayedText("");
     let index = 0;
-    const interval = setInterval(() => {
-      setDisplayedText((prev) => prev + clue[index]);
-      index++;
-      if (index >= clue.length) {
-        clearInterval(interval);
-        setHasDisplayed(true);
-      }
-    }, 90);
+    isDisplayingRef.current = true;
 
-    return () => clearInterval(interval);
-  }, [clue, show, hasDisplayed]);
+    const typeNextChar = () => {
+      if (!isDisplayingRef.current) return;
+      
+      if (index < clue.length) {
+        setDisplayedText(clue.substring(0, index + 1));
+        index++;
+        displayRef.current = setTimeout(typeNextChar, 90);
+      } else {
+        isDisplayingRef.current = false;
+        displayRef.current = null;
+      }
+    };
+
+    displayRef.current = setTimeout(typeNextChar, 90);
+
+    return () => {
+      if (displayRef.current) {
+        clearTimeout(displayRef.current);
+        displayRef.current = null;
+      }
+      isDisplayingRef.current = false;
+    };
+  }, [clue, show]);
+
+  useEffect(() => {
+    return () => {
+      if (displayRef.current) {
+        clearTimeout(displayRef.current);
+      }
+      isDisplayingRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (scrollContainerRef.current) {
@@ -145,6 +173,7 @@ const ClueModal = ({ show, onHide, clue }) => {
     <Overlay onClick={onHide}>
       <ModalContainer onClick={(e) => e.stopPropagation()}>
         <FontStyles />
+        <h2 style={{ fontFamily: 'BungeeTint', padding: '20px' }}>Clue</h2>
         <CloseButton onClick={onHide}>
           <X size={20} />
         </CloseButton>
