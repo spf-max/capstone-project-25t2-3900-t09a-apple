@@ -283,11 +283,6 @@ class PuzzleSubmissionService:
             student = str(student_answer).strip().lower()
             return correct == student
 
-        else:
-            correct = str(puzzle.answer).strip().lower()
-            student = str(student_answer).strip().lower()
-            return correct == student
-
 def get_puzzle_submission_service(
     db: Session = Depends(get_db),
     attempt_repo: PuzzleAttemptRepository = Depends(get_puzzle_attempt_repository)
