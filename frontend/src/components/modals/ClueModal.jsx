@@ -115,19 +115,18 @@ const ClueModal = ({ show, onHide, clue }) => {
     if (!show) return;
 
     if (hasDisplayed) {
-      // 如果已经展示过，直接显示全文
       setDisplayedText(clue);
       return;
     }
 
-    setDisplayedText(""); // 重置
+    setDisplayedText("");
     let index = 0;
     const interval = setInterval(() => {
       setDisplayedText((prev) => prev + clue[index]);
       index++;
       if (index >= clue.length) {
         clearInterval(interval);
-        setHasDisplayed(true); // 打字完成后标记已展示
+        setHasDisplayed(true);
       }
     }, 90);
 
