@@ -4,6 +4,8 @@ import GameViewport from './GameViewport';
 import HotspotSystem from './HotspotSystem';
 import NavigationTransition, { SceneTransition, LoadingTransition } from './NavigationTransition';
 import VisualFeedback, { ParticleEffect, RippleEffect, FloatingText, HoverGlow } from './VisualFeedback';
+import GameTimer from './GameTimer';
+import TimerWarning from './TimerWarning';
 import './GameInterface.css';
 import MultipleChoiceModal from '../modals/MultipleChoiceModal';
 import TrueOrFalseModal from '../modals/TrueOrFalseModal';
@@ -41,7 +43,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Control states
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-
+  
+  // Timer states
+  const [timeLimit, setTimeLimit] = useState(30); // Default 30 minutes
+  const [isGamePaused, setIsGamePaused] = useState(false);
+  const [timerWarnings, setTimerWarnings] = useState([]);
+  const [isGameEnded, setIsGameEnded] = useState(false);
+  
   // Development mode state - disabled
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
   // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
@@ -424,6 +432,91 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
+  // Timer handlers
+  const handleTimeUp = () => {
+    setIsGameEnded(true);
+    setIsGamePaused(true);
+    
+    // Show time up modal
+    setModalContent({
+      type: 'timeUp',
+      title: '⏰ Time\'s Up!',
+      content: 'The time limit has been reached. Your game session has ended.\n\nDon\'t worry - you can always try again to improve your escape time!',
+      showCloseButton: true
+    });
+    setShowModal(true);
+  };
+
+  const handleTimerWarning = (message, type) => {
+    const warning = {
+      id: Date.now() + Math.random(),
+      message,
+      type
+    };
+    
+    setTimerWarnings(prev => [...prev, warning]);
+  };
+
+  const handleWarningClose = (warningId) => {
+    setTimerWarnings(prev => prev.filter(w => w.id !== warningId));
+  };
+
+  // Get time limit from game data
+  useEffect(() => {
+    console.log('Session data:', session);
+    console.log('Game data:', session?.gameData);
+    console.log('Time limit from game data:', session?.gameData?.timeLimit);
+    
+    if (session?.gameData?.timeLimit) {
+      console.log('Using time limit from game data:', session.gameData.timeLimit);
+      setTimeLimit(session.gameData.timeLimit);
+    } else if (session?.isDashboardPreview) {
+      // For dashboard preview, try to get from pendingGameData
+      const pendingData = localStorage.getItem('pendingGameData');
+      if (pendingData) {
+        const gameData = JSON.parse(pendingData);
+        console.log('Using time limit from pending game data:', gameData.timeLimit);
+        setTimeLimit(gameData.timeLimit || 30);
+      } else {
+        console.log('No pending game data, using default: 30');
+        setTimeLimit(30);
+      }
+    } else {
+      console.log('Using default time limit: 30');
+      // Default to 30 minutes for all game modes
+      setTimeLimit(30);
+    }
+  }, [session]);
+  
+  // Get puzzle content based on hotspot ID
+  const getPuzzleContent = (hotspotId) => {
+    const puzzles = {
+      // Lab1 puzzles
+      hotspot_1751508427706: {
+        title: '💰 Mysterious Coffer',
+        content: 'An old wooden coffer with intricate carvings. There\'s a 4-digit combination lock on the front. The wood seems to tell a story of past experiments and discoveries.\n\nYou notice some symbols carved around the lock that match those you\'ve seen elsewhere in the laboratory.\n\nHint: Look for clues about important numbers in this room.'
+      },
+      hotspot_1751508499801: {
+        title: '🔐 Electronic Password Lock',
+        content: 'A modern digital lock with a keypad showing numbers 0-9. The display reads "ENTER 4-DIGIT CODE".\n\nThere are some scratches around certain numbers, suggesting they\'ve been pressed frequently. The lock appears to control access to something important.\n\nHint: Time might be the key to unlocking this.'
+      },
+      // Lab2 puzzles
+      hotspot_1751509306662: {
+        title: '🔐 Advanced Security Lock',
+        content: 'A sophisticated electronic lock with biometric scanner and keypad. The display shows multiple security protocols are active.\n\nYou notice several access attempts have been made recently. The screen displays: "ENTER 4-DIGIT CODE" followed by "BIOMETRIC SCAN REQUIRED".\n\nHint: This lock seems connected to the main laboratory systems.'
+      },
+      hotspot_1751509321202: {
+        title: '📁 Classified Document Safe',
+        content: 'A heavy-duty document safe containing what appears to be highly classified research files. The lock mechanism is complex with multiple tumblers.\n\nThrough a small viewing window, you can see folders marked "TOP SECRET" and "PROJECT GENESIS".\n\nHint: The combination might be related to significant dates in scientific history.'
+      }
+    };
+    
+    return puzzles[hotspotId] || {
+      title: '🧩 Unknown Puzzle',
+      content: 'Something seems to be hidden here, but more information is needed to solve it.'
+    };
+  };
+  
   // Get clue content based on hotspot ID
   const getClueContent = (hotspotId) => {
     const clues = {
@@ -531,6 +624,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             <div className="clues-counter">
               <span>{discoveredClues.length} clues found</span>
             </div>
+            
+            <GameTimer
+              timeLimitMinutes={timeLimit}
+              onTimeUp={handleTimeUp}
+              onWarning={handleTimerWarning}
+              isPaused={isGamePaused}
+              className="game-timer"
+            />
           </div>
 
           <div className="game-controls">
@@ -717,6 +818,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       )}
 
       {/* Development Tools - Disabled */}
+      
+      {/* Timer Warnings */}
+      {timerWarnings.map(warning => (
+        <TimerWarning
+          key={warning.id}
+          message={warning.message}
+          type={warning.type}
+          onClose={() => handleWarningClose(warning.id)}
+        />
+      ))}
       {showMCModal && currentPuzzle && (
         <MultipleChoiceModal
           show={showMCModal}
