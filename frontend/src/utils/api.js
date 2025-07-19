@@ -116,6 +116,10 @@ class ApiClient {
   joinRoomWithCode(roomCode) {
     return this.post('/rooms/join', { room_code: roomCode });
   }
+
+  getPuzzleByHotspot(hotspotId) {
+    return this.get(`/hotspots/${hotspotId}/puzzle`);
+  }
 }
 
 export default new ApiClient();

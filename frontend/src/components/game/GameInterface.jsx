@@ -10,6 +10,7 @@ import './GameInterface.css';
 import MultipleChoiceModal from '../modals/MultipleChoiceModal';
 import TrueOrFalseModal from '../modals/TrueOrFalseModal';
 import TextInputModal from '../modals/InputTextModal';
+import api from '../../utils/api';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
   // State for controlling the leave confirmation dialog
@@ -309,29 +310,33 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   // Handle puzzle interactions
-  const handlePuzzle = (hotspot) => {
-    // check if the puzzle had been solved
+  const handlePuzzle = async (hotspot) => {
     if (solvedPuzzles.includes(hotspot.id)) {
       addFloatingText('✨Solved✨');
       return;
     }
-
-    // fetch puzzleData
-    const puzzleData = getPuzzleData(hotspot.id);
-    const attempts = attemptCount[hotspot.id] || 0;
-    setCurrentPuzzle({
-      ...puzzleData,
-      hotspotId: hotspot.id,
-      hotspot: hotspot,
-      attemptCount: attempts
-    });
-
-    if (puzzleData.type === 'true_false') {
-      setShowTOFModal(true);
-    } else if (puzzleData.type === 'multiple_choice') {
-      setShowMCModal(true);
-    } else if (puzzleData.type === 'text') {
-      setShowTIModal(true);
+  
+    try {
+      const puzzleData = await api.getPuzzleByHotspot(
+        parseInt(hotspot.id.replace("hotspot_", ""))
+      );
+      const attempts = attemptCount[hotspot.id] || 0;
+      setCurrentPuzzle({
+        ...puzzleData,
+        hotspotId: hotspot.id,
+        hotspot: hotspot,
+        attemptCount: attempts
+      });
+  
+      if (puzzleData.type === 'true_false') {
+        setShowTOFModal(true);
+      } else if (puzzleData.type === 'multiple_choice') {
+        setShowMCModal(true);
+      } else if (puzzleData.type === 'text') {
+        setShowTIModal(true);
+      }
+    } catch (error) {
+      addFloatingText("Failed to load puzzle");
     }
   };
 
@@ -534,36 +539,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       setTimeLimit(30);
     }
   }, [session]);
-  
-  // Get puzzle content based on hotspot ID
-  const getPuzzleContent = (hotspotId) => {
-    const puzzles = {
-      // Lab1 puzzles
-      hotspot_1751508427706: {
-        title: '💰 Mysterious Coffer',
-        content: 'An old wooden coffer with intricate carvings. There\'s a 4-digit combination lock on the front. The wood seems to tell a story of past experiments and discoveries.\n\nYou notice some symbols carved around the lock that match those you\'ve seen elsewhere in the laboratory.\n\nHint: Look for clues about important numbers in this room.'
-      },
-      hotspot_1751508499801: {
-        title: '🔐 Electronic Password Lock',
-        content: 'A modern digital lock with a keypad showing numbers 0-9. The display reads "ENTER 4-DIGIT CODE".\n\nThere are some scratches around certain numbers, suggesting they\'ve been pressed frequently. The lock appears to control access to something important.\n\nHint: Time might be the key to unlocking this.'
-      },
-      // Lab2 puzzles
-      hotspot_1751509306662: {
-        title: '🔐 Advanced Security Lock',
-        content: 'A sophisticated electronic lock with biometric scanner and keypad. The display shows multiple security protocols are active.\n\nYou notice several access attempts have been made recently. The screen displays: "ENTER 4-DIGIT CODE" followed by "BIOMETRIC SCAN REQUIRED".\n\nHint: This lock seems connected to the main laboratory systems.'
-      },
-      hotspot_1751509321202: {
-        title: '📁 Classified Document Safe',
-        content: 'A heavy-duty document safe containing what appears to be highly classified research files. The lock mechanism is complex with multiple tumblers.\n\nThrough a small viewing window, you can see folders marked "TOP SECRET" and "PROJECT GENESIS".\n\nHint: The combination might be related to significant dates in scientific history.'
-      }
-    };
     
-    return puzzles[hotspotId] || {
-      title: '🧩 Unknown Puzzle',
-      content: 'Something seems to be hidden here, but more information is needed to solve it.'
-    };
-  };
-  
   // Get clue content based on hotspot ID
   const getClueContent = (hotspotId) => {
     const clues = {
