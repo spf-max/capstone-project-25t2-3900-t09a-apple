@@ -227,7 +227,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       description: formData.description,
       category: formData.category,
       level: formData.level,
-      timeLimit: parseInt(formData.timeLimit),
+      timelimit: formData.timeLimit,
       template: selectedTemplate ? selectedTemplate.id : 'custom'
     };
 

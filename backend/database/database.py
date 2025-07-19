@@ -46,6 +46,7 @@ class Room(Base):
     room_code = Column(String, unique=True, nullable=True, index=True)
     creator_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    timelimit = Column(Integer, nullable=False, default=0)
 
     puzzles = relationship("Puzzle", back_populates="room", cascade="all, delete-orphan")
     creator = relationship("User", back_populates="created_rooms")

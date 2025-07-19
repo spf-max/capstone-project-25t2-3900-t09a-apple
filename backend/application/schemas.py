@@ -18,6 +18,7 @@ class UserResponse(BaseModel):
 class RoomCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    timelimit: int = 0 
     category: str
     level: str
     is_active: Optional[bool] = True
@@ -26,6 +27,7 @@ class RoomResponse(BaseModel):
     id: int
     name: str
     description: Optional[str]
+    timelimit: int
     category: str
     level: str
     is_active: bool

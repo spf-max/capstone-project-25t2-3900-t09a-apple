@@ -26,6 +26,7 @@ class RoomCreate(BaseModel):
     name: str
     description: Optional[str] = None
     category: str
+    timelimit: int = 0    
     level: str
     is_active: Optional[bool] = True
     backgrounds: Optional[List[str]] = []
@@ -36,6 +37,7 @@ class RoomCreate(BaseModel):
 class RoomUpdate(BaseModel):
     name: Optional[str]
     description: Optional[str]
+    timelimit: Optional[int] = None  
     category: Optional[str]
     level: Optional[str]
     is_active: Optional[bool]
@@ -140,6 +142,7 @@ def create_room(
         new_room = service.create_room(
             name=room.name,
             description=room.description,
+            timelimit=room.timelimit, 
             category=room.category,
             level=room.level,
             creator_id=current_user_id,
@@ -387,7 +390,7 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
     return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
 
-@router.get("/room/{room_id}/navigation")
+@router.get("/rooms/{room_id}/navigation")
 def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
@@ -531,7 +534,7 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
         "puzzles": [p.to_dict() for p in puzzles]
     }
 
-@router.get("/room/{room_id}/game-data")
+@router.get("/rooms/{room_id}/game-data")
 def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     """Get complete game data for a room including backgrounds, hotspots, and puzzles"""
     room = db.query(Room).filter(Room.id == room_id).first()
