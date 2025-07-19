@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from backend.database.database import Task, TaskDatabase, User, SessionLocal, get_db
+from backend.database.database import Task, TaskDatabase, User, SessionLocal, get_db, GameTemplate
 from typing import List, Optional
 from fastapi import Depends
 
@@ -31,6 +31,23 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def create_game_template(db: Session, name: str, room_id: int, creator_id: int):
+    template = GameTemplate(
+        name=name,
+        room_id=room_id,
+        creator_id=creator_id,
+    )
+    db.add(template)
+    db.commit()
+    db.refresh(template)
+    return template
+
+def get_templates_by_user(db: Session, user_id: int):
+    return db.query(GameTemplate).filter(GameTemplate.creator_id == user_id).all()
+
+def get_template_by_id(db: Session, template_id: int):
+    return db.query(GameTemplate).filter(GameTemplate.id == template_id).first()
 
 def get_user_repository(db: Session = Depends(get_db)):
     return UserRepository(db)

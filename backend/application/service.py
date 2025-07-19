@@ -1,7 +1,8 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from backend.persistence.repository import TaskRepository, UserRepository, get_user_repository
-from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
+from backend.persistence.repository import create_game_template, get_templates_by_user, get_template_by_id
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, GameTemplateCreate
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
@@ -140,6 +141,15 @@ def send_password_reset_email(email: str):
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
         smtp.login(EMAIL_SENDER, EMAIL_PASSWORD)
         smtp.send_message(msg)
+
+def save_game_template(data: GameTemplateCreate, user_id: int, db: Session):
+    return create_game_template(db=db, name=data.name, room_id=data.room_id, creator_id=user_id)
+
+def list_game_templates(user_id: int, db: Session):
+    return get_templates_by_user(db, user_id)
+
+def get_game_template(template_id: int, db: Session):
+    return get_template_by_id(db, template_id)
 
 # Business logic
 class TaskService:
