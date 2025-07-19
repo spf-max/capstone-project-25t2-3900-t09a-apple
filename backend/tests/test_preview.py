@@ -24,11 +24,17 @@ def setup_module(module):
     db.execute(text("DELETE FROM backgrounds"))
     db.execute(text("DELETE FROM puzzles"))
     db.execute(text("DELETE FROM rooms"))
-
+    db.execute(text("DELETE FROM users"))
+    
+    db.execute(text("""
+        INSERT INTO users (id, name, email, password)
+        VALUES (1, 'Test User', 'test@example.com', 'fakehashedpassword')
+    """))
+    
     # Insert valid room
     db.execute(text("""
-        INSERT INTO rooms (id, name, description, category, level, is_active)
-        VALUES (1, 'Preview Room', 'A testable room.', 'escape', 'easy', 1)
+        INSERT INTO rooms (id, name, description, category, level, is_active, creator_id)
+        VALUES (1, 'Preview Room', 'A testable room.', 'escape', 'easy', 1, 1)
     """))
 
     # Insert background
@@ -39,8 +45,8 @@ def setup_module(module):
 
     # Insert hotspot
     db.execute(text("""
-        INSERT INTO hotspots (id, background_id, x, y, width, height, target_room_id)
-        VALUES (1, 1, 0.1, 0.2, 0.3, 0.4, 1)
+        INSERT INTO hotspots (id, background_id, x, y, width, height, target_room_id, type)
+        VALUES (1, 1, 0.1, 0.2, 0.3, 0.4, 1, "interactive")
     """))
 
     db.commit()
