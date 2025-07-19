@@ -4,6 +4,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import GameInterface from './GameInterface';
+import api from '../../utils/api';
 import './Game.css';
 
 const Game = () => {
@@ -13,50 +14,63 @@ const Game = () => {
 
   // Check URL parameters on component mount
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const roomCode = urlParams.get('room');
-    const studentName = urlParams.get('name');
-    const isPreview = urlParams.get('preview') === 'true';
-    
-    if (isPreview && roomCode) {
-      // Dashboard preview mode - preview an existing saved game
-      const sessionData = {
-        roomCode: roomCode,
-        studentName: decodeURIComponent(studentName),
-        joinedAt: new Date().toISOString(),
-        isPreview: true,
-        isDashboardPreview: true
-      };
-      setSession(sessionData);
-    } else if (isPreview) {
-      // Game Editor preview mode - load data from localStorage
-      const previewData = localStorage.getItem('previewGameData');
-      if (previewData) {
-        const gameData = JSON.parse(previewData);
-        const sessionData = {
-          roomCode: 'PREVIEW',
-          studentName: decodeURIComponent(studentName),
-          joinedAt: new Date().toISOString(),
-          isPreview: true,
-          gameData: gameData
-        };
-        setSession(sessionData);
-      } else {
-        setError('Preview data not found. Please return to the game editor.');
+    const fetchGameData = async () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const roomId = urlParams.get('room');
+      const studentName = urlParams.get('name');
+      const isPreview = urlParams.get('preview') === 'true';
+      
+      try {
+        if (isPreview && roomId) {
+          // Dashboard preview mode - fetch actual game data
+          const gameData = await api.get(`/room/${roomId}/game-data`);
+          const sessionData = {
+            roomCode: gameData.room_code || roomId,
+            studentName: decodeURIComponent(studentName),
+            joinedAt: new Date().toISOString(),
+            isPreview: true,
+            isDashboardPreview: true,
+            gameData: gameData
+          };
+          setSession(sessionData);
+        } else if (isPreview) {
+          // Game Editor preview mode - load data from localStorage
+          const previewData = localStorage.getItem('previewGameData');
+          if (previewData) {
+            const gameData = JSON.parse(previewData);
+            const sessionData = {
+              roomCode: 'PREVIEW',
+              studentName: decodeURIComponent(studentName),
+              joinedAt: new Date().toISOString(),
+              isPreview: true,
+              gameData: gameData
+            };
+            setSession(sessionData);
+          } else {
+            setError('Preview data not found. Please return to the game editor.');
+          }
+        } else if (roomId && studentName) {
+          // Regular game mode - fetch actual game data
+          const gameData = await api.get(`/room/${roomId}/game-data`);
+          const sessionData = {
+            roomCode: gameData.room_code || roomId,
+            studentName: decodeURIComponent(studentName),
+            joinedAt: new Date().toISOString(),
+            gameData: gameData
+          };
+          setSession(sessionData);
+        } else {
+          setError('Invalid game link. Please check with your educator.');
+        }
+      } catch (err) {
+        console.error('Failed to fetch game data:', err);
+        setError(err.message || 'Failed to load game. Please try again.');
+      } finally {
+        setIsLoading(false);
       }
-    } else if (roomCode && studentName) {
-      // Regular game mode - create session from URL parameters
-      const sessionData = {
-        roomCode: roomCode,
-        studentName: decodeURIComponent(studentName),
-        joinedAt: new Date().toISOString()
-      };
-      setSession(sessionData);
-    } else {
-      setError('Invalid game link. Please check with your educator.');
-    }
+    };
     
-    setIsLoading(false);
+    fetchGameData();
   }, []);
 
   // Handle leaving the game
