@@ -147,6 +147,18 @@ class PreviewSession(Base):
 
     room = relationship("Room")
 
+class GameTemplate(Base):
+    __tablename__ = "game_templates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    creator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    category = Column(String, nullable=False)
+    level = Column(String, nullable=False)
+    creator = relationship("User")
+    room = relationship("Room")
+
 # =========================
 # DATABASE UTILITIES
 # =========================

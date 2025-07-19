@@ -21,9 +21,14 @@ def setup_module(module):
     db = SessionLocal()
     db.execute(text("DELETE FROM backgrounds"))
     db.execute(text("DELETE FROM rooms"))
+    db.execute(text("DELETE FROM users"))
     db.execute(text("""
-        INSERT INTO rooms (id, name, description, category, level, is_active)
-        VALUES (1, 'Upload Room', 'Room desc', 'theme', 'easy', 1)
+        INSERT INTO users (id, name, email, password)
+        VALUES (1, 'Test User', 'test@example.com', 'fakehashedpassword')
+    """))
+    db.execute(text("""
+        INSERT INTO rooms (id, name, description, category, level, is_active, creator_id)
+        VALUES (1, 'Upload Room', 'Room desc', 'theme', 'easy', 1, 1)
     """))
     db.execute(text("""
         INSERT INTO backgrounds (id, room_id, image_path, scene_name)

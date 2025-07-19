@@ -158,6 +158,21 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str
+    
+class GameTemplateCreate(BaseModel):
+    name: str
+    room_id: int
+    
+class GameTemplateOut(BaseModel):
+    id: int
+    name: str
+    creator_id: int
+    room_id: int
+    category: str
+    level: str
+
+    class Config:
+        orm_mode = True
 
 class StudentRoomInfo(BaseModel):
     room_id: int
