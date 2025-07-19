@@ -45,6 +45,7 @@ class Room(Base):
     level       = Column(String, nullable=False)
     room_code = Column(String, unique=True, nullable=True, index=True)
     creator_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    time_limit = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     puzzles = relationship("Puzzle", back_populates="room", cascade="all, delete-orphan")
@@ -64,6 +65,7 @@ class RoomParticipation(Base):
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     room_id = Column(Integer, ForeignKey('rooms.id'), nullable=False)
     joined_at = Column(DateTime, default=datetime.utcnow)  # first joined
+    end_time = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     is_active = Column(Boolean, default=True)
 

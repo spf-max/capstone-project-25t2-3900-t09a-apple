@@ -1,4 +1,5 @@
-from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
+from datetime import datetime
+from backend.database.database import RoomParticipation, get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session, joinedload
 from backend.database.database import get_db
@@ -32,6 +33,7 @@ class RoomCreate(BaseModel):
     backgrounds: Optional[List[str]] = []
     background_names: Optional[dict] = {}
     hotspots_by_bg: Optional[dict] = {}
+    time_limit: Optional[int] = None
 
 
 class RoomUpdate(BaseModel):
@@ -40,6 +42,7 @@ class RoomUpdate(BaseModel):
     category: Optional[str]
     level: Optional[str]
     is_active: Optional[bool]
+    time_limit: Optional[int] = None
 
 # API endpoint for user registration
 @router.post("/register")
@@ -144,7 +147,8 @@ def create_room(
             category=room.category,
             level=room.level,
             creator_id=current_user_id,
-            is_active=room.is_active
+            is_active=room.is_active,
+            time_limit=room.time_limit
         )
         
         # Process backgrounds and hotspots if provided
@@ -585,6 +589,16 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     
     if not room.is_active:
         raise HTTPException(status_code=403, detail="Room is not active")
+    
+    participation = db.query(RoomParticipation).filter_by(
+        room_id=room_id, user_id=get_current_user_id
+    ).first()
+
+    if not participation:
+        raise HTTPException(status_code=403, detail="You are not a participant in this room.")
+
+    if participation.end_time and datetime.utcnow() > participation.end_time:
+        raise HTTPException(status_code=403, detail="Your time is up. You can no longer access this game.")
     
     # Fetch backgrounds and hotspots
     backgrounds = db.query(Background).filter(Background.room_id == room_id).all()

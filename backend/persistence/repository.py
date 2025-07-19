@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session, joinedload
 from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db
 from typing import List, Optional
 from fastapi import Depends
-from datetime import datetime
+from datetime import datetime, timedelta
 
 class UserRepository:
     def __init__(self, db: Session):
@@ -37,7 +37,7 @@ class RoomRepository:
     def get_room_by_id(self, room_id: int) -> Optional[Room]:
         return self.db.query(Room).filter(Room.id == room_id).first()
 
-    def create_room(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True) -> Room:
+    def create_room(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True, time_limit: Optional[int] = None) -> Room:
         room = Room(
             name=name,
             description=description,
@@ -45,6 +45,7 @@ class RoomRepository:
             level=level,
             creator_id=creator_id,
             is_active=is_active,
+            # time_limit=time_limit，
             room_code=None
         )
         self.db.add(room)
@@ -100,9 +101,14 @@ class RoomParticipationRepository:
         if existing:
             raise ValueError("User has already joined this room")
 
+        joined_at=datetime.utcnow(),
+        end_time=joined_at + timedelta(minutes=Room.time_limit or 0)
+
         participation = RoomParticipation(
             user_id=user_id,
             room_id=room_id,
+            joined_at=joined_at,
+            end_time=end_time,
             is_active=True
         )
         self.db.add(participation)

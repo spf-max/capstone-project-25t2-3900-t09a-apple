@@ -21,6 +21,7 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    time_limit: Optional[int] = None
 
 class RoomResponse(BaseModel):
     id: int
@@ -43,6 +44,7 @@ class RoomUpdate(BaseModel):
     category: Optional[str]
     level: Optional[str]
     is_active: Optional[bool]
+    time_limit: Optional[int] = None 
 
     class Config:
         from_attributes = True
