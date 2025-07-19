@@ -5,7 +5,7 @@
   height: 100%;
   overflow: hidden;
   cursor: crosshair;
-  background: #1a1a1a;
+  background: #2d2d2d;
   border-radius: 12px;
   transition: all 0.3s ease;
 }
@@ -18,11 +18,20 @@
   background: transparent;
 }
 
+/* Ensure image always fills container properly */
+.hotspot-container.loaded .hotspot-image {
+  object-fit: contain !important;
+  object-position: center !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
 /* Main Game Image */
 .hotspot-image {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center;
   display: block;
   transition: opacity 0.5s ease;
   user-select: none;

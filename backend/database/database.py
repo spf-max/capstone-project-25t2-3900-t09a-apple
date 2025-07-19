@@ -4,6 +4,8 @@ from sqlalchemy.orm import sessionmaker, Session, relationship
 from typing import Optional
 from datetime import datetime
 import uuid
+import secrets
+import string
 
 Base = declarative_base()
 # Database setup
@@ -29,6 +31,9 @@ class User(Base):
     password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    created_rooms = relationship("Room", back_populates="creator")
+    room_participations = relationship("RoomParticipation", back_populates="user")
+
 class Room(Base):
     __tablename__ = "rooms"
 
@@ -38,8 +43,33 @@ class Room(Base):
     is_active = Column(Boolean, default=True)
     category    = Column(String, nullable=False)
     level       = Column(String, nullable=False)
+    room_code = Column(String, unique=True, nullable=True, index=True)
+    creator_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
     puzzles = relationship("Puzzle", back_populates="room", cascade="all, delete-orphan")
+    creator = relationship("User", back_populates="created_rooms")
+    participants = relationship("RoomParticipation", back_populates="room", cascade="all, delete-orphan")
     backgrounds = relationship("Background", back_populates="room", cascade="all, delete-orphan")
+
+    @staticmethod
+    def generate_room_code():
+        # generate room code
+        return ''.join(secrets.choice(string.digits) for _ in range(4))
+
+class RoomParticipation(Base):
+    __tablename__ = "room_participations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    room_id = Column(Integer, ForeignKey('rooms.id'), nullable=False)
+    joined_at = Column(DateTime, default=datetime.utcnow)  # first joined
+    completed_at = Column(DateTime, nullable=True)
+    is_active = Column(Boolean, default=True)
+
+    user = relationship("User", back_populates="room_participations")
+    room = relationship("Room", back_populates="participants")
+
 
 class Background(Base):
     __tablename__ = "backgrounds"
@@ -62,6 +92,7 @@ class Hotspot(Base):
     width = Column(Float, nullable=False)
     height = Column(Float, nullable=False)
     target_room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
+    type = Column(String, nullable=False, default="interactive")
 
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])
@@ -77,7 +108,7 @@ class Puzzle(Base):
     options = Column(JSON, nullable=True)
     answer = Column(String, nullable=False)
     room = relationship("Room", back_populates="puzzles")
-    
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -87,7 +118,7 @@ class Puzzle(Base):
             "answer": self.answer,
             "options": self.options
         }
-    
+
     @staticmethod
     def assign_options_id(options):
         new_options = []
@@ -95,10 +126,10 @@ class Puzzle(Base):
             opt_id = str(uuid.uuid4())
             new_options.append({"id": opt_id, **opt})
         return new_options
-    
+
 class Task(Base):
     __tablename__ = "tasks"
-    
+
     id = Column(Integer, primary_key=True)
     title = Column(String,nullable=False)
     completed = Column(Boolean, default=False)
@@ -141,7 +172,7 @@ def get_db():
 class TaskDatabase:
     def __init__(self, db:Session):
         self.db = db
-        
+
     def create_task(self, title:str, completed:bool) -> Task:
         task = Task(title=title, completed=completed)
         self.db.add(task)

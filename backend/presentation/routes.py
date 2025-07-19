@@ -1,9 +1,10 @@
 from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
-from sqlalchemy.orm import Session
-from backend.application.service import HealthcheckResponse, TaskResponse, TaskCreate, TaskService, UserService, get_user_service, get_current_user, validate_puzzle_type
+from sqlalchemy.orm import Session, joinedload
+from backend.database.database import get_db
+from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
-from backend.application.schemas import UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
+from backend.application.schemas import RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 from backend.application.schemas import GameTemplateOut, GameTemplateCreate
@@ -11,7 +12,7 @@ import os
 import shutil
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
 from backend.database.database import Room, Puzzle
-from typing import Optional, List
+from typing import Optional, List, Dict
 from backend.application.service import send_password_reset_email, verify_reset_token, save_game_template, list_game_templates, get_game_template
 
 
@@ -28,14 +29,10 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    backgrounds: Optional[List[str]] = []
+    background_names: Optional[dict] = {}
+    hotspots_by_bg: Optional[dict] = {}
 
-class RoomResponse(BaseModel):
-    id: int
-    name: str
-    description: Optional[str]
-    category: str
-    level: str
-    is_active: bool
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -72,7 +69,7 @@ def login_user(
     if not result:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     return {
-        "access_token": result["access_token"], 
+        "access_token": result["access_token"],
         "token_type": "bearer",
         "user": {
             "id": result["user"].id,
@@ -121,16 +118,68 @@ def change_password(
 ):
     return service.change_password(db, current_user, password_data)
 
+# @router.post("/room", response_model=RoomResponse)
+# def create_room(
+#     room: RoomCreate = Body(...),
+#     db: Session = Depends(get_db)
+# ):
+#     new_room = Room(**room.dict())
+#     db.add(new_room)
+#     db.commit()
+#     db.refresh(new_room)
+#     return new_room
+
 @router.post("/room", response_model=RoomResponse)
 def create_room(
     room: RoomCreate = Body(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id),
+    service: RoomService = Depends(get_room_service)
 ):
-    new_room = Room(**room.dict())
-    db.add(new_room)
-    db.commit()
-    db.refresh(new_room)
-    return new_room
+    try:
+        # Create the basic room first
+        new_room = service.create_room(
+            name=room.name,
+            description=room.description,
+            category=room.category,
+            level=room.level,
+            creator_id=current_user_id,
+            is_active=room.is_active
+        )
+        
+        # Process backgrounds and hotspots if provided
+        if room.backgrounds and len(room.backgrounds) > 0:
+            for index, bg_url in enumerate(room.backgrounds):
+                # Create background record
+                background = Background(
+                    room_id=new_room.id,
+                    image_path=bg_url,
+                    scene_name=room.background_names.get(str(index), f"Scene {index + 1}")
+                )
+                db.add(background)
+                db.flush()  # Get the background ID
+                
+                # Create hotspots for this background
+                hotspots = room.hotspots_by_bg.get(str(index), [])
+                for hotspot_data in hotspots:
+                    hotspot = Hotspot(
+                        background_id=background.id,
+                        x=hotspot_data.get('x', 0),
+                        y=hotspot_data.get('y', 0),
+                        width=hotspot_data.get('width', 10),
+                        height=hotspot_data.get('height', 10),
+                        target_room_id=hotspot_data.get('targetScene') if hotspot_data.get('targetScene') else None,
+                        type=hotspot_data.get('type', 'interactive')
+                    )
+                    db.add(hotspot)
+            
+            db.commit()
+        
+        return new_room
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Failed to create room")
 
 # Still need debug and modify
 @router.get("/rooms", response_model=List[RoomResponse])
@@ -165,10 +214,95 @@ def delete_room(
 
     if room is None:
         raise HTTPException(404, "Room is not found")
-    
+
     db.delete(room)
     db.commit()
     return {"detail": "Room is deleted successfully"}
+
+@router.post("/rooms/{room_id}/share-code", response_model=ShareCodeResponse)
+def generate_share_code(
+    room_id: int,
+    current_user_id: int = Depends(get_current_user_id),
+    service: RoomService = Depends(get_room_service)
+):
+    return service.generate_share_code(room_id, current_user_id)
+
+@router.get("/rooms/{room_id}/share-code", response_model=ShareCodeResponse)
+def get_share_code(
+    room_id: int,
+    current_user_id: int = Depends(get_current_user_id),
+    service: RoomService = Depends(get_room_service)
+):
+    return service.get_share_code(room_id, current_user_id)
+
+@router.get("/rooms/validate/{room_code}")
+def validate_room_code(
+    room_code: str,
+    service: RoomService = Depends(get_room_service)
+):
+    try:
+        # Use the real service layer validation
+        validation_result = service.validate_room_code(room_code)
+        
+        # Convert to dictionary format expected by frontend
+        response = {
+            "valid": validation_result["valid"],
+            "message": validation_result["message"],
+            "room": None
+        }
+        
+        if validation_result["room"] and validation_result["valid"]:
+            room = validation_result["room"]
+            response["room"] = {
+                "id": room.id,
+                "name": room.name,
+                "description": room.description,
+                "category": room.category,
+                "level": room.level,
+                "is_active": room.is_active,
+                "room_code": room.room_code,
+                "creator_id": room.creator_id,
+                "created_at": room.created_at.isoformat() if room.created_at else None,
+                "creator": {
+                    "id": room.creator.id,
+                    "email": room.creator.email
+                } if room.creator else None
+            }
+        
+        return response
+        
+    except Exception as e:
+        return {
+            "valid": False,
+            "message": f"Error: {str(e)}",
+            "room": None
+        }
+
+@router.post("/rooms/join")
+def join_room_with_code(
+    join_data: RoomCodeJoin = Body(...),
+    current_user_id: int = Depends(get_current_user_id),
+    service: UserRoomService = Depends(get_user_room_service)
+):
+    result = service.join_room_by_code(current_user_id, join_data.room_code)
+    
+    return {
+        "message": result["message"],
+        "room": {
+            "id": result["room"].id,
+            "name": result["room"].name,
+            "description": result["room"].description,
+            "category": result["room"].category,
+            "level": result["room"].level,
+            "room_code": result["room"].room_code
+        },
+        "participation": {
+            "id": result["participation"].id,
+            "joined_at": result["participation"].joined_at,
+            "is_active": result["participation"].is_active
+        }
+    }
+
 
 # ==========================================================
 # BACKGROUND ROUTES
@@ -187,7 +321,7 @@ def upload_background(
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
 
     path = os.path.join(UPLOAD_FOLDER, file.filename)
     with open(path, "wb") as buffer:
@@ -241,7 +375,7 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
                     status_code=400,
                     detail=f"Invalid target_room_id: {h.target_room_id}"
                 )
-    
+
     hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
     db.add_all(hotspot_objs)
     db.commit()
@@ -281,11 +415,11 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
 def create_puzzle(
     puzzle: PuzzleCreate = Body(...),
     db: Session = Depends(get_db)
-):  
+):
     options_with_ids = None
     if puzzle.options is not None:
         options_with_ids = Puzzle.assign_options_id([opt.model_dump() for opt in puzzle.options])
-    
+
     puzzle.options = options_with_ids
     validate_puzzle_type(puzzle.type, puzzle.options, puzzle.answer)
     new_puzzle = Puzzle(**puzzle.model_dump())
@@ -311,7 +445,7 @@ def update_puzzle(puzzle_id: int, update_data: PuzzleUpdate, db: Session = Depen
         raise HTTPException(status_code=404, detail="Puzzle not found")
 
     update_data = update_data.model_dump(exclude_unset=True)
-    
+
     # If updating type or options, re-validate
     new_type = update_data.get("type", puzzle.type)
     new_options = update_data.get("options", puzzle.options)
@@ -332,7 +466,7 @@ def delete_puzzle(puzzle_id: int, db: Session = Depends(get_db)):
     puzzle = db.query(Puzzle).filter(Puzzle.id == puzzle_id).first()
     if not puzzle:
         raise HTTPException(status_code=404, detail="Puzzle not found")
-    
+
     db.delete(puzzle)
     db.commit()
     return {"detail": f"Puzzle {puzzle_id} deleted successfully"}
@@ -372,7 +506,7 @@ def create_preview_session(room_id: int, db: Session = Depends(get_db)):
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
     preview = PreviewSession(room_id=room_id)
     db.add(preview)
     db.commit()
@@ -422,6 +556,52 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
         "preview_id": preview.id,
         "scenes": scene_data,
         "puzzles": [p.to_dict() for p in puzzles]
+    }
+
+@router.get("/room/{room_id}/game-data")
+def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
+    """Get complete game data for a room including backgrounds, hotspots, and puzzles"""
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
+    
+    if not room.is_active:
+        raise HTTPException(status_code=403, detail="Room is not active")
+    
+    # Fetch backgrounds and hotspots
+    backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+    
+    scenes = []
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        scenes.append({
+            "scene": bg.scene_name,
+            "background_id": bg.id,
+            "image_path": bg.image_path,
+            "hotspots": [
+                {
+                    "x": h.x, 
+                    "y": h.y, 
+                    "width": h.width, 
+                    "height": h.height, 
+                    "target_room_id": h.target_room_id,
+                    "type": h.type
+                }
+                for h in hotspots
+            ]
+        })
+    
+    # Fetch puzzles
+    puzzles = db.query(Puzzle).filter(Puzzle.room_id == room_id).all()
+    
+    return {
+        "room_id": room.id,
+        "room_name": room.name,
+        "room_code": room.room_code,
+        "category": room.category,
+        "level": room.level,
+        "scenes": scenes,
+        "puzzles": []
     }
 
 @router.post("/request-password-reset")
