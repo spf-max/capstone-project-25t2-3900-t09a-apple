@@ -1,3 +1,4 @@
+routes.py
 from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session, joinedload
@@ -6,6 +7,7 @@ from backend.application.service import HealthcheckResponse, RoomService, TaskRe
 from pydantic import BaseModel, EmailStr
 from backend.application.schemas import RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
+from backend.application.schemas import HotspotBase, HotspotCreate, HotspotOut
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 import os
 import shutil
@@ -354,13 +356,13 @@ def delete_background(background_id: int = Path(..., gt=0), db: Session = Depend
 # HOTSPOT ROUTES
 # ==========================================================
 
-class HotspotCreate(BaseModel):
-    background_id: int
-    x: float
-    y: float
-    width: float
-    height: float
-    target_room_id: Optional[int] = None
+# class HotspotCreate(BaseModel):
+#     background_id: int
+#     x: float
+#     y: float
+#     width: float
+#     height: float
+#     target_room_id: Optional[int] = None
 
 @router.post("/hotspots/batch")
 def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)):
@@ -374,6 +376,14 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
                     status_code=400,
                     detail=f"Invalid target_room_id: {h.target_room_id}"
                 )
+    
+        if h.puzzle_id is not None:
+            puzzle_exists = db.query(Puzzle).filter(Puzzle.id == h.puzzle_id).first()
+            if not puzzle_exists:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid puzzle_id: {h.puzzle_id}"
+                )
 
     hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
     db.add_all(hotspot_objs)
@@ -385,7 +395,21 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
     background = db.query(Background).filter(Background.id == background_id).first()
     if not background:
         raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
-    return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+    # return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+    hotspots = db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+    return [
+        {
+            "id": h.id,
+            "x": h.x,
+            "y": h.y,
+            "width": h.width,
+            "height": h.height,
+            "type": h.type,
+            "target_room_id": h.target_room_id,
+            "puzzle_id": h.puzzle_id
+        }
+        for h in hotspots
+    ]
 
 @router.get("/room/{room_id}/navigation")
 def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
@@ -404,11 +428,26 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
             "scene": bg.scene_name,
             "background_id": bg.id,
             "hotspots": [
-                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
+                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id, "puzzle_id": h.puzzle_id}
                 for h in hotspots
             ]
         })
     return navigation
+
+@router.get("/hotspots/{hotspot_id}/puzzle", response_model=PuzzleOut)
+def get_puzzle_by_hotspot(
+    hotspot_id: int,
+    db: Session = Depends(get_db)
+):
+    hotspot = db.query(Hotspot).filter(Hotspot.id == hotspot_id).first()
+    if not hotspot or not hotspot.puzzle_id:
+        raise HTTPException(status_code=404, detail="No puzzle linked to this hotspot.")
+
+    puzzle = db.query(Puzzle).filter(Puzzle.id == hotspot.puzzle_id).first()
+    if not puzzle:
+        raise HTTPException(status_code=404, detail="Puzzle not found.")
+
+    return puzzle
 
 @router.post("/puzzles", response_model=PuzzleOut)
 def create_puzzle(
