@@ -283,25 +283,50 @@ const Dashboard = ({ setCurrentView }) => {
     }
   };
 
-  // Generate PIN for room (mock implementation)
+  // Generate PIN for room (real API implementation)
   const handleGeneratePin = async () => {
     if (!pinRoom) return;
     
     setIsGeneratingPin(true);
     
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
     try {
-      // Generate random 4-digit PIN (numbers only)
-      const pin = Array.from({ length: 4 }, () => 
-        Math.floor(Math.random() * 10)
-      ).join('');
+      // Call the real API to generate share code
+      console.log('Generating PIN for room:', pinRoom.id);
+      console.log('Current token:', localStorage.getItem('token') ? 'Token exists' : 'No token');
       
-      setCurrentPin(pin);
+      // Test authentication first
+      try {
+        const profileTest = await api.getUserProfile();
+        console.log('Authentication test successful:', profileTest);
+      } catch (authError) {
+        console.error('Authentication test failed:', authError);
+        throw new Error('Authentication failed. Please log in again.');
+      }
+      
+      const response = await api.generateShareCode(pinRoom.id);
+      console.log('Generated share code response:', response);
+      
+      // Check if response has the expected structure
+      if (response && response.room_code) {
+        setCurrentPin(response.room_code);
+      } else {
+        console.error('Unexpected response format:', response);
+        throw new Error('Invalid response format');
+      }
     } catch (error) {
       console.error('Failed to generate PIN:', error);
-      setError('Failed to generate PIN. Please try again.');
+      console.error('Error details:', error.response || error.message);
+      
+      // More specific error message
+      if (error.response && error.response.status === 401) {
+        setError('Authentication failed. Please log in again.');
+      } else if (error.response && error.response.status === 403) {
+        setError('You do not have permission to generate PIN for this room.');
+      } else if (error.response && error.response.status === 404) {
+        setError('Room not found.');
+      } else {
+        setError(`Failed to generate PIN: ${error.message || 'Unknown error'}`);
+      }
     } finally {
       setIsGeneratingPin(false);
     }
@@ -369,13 +394,17 @@ const Dashboard = ({ setCurrentView }) => {
     setIsJoining(true);
 
     try {
-      // Simulate API call to validate PIN
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Validate PIN with real API
+      const validationResponse = await api.validateRoomCode(joinForm.roomCode);
+      console.log('Room validation response:', validationResponse);
 
-      // Here you would normally call your join room API to validate the PIN
+      if (!validationResponse.valid) {
+        throw new Error('Invalid room code');
+      }
 
-      // Open fullscreen game in new window
-      const gameUrl = `/game?room=${joinForm.roomCode}&name=${encodeURIComponent(joinForm.studentName)}`;
+      // Use the actual room ID from the validation response
+      const roomId = validationResponse.room.id;
+      const gameUrl = `/game?room=${roomId}&name=${encodeURIComponent(joinForm.studentName)}`;
       window.open(gameUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
 
       setSuccessMessage(`Game opened in new window for room ${joinForm.roomCode}!`);
@@ -385,6 +414,7 @@ const Dashboard = ({ setCurrentView }) => {
       setJoinForm({ studentName: '', roomCode: '' });
 
     } catch (error) {
+      console.error('Join game error:', error);
       setJoinErrors({ submit: 'Invalid PIN or room not available. Please try again.' });
     } finally {
       setIsJoining(false);
@@ -406,9 +436,8 @@ const Dashboard = ({ setCurrentView }) => {
 
   // Handle game preview
   const handlePreviewGame = (room) => {
-    // Open the game in preview mode using the sample data
-    // TODO: In a real implementation, you would fetch the room data and convert it to preview format
-    const previewUrl = `/game?room=${room.id}&name=Preview%20Player`;
+    // Open the game in preview mode with the actual room ID
+    const previewUrl = `/game?room=${room.id}&name=Preview%20Player&preview=true`;
     window.open(previewUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
     
     setSuccessMessage(`Preview opened for "${truncateTitle(room.title)}"!`);

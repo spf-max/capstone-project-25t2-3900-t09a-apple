@@ -17,6 +17,7 @@ const HotspotSystem = ({
 
   // Handle image load
   const handleImageLoad = () => {
+    console.log('✅ Image loaded successfully:', imageUrl);
     setImageLoaded(true);
     if (imageRef.current) {
       setImageDimensions({
@@ -25,6 +26,13 @@ const HotspotSystem = ({
       });
     }
   };
+
+  // Reset state when imageUrl changes - but only if it's a different URL
+  useEffect(() => {
+    if (imageRef.current && imageRef.current.src !== imageUrl) {
+      setImageLoaded(false);
+    }
+  }, [imageUrl]);
 
   // Update dimensions on window resize
   useEffect(() => {
@@ -78,7 +86,15 @@ const HotspotSystem = ({
         alt={alt}
         className="hotspot-image"
         onLoad={handleImageLoad}
+        onError={(e) => {
+          console.error('🚨 Image failed to load:', imageUrl, e);
+          if (imageUrl.startsWith('blob:')) {
+            console.error('🚨 Blob URL might be expired or invalid');
+          }
+          setImageLoaded(true); // Still show the container even if image fails
+        }}
         draggable={false}
+        key={imageUrl} // Force remount when URL changes
       />
       
       {/* Loading overlay */}
