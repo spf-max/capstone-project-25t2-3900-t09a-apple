@@ -148,6 +148,8 @@ class GameTemplateOut(BaseModel):
     name: str
     creator_id: int
     room_id: int
+    category: str
+    level: str
 
     class Config:
         orm_mode = True

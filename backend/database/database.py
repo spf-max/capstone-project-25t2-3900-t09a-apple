@@ -151,7 +151,8 @@ class GameTemplate(Base):
     name = Column(String, nullable=False)
     creator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
-
+    category = Column(String, nullable=False)
+    level = Column(String, nullable=False)
     creator = relationship("User")
     room = relationship("Room")
 
