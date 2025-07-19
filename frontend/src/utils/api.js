@@ -69,15 +69,15 @@ class ApiClient {
   }
 
   createRoom(payload) {
-    return this.post('/room', payload);
+    return this.post('/rooms', payload);
   }
 
   updateRoom(id, payload) {
-    return this.put(`/room/${id}`, payload);
+    return this.put(`/rooms/${id}`, payload);
   }
 
   deleteRoom(id) {
-    return this.delete(`/room/${id}`);
+    return this.delete(`/rooms/${id}`);
   }
 
   updateUserProfile(profileData) {

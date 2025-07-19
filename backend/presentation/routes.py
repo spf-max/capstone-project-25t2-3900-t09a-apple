@@ -128,7 +128,7 @@ def change_password(
 #     db.refresh(new_room)
 #     return new_room
 
-@router.post("/room", response_model=RoomResponse)
+@router.post("/rooms", response_model=RoomResponse)
 def create_room(
     room: RoomCreate = Body(...),
     db: Session = Depends(get_db),
@@ -187,7 +187,7 @@ def list_rooms(db: Session = Depends(get_db)):
 
 
 
-@router.put("/room/{room_id}", response_model=RoomResponse)
+@router.put("/rooms/{room_id}", response_model=RoomResponse)
 def update_room(
     room_id: int,
     room_data: RoomUpdate = Body(...),
@@ -204,7 +204,7 @@ def update_room(
     db.refresh(room)
     return room
 
-@router.delete("/room/{room_id}", status_code=status.HTTP_200_OK)
+@router.delete("/rooms/{room_id}", status_code=status.HTTP_200_OK)
 def delete_room(
     room_id: int,
     db: Session = Depends(get_db),
@@ -310,7 +310,7 @@ def join_room_with_code(
 UPLOAD_FOLDER = "uploads/backgrounds"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-@router.post("/room/{room_id}/background")
+@router.post("/rooms/{room_id}/background")
 def upload_background(
     room_id: int,
     scene_name: str = Form("Scene"),
