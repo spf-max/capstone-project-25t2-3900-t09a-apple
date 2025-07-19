@@ -11,6 +11,7 @@ from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 from backend.application.schemas import GameTemplateOut, GameTemplateCreate
 import os
 import shutil
+import uuid
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
 from backend.database.database import Room, Puzzle
 from typing import Optional, List, Dict
@@ -150,26 +151,51 @@ def create_room(
         
         # Process backgrounds and hotspots if provided
         if room.backgrounds and len(room.backgrounds) > 0:
+            # First pass: Create all backgrounds and store mapping
+            background_id_mapping = {}  # scene_index -> background_id
+            created_backgrounds = []
+            
             for index, bg_url in enumerate(room.backgrounds):
+                # Convert server URL back to file path for storage
+                if bg_url.startswith('http://localhost:8000/uploads/backgrounds/'):
+                    # Extract filename from server URL and create full file path
+                    filename = bg_url.split('/')[-1]
+                    image_path = f"backend/uploads/backgrounds/{filename}"
+                else:
+                    # Legacy blob URL or other format - store as-is for backward compatibility
+                    image_path = bg_url
+                
                 # Create background record
                 background = Background(
                     room_id=new_room.id,
-                    image_path=bg_url,
+                    image_path=image_path,
                     scene_name=room.background_names.get(str(index), f"Scene {index + 1}")
                 )
                 db.add(background)
                 db.flush()  # Get the background ID
                 
-                # Create hotspots for this background
+                # Store mapping from scene index to background ID
+                background_id_mapping[str(index)] = background.id
+                created_backgrounds.append((index, background))
+            
+            # Second pass: Create hotspots with correct target_room_id mapping
+            for index, background in created_backgrounds:
                 hotspots = room.hotspots_by_bg.get(str(index), [])
                 for hotspot_data in hotspots:
+                    # Convert targetScene index to actual background_id
+                    target_room_id = None
+                    if hotspot_data.get('targetScene'):
+                        target_scene_index = hotspot_data.get('targetScene')
+                        if target_scene_index in background_id_mapping:
+                            target_room_id = background_id_mapping[target_scene_index]
+                    
                     hotspot = Hotspot(
                         background_id=background.id,
                         x=hotspot_data.get('x', 0),
                         y=hotspot_data.get('y', 0),
                         width=hotspot_data.get('width', 10),
                         height=hotspot_data.get('height', 10),
-                        target_room_id=hotspot_data.get('targetScene') if hotspot_data.get('targetScene') else None,
+                        target_room_id=target_room_id,
                         type=hotspot_data.get('type', 'interactive')
                     )
                     db.add(hotspot)
@@ -309,8 +335,27 @@ def join_room_with_code(
 # BACKGROUND ROUTES
 # ==========================================================
 
-UPLOAD_FOLDER = "uploads/backgrounds"
+UPLOAD_FOLDER = "backend/uploads/backgrounds"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+@router.post("/upload/background")
+def upload_background_temp(
+    file: UploadFile = File(...),
+):
+    """Upload background image and return URL - for game editor use before room creation"""
+    
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/backgrounds/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
 
 @router.post("/room/{room_id}/background")
 def upload_background(
@@ -615,7 +660,7 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
         scenes.append({
             "scene": bg.scene_name,
             "background_id": bg.id,
-            "image_path": bg.image_path,
+            "image_path": f"http://localhost:8000/uploads/{bg.image_path.replace('backend/uploads/', '')}",
             "hotspots": [
                 {
                     "x": h.x, 

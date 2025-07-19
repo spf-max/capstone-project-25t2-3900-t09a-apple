@@ -1,8 +1,10 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 import uvicorn
 from backend.presentation.routes import router
 from backend.database.database import create_tables
 from fastapi.middleware.cors import CORSMiddleware
+import os
 
 app = FastAPI(title="Simple API", version = "1.0.0")
 
@@ -15,6 +17,12 @@ app.add_middleware(
 )
 
 app.include_router(router, prefix="/api")
+
+# Mount static files for serving uploaded backgrounds
+# Backend saves files to backend/uploads, so we need to serve from there
+backend_uploads_path = os.path.join("backend", "uploads")
+os.makedirs(backend_uploads_path, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=backend_uploads_path), name="uploads")
 
 if __name__ == "__main__":
     create_tables()
