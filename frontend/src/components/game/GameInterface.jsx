@@ -13,6 +13,8 @@ import TextInputModal from '../modals/InputTextModal';
 import ClueModal from '../modals/ClueModal';
 import InteractionModal from '../modals/InteractionModal';
 
+import clueImage from '../../assets/clue-background/clueBackground2.png'
+
 const GameInterface = ({ session, onLeaveRoom }) => {
   // State for controlling the leave confirmation dialog
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
@@ -342,6 +344,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     setInteraction({
       title: interactionContent.title,
       content: interactionContent.content,
+      image: interactionContent.image
     });
     setShowInteractionModal(true);
 
@@ -500,7 +503,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     const clues = {
       // Lab1 clues
       hotspot_1751508460183: {
-        content: 'A tall bookshelf filled with old scientific journals and research papers. As you examine the books, you notice a particular journal is slightly pulled out.\n\nOpening it, you find a handwritten note:\n\n"The old coffer holds secrets from 1953 - the year this laboratory was founded."\n"The modern lock responds to the current time - check the clock for hints."\n\nSome numbers are circled: 1, 9, 5, 3'
+        content: 'A tall bookshelf filled with old scientific journals and research papers. As you examine the books, you notice a particular journal is slightly pulled out.\n\nOpening it, you find a handwritten note:\n\n"The old coffer holds secrets from 1953 - the year this laboratory was founded."\n"The modern lock responds to the current time - check the clock for hints."\n\nSome numbers are circled: 1, 9, 5, 3',
+        image: clueImage
       },
       // Lab2 clues
       hotspot_1751509210962: {
@@ -522,7 +526,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       // Lab1 interactions
       hotspot_1751508537995: {
         title: '🩸 Blood Stains',
-        content: 'Dark red stains on the floor, now dried and old. They seem to tell a story of some past incident in this laboratory.\n\nExamining them closer, you notice they lead toward the coffer area. Whatever happened here might be connected to the secrets hidden in this room.\n\nThe stains appear to be several years old, possibly from the same time period as the laboratory\'s founding.'
+        content: 'Dark red stains on the floor, now dried and old. They seem to tell a story of some past incident in this laboratory.\n\nExamining them closer, you notice they lead toward the coffer area. Whatever happened here might be connected to the secrets hidden in this room.\n\nThe stains appear to be several years old, possibly from the same time period as the laboratory\'s founding.',
+        image: clueImage
       },
       hotspot_1751508569646: {
         title: '🕐 Laboratory Clock',
@@ -833,13 +838,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       <ClueModal
         show={showClueModal}
         onHide={() => setShowClueModal(false)}
-        clue={clueContent.content}
+        clue={clueContent}
       />
       <InteractionModal
         show={showInteractionModal}
         onHide={() => setShowInteractionModal(false)}
-        title={interaction.title}
-        content={interaction.content}
+        interaction={interaction}
       />
     </GameViewport>
   );
