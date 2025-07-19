@@ -97,6 +97,9 @@ class Hotspot(Base):
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])
 
+    puzzle_id = Column(Integer, ForeignKey("puzzles.id"), nullable=True)
+    puzzle = relationship("Puzzle", backref="hotspots")
+
 class Puzzle(Base):
     __tablename__ = "puzzles"
 

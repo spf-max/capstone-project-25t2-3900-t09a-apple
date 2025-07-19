@@ -107,6 +107,26 @@ class OptionSchema(BaseModel):
 class OptionCreate(BaseModel):
     text: str
 
+class HotspotBase(BaseModel):
+    background_id: int
+    x: int
+    y: int
+    width: int
+    height: int
+    type: str = "interactive"
+    target_room_id: Optional[int] = None
+    background_id: int
+    puzzle_id: Optional[int] = None 
+
+class HotspotCreate(HotspotBase):
+    pass
+
+class HotspotOut(HotspotBase):
+    id: int
+
+    class Config:
+        orm_mode = True
+
 # Schema for puzzle
 class PuzzleBase(BaseModel):
     type: str
