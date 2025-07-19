@@ -65,29 +65,76 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Development mode state - disabled
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
   // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
+  
+  // Helper function to assign random hotspot types for visual variety
+  const getRandomHotspotType = (index) => {
+    const types = ['interactive', 'clue', 'puzzle', 'navigation', 'escape'];
+    return types[index % types.length];
+  };
 
   // Get game scenes - either from preview data or default sample data
   const getGameScenes = () => {
-    if (session?.isPreview && session?.gameData) {
-      // Game Editor preview mode
+    // Check if we have game data from the API (both preview and regular mode)
+    if (session?.gameData?.scenes) {
+      const { scenes } = session.gameData;
+      
+      // If we have scenes, convert API scenes to game interface format
+      if (scenes.length > 0) {
+        const gameScenes = {};
+        scenes.forEach((scene, index) => {
+          // Handle blob URLs that might be expired
+          let imageUrl = scene.image_path;
+          if (imageUrl.startsWith('blob:')) {
+            console.warn('🚨 Blob URL detected, may be expired:', imageUrl);
+            // For now, use a default image if blob URL is invalid
+            imageUrl = '/images/escape-room/Lab1.png'; // Default fallback
+          }
+          
+          gameScenes[index] = {
+            id: index.toString(),
+            name: scene.scene || `Scene ${index + 1}`,
+            image: imageUrl,
+            hotspots: scene.hotspots?.map((h, hIndex) => {
+              const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
+              const action = hasTarget ? 'navigate' : 'interact';
+              
+              return {
+                id: `hotspot_${scene.background_id}_${hIndex}`,
+                x: h.x,
+                y: h.y,
+                width: h.width,
+                height: h.height,
+                type: h.type || getRandomHotspotType(hIndex),
+                tooltip: h.tooltip || 'Click to interact',
+                action: action,
+                targetScene: hasTarget ? String(h.target_room_id) : undefined
+              };
+            }) || []
+          };
+        });
+        
+        return gameScenes;
+      }
+      // If scenes array is empty, fall through to default scenes
+    } else if (session?.isPreview && session?.gameData) {
+      // Game Editor preview mode - old format
       const { backgrounds, backgroundNames, hotspotsByBg } = session.gameData;
-      const scenes = {};
-
-      backgrounds.forEach((bgUrl, index) => {
-        scenes[index] = {
-          id: index.toString(),
-          name: backgroundNames?.[index] || `Scene ${index + 1}`,
-          image: bgUrl,
-          hotspots: hotspotsByBg?.[index] || []
-        };
-      });
-
-      return scenes;
-    } else if (session?.isPreview && session?.isDashboardPreview) {
-      // Dashboard preview mode - for now use default scenes
-      // TODO: Implement API call to fetch actual game data
-      console.log('Dashboard preview mode for room:', session.roomCode);
-      // Fall through to default scenes
+      
+      if (backgrounds && backgrounds.length > 0) {
+        const scenes = {};
+        
+        backgrounds.forEach((bgUrl, index) => {
+          scenes[index] = {
+            id: index.toString(),
+            name: backgroundNames?.[index] || `Scene ${index + 1}`,
+            image: bgUrl,
+            hotspots: hotspotsByBg?.[index] || []
+          };
+        });
+        
+        return scenes;
+      }
+      // If no backgrounds, fall through to default scenes
     }
 
     // Default sample scenes for non-preview mode
@@ -562,7 +609,32 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   const scene = getCurrentScene();
-
+  
+  // Add defensive check for undefined scene
+  if (!scene) {
+    return (
+      <div className="game-interface loading-state" style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        background: 'linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)',
+        color: 'white'
+      }}>
+        <div className="loading-message" style={{
+          textAlign: 'center',
+          background: 'rgba(255, 255, 255, 0.1)',
+          padding: '40px',
+          borderRadius: '16px',
+          backdropFilter: 'blur(10px)'
+        }}>
+          <h2 style={{ margin: '0 0 16px 0', fontSize: '24px' }}>Loading Game...</h2>
+          <p style={{ margin: '0', opacity: 0.8 }}>Preparing your escape room experience...</p>
+        </div>
+      </div>
+    );
+  }
+  
   return (
     <GameViewport
       aspectRatio="16:9"
