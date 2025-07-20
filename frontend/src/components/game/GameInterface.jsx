@@ -297,51 +297,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     }
   };
 
-  const getPuzzleData = (hotspotId) => {
-    const puzzles = {
-      // Lab1 puzzles
-      hotspot_1751508427706: {
-        type: "multiple_choice",
-        question: "If CO2 causes acidosis or alkalosis, what type is it?",
-        options: [
-          { value: "A", text: "Metabolic" },
-          { value: "B", text: "Respiratory" },
-          { value: "C", text: "Combined" },
-          { value: "D", text: "None" }
-        ],
-        answer: "B",
-      },
-      hotspot_1751508499801: {
-        type: "true_false",
-        question: "Unpredictable variations in measurement are known as random errors.",
-        options: [
-          { value: "True", text: "True" },
-          { value: "False", text: "False" }
-        ],
-        answer: "True",
-      },
-      // Lab2 puzzles
-      hotspot_1751509306662: {
-        type: "multiple_choice",
-        question: "If HCO3- (bicarbonate) caused the acidosis or the alkalosis, what type is it?",
-        options: [
-          { value: "A", text: "Metabolic" },
-          { value: "B", text: "Respiratory" },
-          { value: "C", text: "Combined" },
-          { value: "D", text: "None" }
-        ],
-        answer: "B",
-      },
-      hotspot_1751509321202: {
-        type: "text",
-        question: "Which error type is due to consistent bias in measurement?",
-        answer: "Systematic",
-      }
-    };
-
-    return puzzles[hotspotId];
-  };
-
   // Handle puzzle interactions
   const handlePuzzle = async (hotspot) => {
     if (solvedPuzzles.includes(hotspot.id)) {

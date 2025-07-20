@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { X, ZoomIn } from "lucide-react";
 import { styled, createGlobalStyle } from "styled-components";
 
 import SimpleBar from 'simplebar-react';
@@ -190,10 +190,119 @@ const Button = styled.button`
   }
 `;
 
+const ImageContainer = styled.div`
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: auto;
+`;
+
+const PuzzleImage = styled.div`
+  position: relative;
+  cursor: pointer;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s ease;
+  
+  &:hover {
+    transform: scale(1.05);
+  }
+`;
+
+const PuzzleImageThumbnail = styled.img`
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  display: block;
+`;
+
+const ImageOverlay = styled.div`
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  
+  ${PuzzleImage}:hover & {
+    opacity: 1;
+  }
+`;
+
+const ZoomIcon = styled(ZoomIn)`
+  color: white;
+  size: 20px;
+`;
+
+const ImageModalOverlay = styled.div`
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  backdrop-filter: blur(10px);
+`;
+
+const ImageModalContainer = styled.div`
+  position: relative;
+  max-width: 90vw;
+  max-height: 90vh;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+`;
+
+const FullImage = styled.img`
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+`;
+
+const ImageCloseButton = styled.button`
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: rgba(0, 0, 0, 0.5);
+  border: none;
+  color: white;
+  padding: 0.5rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.3s ease;
+  
+  &:hover {
+    background: rgba(0, 0, 0, 0.7);
+  }
+`;
+
 const TrueOrFalseModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) => {
   const [selectedOption, setSelectedOption] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
+  const [showImageModal, setShowImageModal] = useState(false);
+
+  const puzzleImage = puzzle?.image;
+
+  const handleImageClick = () => {
+    setShowImageModal(true);
+  };
+
+  const handleImageModalClose = () => {
+    setShowImageModal(false);
+  };
 
   const resetModal = () => {
     setSelectedOption("");
@@ -233,80 +342,107 @@ const TrueOrFalseModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) => {
   };
 
   return (
-    <Overlay onClick={handleClose}>
-      <ModalContainer onClick={(e) => e.stopPropagation()}>
-        <FontStyles />
-        <ToastContainer
-          position="top-center"
-          autoClose={5000}
-          hideProgressBar={false}
-          closeOnClick
-          pauseOnHover
-          draggable
-          theme="light"
-          style={{
-            zIndex: 10000,
-          }}
-        />
-        <ModalHeader>
-          <ModalTitle>True Or False</ModalTitle>
-          <CloseButton onClick={handleClose}>
-            <X size={20} />
-          </CloseButton>
-        </ModalHeader>
+    <>
+      <Overlay onClick={handleClose}>
+        <ModalContainer onClick={(e) => e.stopPropagation()}>
+          <FontStyles />
+          <ToastContainer
+            position="top-center"
+            autoClose={5000}
+            hideProgressBar={false}
+            closeOnClick
+            pauseOnHover
+            draggable
+            theme="light"
+            style={{
+              zIndex: 10000,
+            }}
+          />
+          <ModalHeader>
+            <ModalTitle>True Or False</ModalTitle>
+            <CloseButton onClick={handleClose}>
+              <X size={20} />
+            </CloseButton>
+          </ModalHeader>
 
-        <Body>
-          <ScrollContainer style={{ maxHeight: '100%' }}>
-            <Question>{puzzle.question}</Question>
+          <Body>
+            <ScrollContainer style={{ maxHeight: '100%' }}>
+              <Question>{puzzle.question}</Question>
 
-            <OptionsContainer>
-              {puzzle.options.map((option, i) => (
-                <Option
-                  key={i}
-                  selected={selectedOption === option.value}
-                  onClick={() => handleOptionSelect(option.value)}
-                  disabled={isSubmitted}
-                >
-                  <Radio
-                    type="radio"
-                    checked={selectedOption === option.value}
-                    onChange={() => handleOptionSelect(option.value)}
+              {puzzleImage && (
+                <ImageContainer>
+                  <PuzzleImage onClick={handleImageClick}>
+                    <PuzzleImageThumbnail
+                      src={puzzleImage}
+                      alt="puzzle"
+                    />
+                    <ImageOverlay>
+                      <ZoomIcon size={20} />
+                    </ImageOverlay>
+                  </PuzzleImage>
+                </ImageContainer>
+              )}
+
+              <OptionsContainer>
+                {puzzle.options.map((option, i) => (
+                  <Option
+                    key={i}
+                    selected={selectedOption === option.value}
+                    onClick={() => handleOptionSelect(option.value)}
                     disabled={isSubmitted}
-                  />
-                  <OptionText>{option.text}</OptionText>
-                </Option>
-              ))}
-            </OptionsContainer>
+                  >
+                    <Radio
+                      type="radio"
+                      checked={selectedOption === option.value}
+                      onChange={() => handleOptionSelect(option.value)}
+                      disabled={isSubmitted}
+                    />
+                    <OptionText>{option.text}</OptionText>
+                  </Option>
+                ))}
+              </OptionsContainer>
 
-            {attemptCount > 0 && (
-              <AttemptInfo>
-                <AttemptCount>
-                  Previous attempts: {attemptCount}
-                </AttemptCount>
-              </AttemptInfo>
-            )}
-          </ScrollContainer>
-        </Body>
+              {attemptCount > 0 && (
+                <AttemptInfo>
+                  <AttemptCount>
+                    Previous attempts: {attemptCount}
+                  </AttemptCount>
+                </AttemptInfo>
+              )}
+            </ScrollContainer>
+          </Body>
 
-        <ModalFooter>
-          <Button variant="secondary" onClick={handleClose}>
-            Close
-          </Button>
-          {isSubmitted && !isCorrect && (
-            <Button variant="warning" onClick={handleRetry}>
-              Try Again
+          <ModalFooter>
+            <Button variant="secondary" onClick={handleClose}>
+              Close
             </Button>
-          )}
-          <Button
-            variant="primary"
-            onClick={handleSubmit}
-            disabled={!selectedOption || isSubmitted}
-          >
-            {isSubmitted ? 'Submitted' : 'Submit Answer'}
-          </Button>
-        </ModalFooter>
-      </ModalContainer>
-    </Overlay>
+            {isSubmitted && !isCorrect && (
+              <Button variant="warning" onClick={handleRetry}>
+                Try Again
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              onClick={handleSubmit}
+              disabled={!selectedOption || isSubmitted}
+            >
+              {isSubmitted ? 'Submitted' : 'Submit Answer'}
+            </Button>
+          </ModalFooter>
+        </ModalContainer>
+      </Overlay>
+
+      {showImageModal && puzzleImage && (
+        <ImageModalOverlay onClick={handleImageModalClose}>
+          <ImageModalContainer onClick={(e) => e.stopPropagation()}>
+            <FullImage src={puzzleImage} alt="Puzzle Full Size" />
+            <ImageCloseButton onClick={handleImageModalClose}>
+              <X size={24} />
+            </ImageCloseButton>
+          </ImageModalContainer>
+        </ImageModalOverlay>
+      )}
+    </>
   );
 };
 
