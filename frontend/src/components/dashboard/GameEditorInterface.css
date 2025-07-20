@@ -1185,3 +1185,18 @@
     justify-content: center;
   }
 }
+
+.image-upload-modal {
+  z-index: 2000 !important;
+}
+
+.image-upload-modal .modal-backdrop {
+  z-index: 1999 !important;
+}
+
+.image-upload-modal .modal-dialog {
+  max-width: 400px;
+  width: 90%;
+  margin: auto;
+  z-index: 2001;
+}

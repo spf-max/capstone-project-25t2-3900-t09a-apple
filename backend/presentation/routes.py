@@ -473,7 +473,7 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
             "scene": bg.scene_name,
             "background_id": bg.id,
             "hotspots": [
-                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id, "puzzle_id": h.puzzle_id}
+                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
                 for h in hotspots
             ]
         })

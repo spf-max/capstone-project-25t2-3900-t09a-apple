@@ -10,6 +10,10 @@ import './GameInterface.css';
 import MultipleChoiceModal from '../modals/MultipleChoiceModal';
 import TrueOrFalseModal from '../modals/TrueOrFalseModal';
 import TextInputModal from '../modals/InputTextModal';
+import ClueModal from '../modals/ClueModal';
+import InteractionModal from '../modals/InteractionModal';
+
+import clueImage from '../../assets/clue-background/clueBackground2.png'
 import api from '../../utils/api';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
@@ -33,9 +37,17 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   const [showMCModal, setShowMCModal] = useState(false);
   const [showTOFModal, setShowTOFModal] = useState(false);
-  const [showTIModal,setShowTIModal] = useState(false);
+  const [showTIModal, setShowTIModal] = useState(false);
   const [currentPuzzle, setCurrentPuzzle] = useState(null);
   const [attemptCount, setAttemptCount] = useState({});
+
+  const [showClueModal, setShowClueModal] = useState(false);
+  const [clueContent, setClueContent] = useState({ content: "" });
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [clueUnlockTime, setClueUnlockTime] = useState(120);
+
+  const [interaction, setInteraction] = useState({ title: '', content: '' });
+  const [showInteractionModal, setShowInteractionModal] = useState(false);
 
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
@@ -383,15 +395,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle clue discoveries
   const handleClue = (hotspot) => {
+    if (elapsedTime < clueUnlockTime) {
+      addFloatingText(`Clue unlocks in ${Math.ceil((clueUnlockTime - elapsedTime) / 60)} mins`);
+      return;
+    }
     // Show clue modal based on hotspot ID
     const clueContent = getClueContent(hotspot.id);
-    setModalContent({
-      type: 'clue',
-      title: clueContent.title,
-      content: clueContent.content,
-      hotspot: hotspot
-    });
-    setShowModal(true);
+    setClueContent(clueContent);
+    setShowClueModal(true);
 
     if (!discoveredClues.includes(hotspot.id)) {
       setDiscoveredClues(prev => [...prev, hotspot.id]);
@@ -403,13 +414,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handleInteraction = (hotspot) => {
     // Show interaction modal based on hotspot ID
     const interactionContent = getInteractionContent(hotspot.id);
-    setModalContent({
-      type: 'interactive',
+    setInteraction({
       title: interactionContent.title,
       content: interactionContent.content,
-      hotspot: hotspot
+      image: interactionContent.image
     });
-    setShowModal(true);
+    setShowInteractionModal(true);
 
     // Update progress
     setGameProgress(prev => Math.min(100, prev + 10));
@@ -566,22 +576,19 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     const clues = {
       // Lab1 clues
       hotspot_1751508460183: {
-        title: '📚 Ancient Bookshelf',
-        content: 'A tall bookshelf filled with old scientific journals and research papers. As you examine the books, you notice a particular journal is slightly pulled out.\n\nOpening it, you find a handwritten note:\n\n"The old coffer holds secrets from 1953 - the year this laboratory was founded."\n"The modern lock responds to the current time - check the clock for hints."\n\nSome numbers are circled: 1, 9, 5, 3'
+        content: 'A tall bookshelf filled with old scientific journals and research papers. As you examine the books, you notice a particular journal is slightly pulled out.\n\nOpening it, you find a handwritten note:\n\n"The old coffer holds secrets from 1953 - the year this laboratory was founded."\n"The modern lock responds to the current time - check the clock for hints."\n\nSome numbers are circled: 1, 9, 5, 3',
+        image: clueImage
       },
       // Lab2 clues
       hotspot_1751509210962: {
-        title: '📊 Research Progress Poster',
         content: 'A detailed poster showing the laboratory\'s research timeline and achievements:\n\n"PROJECT GENESIS - TIMELINE"\n1953: Laboratory establishment\n1967: First breakthrough\n1982: Major discovery\n2001: Final protocol\n\nAt the bottom: "Security codes based on milestone years. Advanced lock: 1982, Document safe: 2001"'
       },
       hotspot_1751509222410: {
-        title: '📚 Research Manual',
         content: 'A thick research manual titled "Laboratory Security Protocols". Flipping through the pages, you find important information:\n\n"Emergency procedures require all security systems to be disengaged before escape protocols can be activated."\n\n"Biometric locks respond to milestone year codes."\n"Document safes use reverse chronological sequences."\n\nA bookmark points to: "Escape route activation: ALL LOCKS MUST BE OPENED"'
       }
     };
 
     return clues[hotspotId] || {
-      title: '🔍 Mysterious Clue',
       content: 'There\'s some interesting information here, but careful observation is needed to understand its meaning.'
     };
   };
@@ -592,7 +599,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       // Lab1 interactions
       hotspot_1751508537995: {
         title: '🩸 Blood Stains',
-        content: 'Dark red stains on the floor, now dried and old. They seem to tell a story of some past incident in this laboratory.\n\nExamining them closer, you notice they lead toward the coffer area. Whatever happened here might be connected to the secrets hidden in this room.\n\nThe stains appear to be several years old, possibly from the same time period as the laboratory\'s founding.'
+        content: 'Dark red stains on the floor, now dried and old. They seem to tell a story of some past incident in this laboratory.\n\nExamining them closer, you notice they lead toward the coffer area. Whatever happened here might be connected to the secrets hidden in this room.\n\nThe stains appear to be several years old, possibly from the same time period as the laboratory\'s founding.',
+        image: clueImage
       },
       hotspot_1751508569646: {
         title: '🕐 Laboratory Clock',
@@ -698,6 +706,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               timeLimitMinutes={timeLimit}
               onTimeUp={handleTimeUp}
               onWarning={handleTimerWarning}
+              onTick={(remaining) => setElapsedTime(timeLimit * 60 - remaining)}
               isPaused={isGamePaused}
               className="game-timer"
             />
@@ -914,7 +923,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onHide={() => setShowTOFModal(false)}
           onSubmit={handlePuzzleSubmit}
         />
-       )}
+      )}
       {showTIModal && currentPuzzle && currentPuzzle.type === 'text' && (
         <TextInputModal
           show={showTIModal}
@@ -923,7 +932,17 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onHide={() => setShowTIModal(false)}
           onSubmit={handlePuzzleSubmit}
         />
-       )}  
+      )}
+      <ClueModal
+        show={showClueModal}
+        onHide={() => setShowClueModal(false)}
+        clue={clueContent}
+      />
+      <InteractionModal
+        show={showInteractionModal}
+        onHide={() => setShowInteractionModal(false)}
+        interaction={interaction}
+      />
     </GameViewport>
   );
 };
