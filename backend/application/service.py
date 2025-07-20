@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from backend.database.database import Puzzle, Room, get_db
 from backend.persistence.repository import PuzzleAttemptRepository, RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_puzzle_attempt_repository, get_room_repository, get_user_repository, RoomRepository
-from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, RoomCodeValidation
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
@@ -164,26 +164,28 @@ class RoomService:
             "room_id": room_id
         }
 
-    def validate_room_code(self, room_code: str) -> RoomCodeValidation:
+    def validate_room_code(self, room_code: str) -> dict:
         room = self.room_repo.get_room_by_code(room_code)
 
         if not room:
-            return RoomCodeValidation(
-                valid=False,
-                message="Room code not found"
-            )
+            return {
+                "valid": False,
+                "message": "Room code not found",
+                "room": None
+            }
 
         if not room.is_active:
-            return RoomCodeValidation(
-                valid=False,
-                message="Room is not active"
-            )
+            return {
+                "valid": False,
+                "message": "Room is not active",
+                "room": None
+            }
 
-        return RoomCodeValidation(
-            valid=True,
-            room=room,
-            message="Room code is valid"
-        )
+        return {
+            "valid": True,
+            "room": room,
+            "message": "Room code is valid"
+        }
 
     def get_creator_rooms(self, creator_id: int):
         return self.room_repo.get_rooms_by_creator(creator_id)

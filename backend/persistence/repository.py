@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from backend.database.database import PuzzleAttempt, Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db
 from typing import List, Optional
 from fastapi import Depends
@@ -32,7 +32,7 @@ class RoomRepository:
         self.db = db
 
     def get_room_by_code(self, room_code: str) -> Optional[Room]:
-        return self.db.query(Room).filter(Room.room_code == room_code).first()
+        return self.db.query(Room).options(joinedload(Room.creator)).filter(Room.room_code == room_code).first()
 
     def get_room_by_id(self, room_id: int) -> Optional[Room]:
         return self.db.query(Room).filter(Room.id == room_id).first()

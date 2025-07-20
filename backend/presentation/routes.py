@@ -1,17 +1,18 @@
 from backend.database.database import get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from backend.database.database import get_db
 from backend.application.service import HealthcheckResponse, PuzzleSubmissionService, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_puzzle_submission_service, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
-from backend.application.schemas import PuzzleSubmission, PuzzleSubmissionResponse, RoomCodeJoin, RoomCodeValidation, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
+from backend.application.schemas import PuzzleSubmission, PuzzleSubmissionResponse, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 import os
 import shutil
+import uuid
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
 from backend.database.database import Room, Puzzle
-from typing import Optional, List
+from typing import Optional, List, Dict
 from backend.application.service import send_password_reset_email, verify_reset_token
 
 
@@ -28,14 +29,10 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    backgrounds: Optional[List[str]] = []
+    background_names: Optional[dict] = {}
+    hotspots_by_bg: Optional[dict] = {}
 
-class RoomResponse(BaseModel):
-    id: int
-    name: str
-    description: Optional[str]
-    category: str
-    level: str
-    is_active: bool
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -144,6 +141,7 @@ def create_room(
     service: RoomService = Depends(get_room_service)
 ):
     try:
+        # Create the basic room first
         new_room = service.create_room(
             name=room.name,
             description=room.description,
@@ -152,6 +150,60 @@ def create_room(
             creator_id=current_user_id,
             is_active=room.is_active
         )
+
+        # Process backgrounds and hotspots if provided
+        if room.backgrounds and len(room.backgrounds) > 0:
+            # First pass: Create all backgrounds and store mapping
+            background_id_mapping = {}  # scene_index -> background_id
+            created_backgrounds = []
+
+            for index, bg_url in enumerate(room.backgrounds):
+                # Convert server URL back to file path for storage
+                if bg_url.startswith('http://localhost:8000/uploads/backgrounds/'):
+                    # Extract filename from server URL and create full file path
+                    filename = bg_url.split('/')[-1]
+                    image_path = f"backend/uploads/backgrounds/{filename}"
+                else:
+                    # Legacy blob URL or other format - store as-is for backward compatibility
+                    image_path = bg_url
+
+                # Create background record
+                background = Background(
+                    room_id=new_room.id,
+                    image_path=image_path,
+                    scene_name=room.background_names.get(str(index), f"Scene {index + 1}")
+                )
+                db.add(background)
+                db.flush()  # Get the background ID
+
+                # Store mapping from scene index to background ID
+                background_id_mapping[str(index)] = background.id
+                created_backgrounds.append((index, background))
+
+            # Second pass: Create hotspots with correct target_room_id mapping
+            for index, background in created_backgrounds:
+                hotspots = room.hotspots_by_bg.get(str(index), [])
+                for hotspot_data in hotspots:
+                    # Convert targetScene index to actual background_id
+                    target_room_id = None
+                    if hotspot_data.get('targetScene'):
+                        target_scene_index = hotspot_data.get('targetScene')
+                        if target_scene_index in background_id_mapping:
+                            target_room_id = background_id_mapping[target_scene_index]
+
+                    hotspot = Hotspot(
+                        background_id=background.id,
+                        x=hotspot_data.get('x', 0),
+                        y=hotspot_data.get('y', 0),
+                        width=hotspot_data.get('width', 10),
+                        height=hotspot_data.get('height', 10),
+                        target_room_id=target_room_id,
+                        type=hotspot_data.get('type', 'interactive')
+                    )
+                    db.add(hotspot)
+
+            db.commit()
+
         return new_room
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -212,12 +264,48 @@ def get_share_code(
 ):
     return service.get_share_code(room_id, current_user_id)
 
-@router.get("/rooms/validate/{room_code}", response_model=RoomCodeValidation)
+@router.get("/rooms/validate/{room_code}")
 def validate_room_code(
     room_code: str,
     service: RoomService = Depends(get_room_service)
 ):
-    return service.validate_room_code(room_code)
+    try:
+        # Use the real service layer validation
+        validation_result = service.validate_room_code(room_code)
+
+        # Convert to dictionary format expected by frontend
+        response = {
+            "valid": validation_result["valid"],
+            "message": validation_result["message"],
+            "room": None
+        }
+
+        if validation_result["room"] and validation_result["valid"]:
+            room = validation_result["room"]
+            response["room"] = {
+                "id": room.id,
+                "name": room.name,
+                "description": room.description,
+                "category": room.category,
+                "level": room.level,
+                "is_active": room.is_active,
+                "room_code": room.room_code,
+                "creator_id": room.creator_id,
+                "created_at": room.created_at.isoformat() if room.created_at else None,
+                "creator": {
+                    "id": room.creator.id,
+                    "email": room.creator.email
+                } if room.creator else None
+            }
+
+        return response
+
+    except Exception as e:
+        return {
+            "valid": False,
+            "message": f"Error: {str(e)}",
+            "room": None
+        }
 
 @router.post("/rooms/join")
 def join_room_with_code(
@@ -226,6 +314,7 @@ def join_room_with_code(
     service: UserRoomService = Depends(get_user_room_service)
 ):
     result = service.join_room_by_code(current_user_id, join_data.room_code)
+
     return {
         "message": result["message"],
         "room": {
@@ -248,8 +337,27 @@ def join_room_with_code(
 # BACKGROUND ROUTES
 # ==========================================================
 
-UPLOAD_FOLDER = "uploads/backgrounds"
+UPLOAD_FOLDER = "backend/uploads/backgrounds"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+@router.post("/upload/background")
+def upload_background_temp(
+    file: UploadFile = File(...),
+):
+    """Upload background image and return URL - for game editor use before room creation"""
+
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/backgrounds/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
 
 @router.post("/room/{room_id}/background")
 def upload_background(
@@ -495,6 +603,52 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
         "preview_id": preview.id,
         "scenes": scene_data,
         "puzzles": [p.to_dict() for p in puzzles]
+    }
+
+@router.get("/room/{room_id}/game-data")
+def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
+    """Get complete game data for a room including backgrounds, hotspots, and puzzles"""
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
+
+    if not room.is_active:
+        raise HTTPException(status_code=403, detail="Room is not active")
+
+    # Fetch backgrounds and hotspots
+    backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+
+    scenes = []
+    for bg in backgrounds:
+        hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        scenes.append({
+            "scene": bg.scene_name,
+            "background_id": bg.id,
+            "image_path": f"http://localhost:8000/uploads/{bg.image_path.replace('backend/uploads/', '')}",
+            "hotspots": [
+                {
+                    "x": h.x,
+                    "y": h.y,
+                    "width": h.width,
+                    "height": h.height,
+                    "target_room_id": h.target_room_id,
+                    "type": h.type
+                }
+                for h in hotspots
+            ]
+        })
+
+    # Fetch puzzles
+    puzzles = db.query(Puzzle).filter(Puzzle.room_id == room_id).all()
+
+    return {
+        "room_id": room.id,
+        "room_name": room.name,
+        "room_code": room.room_code,
+        "category": room.category,
+        "level": room.level,
+        "scenes": scenes,
+        "puzzles": []
     }
 
 @router.post("/request-password-reset")

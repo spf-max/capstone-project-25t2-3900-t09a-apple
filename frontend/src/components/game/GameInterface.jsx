@@ -45,28 +45,96 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
   // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
   
+  // Helper function to assign random hotspot types for visual variety
+  const getRandomHotspotType = (index) => {
+    const types = ['interactive', 'clue', 'puzzle', 'navigation', 'escape'];
+    return types[index % types.length];
+  };
+
   // Get game scenes - either from preview data or default sample data
   const getGameScenes = () => {
-    if (session?.isPreview && session?.gameData) {
-      // Game Editor preview mode
+    // Check if we have game data from the API (both preview and regular mode)
+    if (session?.gameData?.scenes) {
+      const { scenes } = session.gameData;
+      
+      // If we have scenes, convert API scenes to game interface format
+      if (scenes.length > 0) {
+        const gameScenes = {};
+        
+        // Create a mapping from background_id to scene index
+        const backgroundIdToIndex = {};
+        scenes.forEach((scene, index) => {
+          backgroundIdToIndex[scene.background_id] = index;
+        });
+        
+        scenes.forEach((scene, index) => {
+          // Use the image path from the API, with fallback for legacy blob URLs
+          let imageUrl = scene.image_path;
+          
+          // Only fallback to default images if the URL is a blob URL (legacy data)
+          if (imageUrl.startsWith('blob:')) {
+            console.warn('🚨 Legacy blob URL detected, using default:', imageUrl);
+            imageUrl = index === 0 ? '/images/escape-room/Lab1.png' : '/images/escape-room/Lab2.png';
+          }
+          
+          gameScenes[index] = {
+            id: index.toString(),
+            name: scene.scene || `Scene ${index + 1}`,
+            image: imageUrl,
+            hotspots: scene.hotspots?.map((h, hIndex) => {
+              const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
+              const action = hasTarget ? 'navigate' : 'interact';
+              
+              // Map target_room_id to the correct scene index
+              let targetScene = undefined;
+              if (hasTarget) {
+                // target_room_id now contains the background_id of the target scene
+                const targetIndex = scenes.findIndex(s => s.background_id === h.target_room_id);
+                
+                if (targetIndex !== -1) {
+                  targetScene = String(targetIndex);
+                } else {
+                  console.warn('Target background not found for hotspot:', h.target_room_id, 'Available backgrounds:', scenes.map(s => s.background_id));
+                }
+              }
+              
+              return {
+                id: `hotspot_${scene.background_id}_${hIndex}`,
+                x: h.x,
+                y: h.y,
+                width: h.width,
+                height: h.height,
+                type: h.type || getRandomHotspotType(hIndex),
+                tooltip: h.tooltip || 'Click to interact',
+                action: action,
+                targetScene: targetScene
+              };
+            }) || []
+          };
+        });
+        
+        return gameScenes;
+      }
+      // If scenes array is empty, fall through to default scenes
+    } else if (session?.isPreview && session?.gameData) {
+      // Game Editor preview mode - old format
       const { backgrounds, backgroundNames, hotspotsByBg } = session.gameData;
-      const scenes = {};
       
-      backgrounds.forEach((bgUrl, index) => {
-        scenes[index] = {
-          id: index.toString(),
-          name: backgroundNames?.[index] || `Scene ${index + 1}`,
-          image: bgUrl,
-          hotspots: hotspotsByBg?.[index] || []
-        };
-      });
-      
-      return scenes;
-    } else if (session?.isPreview && session?.isDashboardPreview) {
-      // Dashboard preview mode - for now use default scenes
-      // TODO: Implement API call to fetch actual game data
-      console.log('Dashboard preview mode for room:', session.roomCode);
-      // Fall through to default scenes
+      if (backgrounds && backgrounds.length > 0) {
+        const scenes = {};
+        
+        backgrounds.forEach((bgUrl, index) => {
+          scenes[index] = {
+            id: index.toString(),
+            name: backgroundNames?.[index] || `Scene ${index + 1}`,
+            image: bgUrl,
+            hotspots: hotspotsByBg?.[index] || []
+          };
+        });
+        
+        return scenes;
+      }
+      // If no backgrounds, fall through to default scenes
     }
     
     // Default sample scenes for non-preview mode
@@ -264,21 +332,21 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     setGameProgress(prev => Math.min(100, prev + 10));
   };
   
-  // Add floating text effect
-  const addFloatingText = (text, type) => {
-    const effectId = Date.now();
-    setActiveEffects(prev => [...prev, {
-      id: effectId,
-      type: 'floating',
-      text,
-      textType: type,
-      position: { x: clickPosition.x, y: clickPosition.y - 50 }
-    }]);
-    
-    setTimeout(() => {
-      setActiveEffects(prev => prev.filter(effect => effect.id !== effectId));
-    }, 2000);
-  };
+  // Add floating text effect (currently unused but kept for future use)
+  // const addFloatingText = (text, type) => {
+  //   const effectId = Date.now();
+  //   setActiveEffects(prev => [...prev, {
+  //     id: effectId,
+  //     type: 'floating',
+  //     text,
+  //     textType: type,
+  //     position: { x: clickPosition.x, y: clickPosition.y - 50 }
+  //   }]);
+  //   
+  //   setTimeout(() => {
+  //     setActiveEffects(prev => prev.filter(effect => effect.id !== effectId));
+  //   }, 2000);
+  // };
   
   // Check if all puzzles are solved to enable escape
   const checkEscapeCondition = (currentSolvedPuzzles) => {
@@ -505,6 +573,31 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   const scene = getCurrentScene();
+  
+  // Add defensive check for undefined scene
+  if (!scene) {
+    return (
+      <div className="game-interface loading-state" style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        background: 'linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)',
+        color: 'white'
+      }}>
+        <div className="loading-message" style={{
+          textAlign: 'center',
+          background: 'rgba(255, 255, 255, 0.1)',
+          padding: '40px',
+          borderRadius: '16px',
+          backdropFilter: 'blur(10px)'
+        }}>
+          <h2 style={{ margin: '0 0 16px 0', fontSize: '24px' }}>Loading Game...</h2>
+          <p style={{ margin: '0', opacity: 0.8 }}>Preparing your escape room experience...</p>
+        </div>
+      </div>
+    );
+  }
   
   return (
     <GameViewport 

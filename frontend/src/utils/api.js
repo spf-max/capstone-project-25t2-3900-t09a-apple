@@ -68,6 +68,10 @@ class ApiClient {
     return this.get('/rooms');
   }
 
+  fetchRoom(roomId) {
+    return this.get(`/room/${roomId}/game-data`);
+  }
+
   createRoom(payload) {
     return this.post('/room', payload);
   }
@@ -98,6 +102,23 @@ class ApiClient {
 
   resetPassword(token, newPassword) {
     return this.post('/reset-password', { token, new_password: newPassword });
+  }
+
+  // Room PIN/Share Code methods
+  generateShareCode(roomId) {
+    return this.post(`/rooms/${roomId}/share-code`);
+  }
+
+  getShareCode(roomId) {
+    return this.get(`/rooms/${roomId}/share-code`);
+  }
+
+  validateRoomCode(roomCode) {
+    return this.get(`/rooms/validate/${roomCode}`);
+  }
+
+  joinRoomWithCode(roomCode) {
+    return this.post('/rooms/join', { room_code: roomCode });
   }
 }
 

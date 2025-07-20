@@ -14,14 +14,24 @@ Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
 
 def create_test_room():
-    response = client.post("/api/room/", json={
+    # First register a user with a unique email
+    user_id = str(uuid.uuid4())
+    response = client.post("/api/register", json={
+        "name": f"testuser_{user_id[:8]}",
+        "email": f"testuser_{user_id[:8]}@example.com",
+        "password": "testpass123"
+    })
+    assert response.status_code == 200, response.text
+    token = response.json()["access_token"]
+    
+    # Create room with authentication
+    response = client.post("/api/room", json={
         "name": "Test Room",
         "description": "Room for puzzle tests",
         "category": "Math",
         "level": "Easy"
-    })
+    }, headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200, response.text
-    print(response.json()["id"])
     return response.json()["id"]
 
 # Valid text puzzle test

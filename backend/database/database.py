@@ -92,6 +92,7 @@ class Hotspot(Base):
     width = Column(Float, nullable=False)
     height = Column(Float, nullable=False)
     target_room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
+    type = Column(String, nullable=False, default="interactive")
 
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])

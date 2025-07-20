@@ -35,7 +35,7 @@ class RoomResponse(BaseModel):
     creator: UserResponse
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
@@ -45,7 +45,7 @@ class RoomUpdate(BaseModel):
     is_active: Optional[bool]
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class RoomCodeJoin(BaseModel):
     room_code: str
@@ -61,12 +61,15 @@ class RoomParticipationResponse(BaseModel):
     room: RoomResponse
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class RoomCodeValidation(BaseModel):
     valid: bool
     room: Optional[RoomResponse] = None
     message: str
+
+    class Config:
+        from_attributes = True
 
 class ParticipantInfo(BaseModel):
     user_id: int
@@ -88,7 +91,7 @@ class UserOutput(BaseModel):
     email: EmailStr
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 # Schema for password change
 class PasswordChange(BaseModel):
@@ -127,7 +130,7 @@ class PuzzleOut(PuzzleBase):
     options: Optional[List[OptionSchema]] = None  # ✅ include option IDs
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class PuzzleSubmission(BaseModel):
     answer: str

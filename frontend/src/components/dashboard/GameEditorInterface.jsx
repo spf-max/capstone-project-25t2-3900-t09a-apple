@@ -35,20 +35,61 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
 
   const getCurrentHotspots = () => hotspotsByBg[currentBgIndex] || [];
 
-  const handleUploadBackground = (e) => {
+  const handleUploadBackground = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     
-    const url = URL.createObjectURL(file);
+    // Show loading state
     const newIndex = backgrounds.length;
     const fileName = file.name.replace(/\.[^/.]+$/, ""); // Remove file extension
     
-    setBackgrounds(prev => [...prev, url]);
+    // Create temporary entry with loading state
+    setBackgrounds(prev => [...prev, 'uploading...']);
     setBackgroundNames(prev => ({
       ...prev,
       [newIndex]: fileName || `Scene ${newIndex + 1}`
     }));
     setCurrentBgIndex(newIndex);
+    
+    try {
+      // Upload file to server
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await fetch('http://localhost:8000/api/upload/background', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        throw new Error('Upload failed');
+      }
+      
+      const result = await response.json();
+      const imageUrl = result.image_url;
+      
+      // Update with actual server URL
+      setBackgrounds(prev => {
+        const updated = [...prev];
+        updated[newIndex] = imageUrl;
+        return updated;
+      });
+      
+    } catch (error) {
+      console.error('Failed to upload background:', error);
+      alert('Failed to upload background image. Please try again.');
+      
+      // Remove the failed upload
+      setBackgrounds(prev => prev.slice(0, -1));
+      setBackgroundNames(prev => {
+        const updated = { ...prev };
+        delete updated[newIndex];
+        return updated;
+      });
+      
+      // Reset to previous background index
+      setCurrentBgIndex(Math.max(0, newIndex - 1));
+    }
   };
 
   const handleDeleteBackground = () => {

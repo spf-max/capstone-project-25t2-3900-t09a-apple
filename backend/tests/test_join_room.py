@@ -14,7 +14,6 @@ Base.metadata.create_all(bind=engine)
 client = TestClient(app)
 
 def test_join_room_success():
-    # 1. 注册用户（房间创建者）
     response = client.post("/api/register", json={
         "name": "testuser",
         "email": "test@email.com",
@@ -23,7 +22,6 @@ def test_join_room_success():
     assert response.status_code == 200
     user_token = response.json()["access_token"]
 
-    # 2. 创建房间（不生成房间代码）
     response = client.post("/api/room",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
@@ -37,13 +35,11 @@ def test_join_room_success():
     room_id = response.json()["id"]
     if response.status_code == 200:
             room_id = response.json()["id"]
-            # 生成分享代码
             response = client.post(f"/api/rooms/{room_id}/share-code",
                 headers={"Authorization": f"Bearer {user_token}"}
             )
             room_code = response.json()["room_code"]
 
-    # 3. 生成分享代码
     response = client.post(f"/api/rooms/{room_id}/share-code",
         headers={"Authorization": f"Bearer {user_token}"}
     )
@@ -52,7 +48,6 @@ def test_join_room_success():
     assert room_code is not None
     assert response.json()["message"] == "Share code generated successfully"
 
-    # 4. 注册第二个用户来测试加入房间
     response = client.post("/api/register", json={
         "name": "student",
         "email": "student@email.com",
@@ -61,7 +56,6 @@ def test_join_room_success():
     assert response.status_code == 200
     student_token = response.json()["access_token"]
 
-    # 5. 测试加入房间
     response = client.post("/api/rooms/join",
         headers={"Authorization": f"Bearer {student_token}"},
         json={"room_code": room_code}
@@ -74,7 +68,6 @@ def test_join_room_success():
     assert data["participation"]["is_active"] == True
 
 def test_join_room_invalid_code():
-    # 注册用户
     response = client.post("/api/register", json={
         "name": "testuser2",
         "email": "test2@email.com",
@@ -83,7 +76,6 @@ def test_join_room_invalid_code():
     assert response.status_code == 200
     user_token = response.json()["access_token"]
 
-    # 尝试加入不存在的房间
     response = client.post("/api/rooms/join",
         headers={"Authorization": f"Bearer {user_token}"},
         json={"room_code": "9999"}
@@ -93,7 +85,6 @@ def test_join_room_invalid_code():
     assert data["detail"] == "Room not found"
 
 def test_join_room_already_joined():
-    # 1. 注册用户
     response = client.post("/api/register", json={
         "name": "testuser3",
         "email": "test3@email.com",
@@ -102,7 +93,6 @@ def test_join_room_already_joined():
     assert response.status_code == 200
     user_token = response.json()["access_token"]
 
-    # 2. 创建房间
     response = client.post("/api/room",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
@@ -115,21 +105,18 @@ def test_join_room_already_joined():
     assert response.status_code == 200
     room_id = response.json()["id"]
 
-    # 3. 生成分享代码
     response = client.post(f"/api/rooms/{room_id}/share-code",
         headers={"Authorization": f"Bearer {user_token}"}
     )
     assert response.status_code == 200
     room_code = response.json()["room_code"]
 
-    # 4. 第一次加入房间
     response = client.post("/api/rooms/join",
         headers={"Authorization": f"Bearer {user_token}"},
         json={"room_code": room_code}
     )
     assert response.status_code == 200
 
-    # 5. 第二次加入同一房间
     response = client.post("/api/rooms/join",
         headers={"Authorization": f"Bearer {user_token}"},
         json={"room_code": room_code}
@@ -139,7 +126,6 @@ def test_join_room_already_joined():
     assert data["detail"] == "User has already joined this room"
 
 def test_join_room_inactive_room():
-    # 1. 注册用户
     response = client.post("/api/register", json={
         "name": "testuser4",
         "email": "test4@email.com",
@@ -148,7 +134,6 @@ def test_join_room_inactive_room():
     assert response.status_code == 200
     user_token = response.json()["access_token"]
 
-    # 2. 创建非活跃房间
     response = client.post("/api/room",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
@@ -162,7 +147,6 @@ def test_join_room_inactive_room():
     assert response.status_code == 200
     room_id = response.json()["id"]
 
-    # 3. 尝试为非活跃房间生成分享代码
     response = client.post(f"/api/rooms/{room_id}/share-code",
         headers={"Authorization": f"Bearer {user_token}"}
     )
@@ -170,15 +154,12 @@ def test_join_room_inactive_room():
     assert response.json()["detail"] == "Cannot generate code for inactive room"
 
 def test_join_room_unauthorized():
-    # 尝试在没有认证的情况下加入房间
     response = client.post("/api/rooms/join",
         json={"room_code": "1234"}
     )
     assert response.status_code == 401
 
-# 🔄 新增测试：分享代码功能
 def test_generate_share_code():
-    # 1. 注册用户
     response = client.post("/api/register", json={
         "name": "creator",
         "email": "creator@email.com",
@@ -187,7 +168,6 @@ def test_generate_share_code():
     assert response.status_code == 200
     user_token = response.json()["access_token"]
 
-    # 2. 创建房间
     response = client.post("/api/room",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
@@ -200,7 +180,6 @@ def test_generate_share_code():
     assert response.status_code == 200
     room_id = response.json()["id"]
 
-    # 3. 生成分享代码
     response = client.post(f"/api/rooms/{room_id}/share-code",
         headers={"Authorization": f"Bearer {user_token}"}
     )
@@ -209,10 +188,9 @@ def test_generate_share_code():
     assert "room_code" in data
     assert data["message"] == "Share code generated successfully"
     assert data["room_id"] == room_id
-    assert len(data["room_code"]) == 4  # 验证代码长度
+    assert len(data["room_code"]) == 4
 
 def test_get_share_code():
-    # 1. 注册用户并创建房间
     response = client.post("/api/register", json={
         "name": "creator2",
         "email": "creator2@email.com",
@@ -233,14 +211,12 @@ def test_get_share_code():
     assert response.status_code == 200
     room_id = response.json()["id"]
 
-    # 2. 先生成分享代码
     response = client.post(f"/api/rooms/{room_id}/share-code",
         headers={"Authorization": f"Bearer {user_token}"}
     )
     assert response.status_code == 200
     original_code = response.json()["room_code"]
 
-    # 3. 获取分享代码
     response = client.get(f"/api/rooms/{room_id}/share-code",
         headers={"Authorization": f"Bearer {user_token}"}
     )
@@ -250,7 +226,6 @@ def test_get_share_code():
     assert data["message"] == "Share code retrieved successfully"
 
 def test_unauthorized_share_code():
-    # 1. 注册两个用户
     response = client.post("/api/register", json={
         "name": "creator3",
         "email": "creator3@email.com",
@@ -265,7 +240,6 @@ def test_unauthorized_share_code():
     })
     user2_token = response.json()["access_token"]
 
-    # 2. 用户1创建房间
     response = client.post("/api/room",
         headers={"Authorization": f"Bearer {user1_token}"},
         json={
@@ -277,7 +251,6 @@ def test_unauthorized_share_code():
     )
     room_id = response.json()["id"]
 
-    # 3. 用户2尝试生成分享代码（应该失败）
     response = client.post(f"/api/rooms/{room_id}/share-code",
         headers={"Authorization": f"Bearer {user2_token}"}
     )
