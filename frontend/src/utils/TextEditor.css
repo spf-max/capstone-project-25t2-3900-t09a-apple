@@ -1,0 +1,185 @@
+.text-editor-wrapper {
+  width: 100%;
+  margin: 8px 0;
+}
+
+.text-editor-wrapper.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.text-editor-wrapper .EasyMDEContainer {
+  border-radius: 6px;
+  border: 1px solid #ddd;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.text-editor-wrapper .EasyMDEContainer:focus-within {
+  border-color: #007BFF;
+  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+.text-editor-wrapper .editor-toolbar {
+  border: none;
+  border-bottom: 1px solid #ddd;
+  background: #f8f9fa;
+  border-radius: 6px 6px 0 0;
+  padding: 8px;
+}
+
+.text-editor-wrapper .editor-toolbar button {
+  border: none;
+  background: transparent;
+  color: #6c757d;
+  border-radius: 4px;
+  padding: 6px 8px;
+  margin: 0 2px;
+  transition: all 0.2s ease;
+}
+
+.text-editor-wrapper .editor-toolbar button:hover {
+  background: #e9ecef;
+  color: #495057;
+}
+
+.text-editor-wrapper .editor-toolbar button.active {
+  background: #007BFF;
+  color: white;
+}
+
+.text-editor-wrapper .editor-toolbar i.separator {
+  border-left: 1px solid #dee2e6;
+  margin: 0 8px;
+  height: 20px;
+}
+
+.text-editor-wrapper .CodeMirror {
+  border: none;
+  border-radius: 0 0 6px 6px;
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', 'Fira Mono', 'Droid Sans Mono', 'Consolas', monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px;
+}
+
+.text-editor-wrapper .CodeMirror-scroll {
+  min-height: auto;
+}
+
+.text-editor-wrapper .CodeMirror-cursor {
+  border-left: 2px solid #007BFF;
+}
+
+.text-editor-wrapper .CodeMirror-selected {
+  background: rgba(0, 123, 255, 0.1);
+}
+
+.text-editor-wrapper .editor-preview,
+.text-editor-wrapper .editor-preview-side {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.text-editor-wrapper .editor-preview-side {
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+}
+
+.text-editor-wrapper .editor-preview h1,
+.text-editor-wrapper .editor-preview-side h1 {
+  font-size: 1.5em;
+  margin-bottom: 0.5em;
+  color: #2c3e50;
+  border-bottom: 2px solid #eee;
+  padding-bottom: 0.3em;
+}
+
+.text-editor-wrapper .editor-preview h2,
+.text-editor-wrapper .editor-preview-side h2 {
+  font-size: 1.3em;
+  margin-bottom: 0.5em;
+  color: #34495e;
+}
+
+.text-editor-wrapper .editor-preview h3,
+.text-editor-wrapper .editor-preview-side h3 {
+  font-size: 1.1em;
+  margin-bottom: 0.5em;
+  color: #34495e;
+}
+
+.text-editor-wrapper .editor-preview p,
+.text-editor-wrapper .editor-preview-side p {
+  margin-bottom: 1em;
+  color: #2c3e50;
+}
+
+.text-editor-wrapper .editor-preview ul,
+.text-editor-wrapper .editor-preview-side ul,
+.text-editor-wrapper .editor-preview ol,
+.text-editor-wrapper .editor-preview-side ol {
+  margin-bottom: 1em;
+  padding-left: 2em;
+}
+
+.text-editor-wrapper .editor-preview li,
+.text-editor-wrapper .editor-preview-side li {
+  margin-bottom: 0.5em;
+}
+
+.text-editor-wrapper .editor-preview blockquote,
+.text-editor-wrapper .editor-preview-side blockquote {
+  border-left: 4px solid #007BFF;
+  padding-left: 1em;
+  margin: 1em 0;
+  color: #6c757d;
+  font-style: italic;
+}
+
+.text-editor-wrapper .editor-preview code,
+.text-editor-wrapper .editor-preview-side code {
+  background: #f8f9fa;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', 'Fira Mono', 'Droid Sans Mono', 'Consolas', monospace;
+  font-size: 0.9em;
+}
+
+.text-editor-wrapper .editor-preview pre,
+.text-editor-wrapper .editor-preview-side pre {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  padding: 1em;
+  overflow-x: auto;
+  margin: 1em 0;
+}
+
+.text-editor-wrapper .editor-toolbar.fullscreen {
+  z-index: 9999;
+}
+
+.text-editor-wrapper .CodeMirror.CodeMirror-fullscreen {
+  z-index: 9999;
+}
+
+@media (max-width: 768px) {
+  .text-editor-wrapper .editor-toolbar {
+    padding: 6px;
+  }
+  
+  .text-editor-wrapper .editor-toolbar button {
+    padding: 4px 6px;
+    margin: 0 1px;
+  }
+  
+  .text-editor-wrapper .CodeMirror {
+    padding: 8px;
+    font-size: 13px;
+  }
+}

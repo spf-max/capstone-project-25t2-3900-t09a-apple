@@ -6,10 +6,12 @@ from backend.application.service import HealthcheckResponse, RoomService, TaskRe
 from pydantic import BaseModel, EmailStr
 from backend.application.schemas import RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
+from backend.application.schemas import HotspotBase, HotspotCreate, HotspotOut
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
 from backend.application.schemas import GameTemplateOut, GameTemplateCreate
 import os
 import shutil
+import uuid
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
 from backend.database.database import Room, Puzzle
 from typing import Optional, List, Dict
@@ -149,26 +151,51 @@ def create_room(
         
         # Process backgrounds and hotspots if provided
         if room.backgrounds and len(room.backgrounds) > 0:
+            # First pass: Create all backgrounds and store mapping
+            background_id_mapping = {}  # scene_index -> background_id
+            created_backgrounds = []
+            
             for index, bg_url in enumerate(room.backgrounds):
+                # Convert server URL back to file path for storage
+                if bg_url.startswith('http://localhost:8000/uploads/backgrounds/'):
+                    # Extract filename from server URL and create full file path
+                    filename = bg_url.split('/')[-1]
+                    image_path = f"backend/uploads/backgrounds/{filename}"
+                else:
+                    # Legacy blob URL or other format - store as-is for backward compatibility
+                    image_path = bg_url
+                
                 # Create background record
                 background = Background(
                     room_id=new_room.id,
-                    image_path=bg_url,
+                    image_path=image_path,
                     scene_name=room.background_names.get(str(index), f"Scene {index + 1}")
                 )
                 db.add(background)
                 db.flush()  # Get the background ID
                 
-                # Create hotspots for this background
+                # Store mapping from scene index to background ID
+                background_id_mapping[str(index)] = background.id
+                created_backgrounds.append((index, background))
+            
+            # Second pass: Create hotspots with correct target_room_id mapping
+            for index, background in created_backgrounds:
                 hotspots = room.hotspots_by_bg.get(str(index), [])
                 for hotspot_data in hotspots:
+                    # Convert targetScene index to actual background_id
+                    target_room_id = None
+                    if hotspot_data.get('targetScene'):
+                        target_scene_index = hotspot_data.get('targetScene')
+                        if target_scene_index in background_id_mapping:
+                            target_room_id = background_id_mapping[target_scene_index]
+                    
                     hotspot = Hotspot(
                         background_id=background.id,
                         x=hotspot_data.get('x', 0),
                         y=hotspot_data.get('y', 0),
                         width=hotspot_data.get('width', 10),
                         height=hotspot_data.get('height', 10),
-                        target_room_id=hotspot_data.get('targetScene') if hotspot_data.get('targetScene') else None,
+                        target_room_id=target_room_id,
                         type=hotspot_data.get('type', 'interactive')
                     )
                     db.add(hotspot)
@@ -179,7 +206,14 @@ def create_room(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail="Failed to create room")
+        # Log the actual error for debugging
+        import traceback
+        print(f"Error creating room: {str(e)}")
+        print("Traceback:")
+        traceback.print_exc()
+        
+        # Return the actual error message for debugging
+        raise HTTPException(status_code=500, detail=f"Failed to create room: {str(e)}")
 
 # Still need debug and modify
 @router.get("/rooms", response_model=List[RoomResponse])
@@ -308,8 +342,48 @@ def join_room_with_code(
 # BACKGROUND ROUTES
 # ==========================================================
 
-UPLOAD_FOLDER = "uploads/backgrounds"
+UPLOAD_FOLDER = "backend/uploads/backgrounds"
+PUZZLE_UPLOAD_FOLDER = "backend/uploads/puzzles"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(PUZZLE_UPLOAD_FOLDER, exist_ok=True)
+
+@router.post("/upload/background")
+def upload_background_temp(
+    file: UploadFile = File(...),
+):
+    """Upload background image and return URL - for game editor use before room creation"""
+    
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/backgrounds/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
+
+@router.post("/upload/puzzle-image")
+def upload_puzzle_image(
+    file: UploadFile = File(...),
+):
+    """Upload puzzle image and return URL - for game editor use before room creation"""
+    
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(PUZZLE_UPLOAD_FOLDER, unique_filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/puzzles/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
 
 @router.post("/room/{room_id}/background")
 def upload_background(
@@ -355,13 +429,13 @@ def delete_background(background_id: int = Path(..., gt=0), db: Session = Depend
 # HOTSPOT ROUTES
 # ==========================================================
 
-class HotspotCreate(BaseModel):
-    background_id: int
-    x: float
-    y: float
-    width: float
-    height: float
-    target_room_id: Optional[int] = None
+# class HotspotCreate(BaseModel):
+#     background_id: int
+#     x: float
+#     y: float
+#     width: float
+#     height: float
+#     target_room_id: Optional[int] = None
 
 @router.post("/hotspots/batch")
 def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)):
@@ -375,6 +449,7 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
                     status_code=400,
                     detail=f"Invalid target_room_id: {h.target_room_id}"
                 )
+    
 
     hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
     db.add_all(hotspot_objs)
@@ -386,7 +461,20 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
     background = db.query(Background).filter(Background.id == background_id).first()
     if not background:
         raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
-    return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+    # return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+    hotspots = db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
+    return [
+        {
+            "id": h.id,
+            "x": h.x,
+            "y": h.y,
+            "width": h.width,
+            "height": h.height,
+            "type": h.type,
+            "target_room_id": h.target_room_id,
+        }
+        for h in hotspots
+    ]
 
 @router.get("/room/{room_id}/navigation")
 def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
@@ -410,6 +498,8 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
             ]
         })
     return navigation
+
+# Puzzle-hotspot relationship removed - puzzles are now handled via frontend data
 
 @router.post("/puzzles", response_model=PuzzleOut)
 def create_puzzle(
@@ -571,6 +661,8 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
 @router.get("/room/{room_id}/game-data")
 def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     """Get complete game data for a room including backgrounds, hotspots, and puzzles"""
+    print(f"🎮 [DEBUG] Getting game data for room {room_id}")
+    
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
@@ -580,14 +672,21 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     
     # Fetch backgrounds and hotspots
     backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+    print(f"🎮 [DEBUG] Found {len(backgrounds)} backgrounds")
     
     scenes = []
+    total_hotspots = 0
     for bg in backgrounds:
         hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        print(f"🎮 [DEBUG] Background {bg.id} ({bg.scene_name}) has {len(hotspots)} hotspots")
+        for h in hotspots:
+            print(f"🎮 [DEBUG]   Hotspot: x={h.x}, y={h.y}, w={h.width}, h={h.height}, type={h.type}, target={h.target_room_id}")
+        total_hotspots += len(hotspots)
+        
         scenes.append({
             "scene": bg.scene_name,
             "background_id": bg.id,
-            "image_path": bg.image_path,
+            "image_path": f"http://localhost:8000/uploads/{bg.image_path.replace('backend/uploads/', '')}",
             "hotspots": [
                 {
                     "x": h.x, 
@@ -601,18 +700,35 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
             ]
         })
     
-    # Fetch puzzles
+    # Fetch puzzles and convert to dict format
     puzzles = db.query(Puzzle).filter(Puzzle.room_id == room_id).all()
+    print(f"🧩 [DEBUG] Found {len(puzzles)} puzzles")
     
-    return {
+    puzzle_data = []
+    for puzzle in puzzles:
+        print(f"🧩 [DEBUG] Puzzle {puzzle.id}: type={puzzle.type}, question='{puzzle.question[:50]}...'")
+        puzzle_dict = {
+            "id": puzzle.id,
+            "room_id": puzzle.room_id,
+            "type": puzzle.type,
+            "question": puzzle.question,
+            "answer": puzzle.answer,
+            "options": puzzle.options or []
+        }
+        puzzle_data.append(puzzle_dict)
+    
+    result = {
         "room_id": room.id,
         "room_name": room.name,
         "room_code": room.room_code,
         "category": room.category,
         "level": room.level,
         "scenes": scenes,
-        "puzzles": []
+        "puzzles": puzzle_data
     }
+    
+    print(f"🎮 [DEBUG] Returning game data: {len(scenes)} scenes, {total_hotspots} total hotspots, {len(puzzle_data)} puzzles")
+    return result
 
 @router.post("/request-password-reset")
 def request_password_reset(data: PasswordResetRequest, db: Session = Depends(get_db), service: UserService = Depends(get_user_service)):

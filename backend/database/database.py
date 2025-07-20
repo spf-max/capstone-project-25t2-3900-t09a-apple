@@ -97,6 +97,7 @@ class Hotspot(Base):
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])
 
+
 class Puzzle(Base):
     __tablename__ = "puzzles"
 
@@ -107,6 +108,7 @@ class Puzzle(Base):
     question = Column(String, nullable=False)
     options = Column(JSON, nullable=True)
     answer = Column(String, nullable=False)
+    image_path = Column(String, nullable=True)
     room = relationship("Room", back_populates="puzzles")
 
     def to_dict(self):
@@ -116,7 +118,8 @@ class Puzzle(Base):
             "type": self.type,
             "question": self.question,
             "answer": self.answer,
-            "options": self.options
+            "options": self.options,
+            "image_path": self.image_path
         }
 
     @staticmethod
