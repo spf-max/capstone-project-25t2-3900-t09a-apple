@@ -64,10 +64,25 @@ const ImageUploadButton = styled.button`
 `;
 
 const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
+  // Debug log to check props
+  console.log('🔍 [COMPONENT INIT] GameEditorInterface mounted with props:', {
+    hasGameData: !!gameData,
+    hasOnBack: !!onBack,
+    hasOnComplete: !!onComplete,
+    onCompleteType: typeof onComplete
+  });
+  
   const [backgrounds, setBackgrounds] = useState(gameData?.backgrounds || []);
   const [backgroundNames, setBackgroundNames] = useState(gameData?.backgroundNames || {});
   const [currentBgIndex, setCurrentBgIndex] = useState(0);
   const [hotspotsByBg, setHotspotsByBg] = useState(gameData?.hotspotsByBg || {});
+  
+  // Use ref to ensure we always call the latest version of onComplete
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+    console.log('🔄 [PROPS UPDATE] onComplete function updated');
+  }, [onComplete]);
 
   // Drawing state for drag-to-create hotspots
   const [isDrawing, setIsDrawing] = useState(false);
@@ -359,13 +374,79 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   };
 
   const handleComplete = () => {
+    console.log(`🚀 [MAIN SAVE DEBUG] handleComplete called`);
+    
+    // Export debug logs
+    const debugLogs = {
+      timestamp: new Date().toISOString(),
+      action: 'SAVE_GAME',
+      gameData: gameData,
+      backgrounds: backgrounds,
+      backgroundNames: backgroundNames,
+      hotspotsByBg: hotspotsByBg
+    };
+    
+    // Save to localStorage so it persists after page closes
+    localStorage.setItem('saveDebugLogs', JSON.stringify(debugLogs, null, 2));
+    console.log(`📊 [DEBUG EXPORT] Complete debug data saved to localStorage`);
+    console.log(`📊 [DEBUG EXPORT] Complete debug data:`, JSON.stringify(debugLogs, null, 2));
+    
+    // Log all puzzles in hotspots
+    let totalPuzzles = 0;
+    for (const [bgIndex, hotspots] of Object.entries(hotspotsByBg)) {
+      for (const hotspot of hotspots) {
+        if (hotspot.puzzles && hotspot.puzzles.length > 0) {
+          totalPuzzles += hotspot.puzzles.length;
+          console.log(`🧩 [MAIN SAVE DEBUG] Found ${hotspot.puzzles.length} puzzles in hotspot ${hotspot.id}:`, 
+            hotspot.puzzles.map(p => ({id: p.id, type: p.type, question: p.question.substring(0, 30) + '...'}))
+          );
+        }
+      }
+    }
+    
+    console.log(`🚀 [MAIN SAVE DEBUG] Total puzzles to save: ${totalPuzzles}`);
+    
     const completeData = {
       ...gameData,
       backgrounds,
       backgroundNames,
       hotspotsByBg
     };
-    onComplete(completeData);
+    
+    console.log(`🚀 [MAIN SAVE DEBUG] Calling onComplete with data:`, {
+      backgrounds_count: backgrounds.length,
+      scenes_count: Object.keys(backgroundNames).length,
+      hotspots_total: Object.values(hotspotsByBg).flat().length,
+      isEdit: gameData?.isEdit
+    });
+    
+    // Additional debug to check if onComplete exists
+    console.log(`🔍 [MAIN SAVE DEBUG] onComplete type:`, typeof onComplete);
+    console.log(`🔍 [MAIN SAVE DEBUG] onComplete exists:`, !!onComplete);
+    
+    if (typeof onComplete !== 'function') {
+      console.error(`❌ [MAIN SAVE DEBUG] onComplete is not a function! Type:`, typeof onComplete);
+      alert('Error: onComplete callback is not properly defined. Cannot save the game.');
+      return;
+    }
+    
+    try {
+      console.log(`🚀 [MAIN SAVE DEBUG] About to call onComplete...`);
+      console.log(`🚀 [MAIN SAVE DEBUG] Using onCompleteRef.current:`, !!onCompleteRef.current);
+      
+      // Use the ref to ensure we call the latest version
+      if (onCompleteRef.current) {
+        onCompleteRef.current(completeData);
+        console.log(`✅ [MAIN SAVE DEBUG] onComplete called successfully via ref`);
+      } else {
+        // Fallback to direct prop if ref is not set
+        onComplete(completeData);
+        console.log(`✅ [MAIN SAVE DEBUG] onComplete called successfully via prop`);
+      }
+    } catch (error) {
+      console.error(`❌ [MAIN SAVE DEBUG] Error calling onComplete:`, error);
+      alert('Error calling save function: ' + error.message);
+    }
   };
 
   const handlePreview = () => {
@@ -422,7 +503,22 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
             <Eye size={20} />
             Preview
           </button>
-          <button className="save-btn" onClick={handleComplete}>
+          <button className="save-btn" onClick={(e) => {
+            console.log(`🖱️ [BUTTON DEBUG] Save button clicked!`);
+            console.log(`🖱️ [BUTTON DEBUG] Event:`, e);
+            console.log(`🖱️ [BUTTON DEBUG] Button element:`, e.target);
+            console.log(`🖱️ [BUTTON DEBUG] handleComplete function:`, handleComplete);
+            
+            // Store button click evidence in localStorage
+            localStorage.setItem('buttonClickLog', JSON.stringify({
+              timestamp: new Date().toISOString(),
+              clicked: true,
+              buttonText: e.target.innerText,
+              handleCompleteType: typeof handleComplete
+            }));
+            
+            handleComplete();
+          }}>
             <Save size={20} />
             {gameData?.isEdit ? 'Save Changes' : 'Save & Create Game'}
           </button>
@@ -945,39 +1041,36 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   };
 
   const handleSave = () => {
-    // Map frontend puzzle types to backend types
-    const mappedPuzzles = puzzles.map(puzzle => {
-      let backendType = puzzle.type;
-      if (puzzle.type === 'text input') backendType = 'text';
-      else if (puzzle.type === 'multiple choice') backendType = 'multiple_choice';
-      else if (puzzle.type === 'true or false') backendType = 'true_false';
+    console.log(`💾 [EDITOR SAVE DEBUG] Starting save process with ${puzzles.length} puzzles`);
+    
+    // DON'T convert types here - let GameEditorPage handle type conversion
+    // Just prepare the options format for multiple choice and true/false
+    const preparedPuzzles = puzzles.map(puzzle => {
+      console.log(`🔄 [EDITOR SAVE DEBUG] Processing puzzle "${puzzle.id}": type="${puzzle.type}"`);
 
-      // For multiple choice and true/false, format options for backend
-      let formattedOptions = puzzle.options;
-      if (backendType === 'multiple_choice' || backendType === 'true_false') {
-        if (backendType === 'true_false') {
-          // Ensure true/false has the right options
-          formattedOptions = [{ text: 'true' }, { text: 'false' }];
-        } else if (puzzle.options && Array.isArray(puzzle.options)) {
-          // Convert string array to object array for multiple choice
-          formattedOptions = puzzle.options
-            .filter(opt => opt && opt.trim() !== '')
-            .map(opt => ({ text: opt }));
-        }
-      }
-
-      return {
+      // Keep options as strings for the editor interface
+      // The modal components will handle the object format conversion
+      const preparedPuzzle = {
         ...puzzle,
-        type: backendType,
-        options: formattedOptions,
+        type: puzzle.type, // Keep original frontend type
+        options: puzzle.options || [], // Keep as string array
         image_path: puzzle.image?.url || null
       };
+      
+      console.log(`✅ [EDITOR SAVE DEBUG] Prepared puzzle (keeping frontend type):`, {
+        id: preparedPuzzle.id,
+        type: preparedPuzzle.type,
+        question: preparedPuzzle.question.substring(0, 30) + '...',
+        options_count: preparedPuzzle.options ? preparedPuzzle.options.length : 0
+      });
+      
+      return preparedPuzzle;
     });
 
     const updatedHotspot = {
       ...hotspot,
       tooltip,
-      puzzles: mappedPuzzles,
+      puzzles: preparedPuzzles,
       clues,
       interactionDescription,
       interactionImage
@@ -1130,10 +1223,14 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <select
                       value={puzzle.type}
                       onChange={e => {
-                        updatePuzzle(puzzle.id, 'type', e.target.value);
-                        // Reset options when changing to multiple choice
-                        if (e.target.value === 'multiple choice' && !puzzle.options?.length) {
-                          updatePuzzle(puzzle.id, 'options', ['', '']);
+                        const newType = e.target.value;
+                        // Update both type and options in one call to avoid race condition
+                        if (newType === 'multiple choice' && !puzzle.options?.length) {
+                          setPuzzles(puzzles.map(p =>
+                            p.id === puzzle.id ? { ...p, type: newType, options: ['', ''] } : p
+                          ));
+                        } else {
+                          updatePuzzle(puzzle.id, 'type', newType);
                         }
                       }}
                     >

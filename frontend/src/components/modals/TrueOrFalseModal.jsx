@@ -296,6 +296,14 @@ const TrueOrFalseModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) => {
 
   const puzzleImage = puzzle?.image;
 
+  // Always use true/false options for true or false puzzles
+  const normalizedOptions = React.useMemo(() => {
+    return [
+      { text: 'True', value: 'true' },
+      { text: 'False', value: 'false' }
+    ];
+  }, []);
+
   const handleImageClick = () => {
     setShowImageModal(true);
   };
@@ -384,7 +392,7 @@ const TrueOrFalseModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) => {
               )}
 
               <OptionsContainer>
-                {puzzle.options.map((option, i) => (
+                {normalizedOptions.map((option, i) => (
                   <Option
                     key={i}
                     selected={selectedOption === option.value}

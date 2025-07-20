@@ -185,11 +185,43 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               
               // Assign puzzle to interactive hotspots if available
               let puzzleData = [];
-              if (!hasTarget && puzzleIndex < puzzles.length) {
-                puzzleData = [puzzles[puzzleIndex]];
-                console.log(`🧩 [DEBUG] Assigned puzzle ${puzzles[puzzleIndex].id} to hotspot ${hIndex} in scene ${index}:`, {
-                  puzzle_type: puzzles[puzzleIndex].type,
-                  puzzle_question: puzzles[puzzleIndex].question.substring(0, 50) + '...',
+              // 新增：根据puzzle_id自动分配puzzle
+              if (h.puzzle_id && puzzles.length > 0) {
+                const matchedPuzzle = puzzles.find(p => String(p.id) === String(h.puzzle_id));
+                if (matchedPuzzle) {
+                  let frontendType = matchedPuzzle.type;
+                  if (matchedPuzzle.type === 'text') frontendType = 'text input';
+                  else if (matchedPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
+                  else if (matchedPuzzle.type === 'true_false') frontendType = 'true or false';
+                  puzzleData = [{ ...matchedPuzzle, type: frontendType }];
+                  console.log(`[PUZZLE ASSIGN] Assigned puzzle_id ${h.puzzle_id} to hotspot ${hIndex} in scene ${index}`);
+                }
+              } else if (!hasTarget && puzzleIndex < puzzles.length) {
+                // Convert backend puzzle type to frontend type for correct modal display
+                const originalPuzzle = puzzles[puzzleIndex];
+                console.log(`🎮 [GAME LOAD DEBUG] Processing puzzle from API:`, {
+                  id: originalPuzzle.id,
+                  type: originalPuzzle.type,
+                  question: originalPuzzle.question.substring(0, 30) + '...'
+                });
+                
+                let frontendType = originalPuzzle.type;
+                if (originalPuzzle.type === 'text') frontendType = 'text input';
+                else if (originalPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
+                else if (originalPuzzle.type === 'true_false') frontendType = 'true or false';
+                
+                console.log(`🔄 [GAME LOAD DEBUG] Type conversion: "${originalPuzzle.type}" -> "${frontendType}"`);
+                
+                const convertedPuzzle = {
+                  ...originalPuzzle,
+                  type: frontendType
+                };
+                
+                puzzleData = [convertedPuzzle];
+                console.log(`🧩 [DEBUG] Assigned puzzle ${originalPuzzle.id} to hotspot ${hIndex} in scene ${index}:`, {
+                  original_type: originalPuzzle.type,
+                  converted_type: frontendType,
+                  puzzle_question: originalPuzzle.question.substring(0, 50) + '...',
                   hotspot_coords: `(${h.x}, ${h.y})`
                 });
                 puzzleIndex++;
@@ -452,13 +484,43 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         console.log('🧩 [DEBUG] Found embedded puzzle data:', hotspot.puzzles);
         // Use the first puzzle from the hotspot
         const puzzle = hotspot.puzzles[0];
+        // 类型转换，保证type为前端格式
+        let frontendType = puzzle.type;
+        if (puzzle.type === 'text') frontendType = 'text input';
+        else if (puzzle.type === 'multiple_choice') frontendType = 'multiple choice';
+        else if (puzzle.type === 'true_false') frontendType = 'true or false';
+        console.log(`[TYPE CONVERT] Embedded puzzle type: '${puzzle.type}' => '${frontendType}'`);
+        // Fix options format for embedded puzzles too
+        let fixedOptions = puzzle.options;
+        if (puzzle.options && Array.isArray(puzzle.options)) {
+          // Check if options need conversion from {text, id} to {text, value}
+          if (puzzle.options.length > 0 && puzzle.options[0].id && !puzzle.options[0].value) {
+            fixedOptions = puzzle.options.map(opt => ({
+              text: opt.text,
+              value: opt.text // Use text as value for consistency
+            }));
+            console.log(`🔧 [OPTIONS FIX] Converted embedded options:`, {
+              original: puzzle.options,
+              fixed: fixedOptions
+            });
+          } else if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'string') {
+            // Handle string array format
+            fixedOptions = puzzle.options.map(opt => ({
+              text: opt,
+              value: opt
+            }));
+            console.log(`🔧 [OPTIONS FIX] Converted string array to objects:`, {
+              original: puzzle.options,
+              fixed: fixedOptions
+            });
+          }
+        }
+        
         puzzleData = {
-          id: puzzle.id,
-          type: puzzle.type,
-          question: puzzle.question,
-          answer: puzzle.answer,
-          options: puzzle.options || [],
-          image: puzzle.image_path
+          ...puzzle,
+          type: frontendType,
+          image: puzzle.image_path,
+          options: fixedOptions
         };
         console.log('🧩 [DEBUG] Using embedded puzzle:', {
           id: puzzleData.id,
@@ -473,6 +535,30 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           const hotspotNumericId = parseInt(hotspot.id.replace("hotspot_", ""));
           console.log('🧩 [DEBUG] Attempting API call with hotspot ID:', hotspotNumericId);
           puzzleData = await api.getPuzzleByHotspot(hotspotNumericId);
+          // 类型转换，保证type为前端格式
+          let frontendType = puzzleData.type;
+          if (puzzleData.type === 'text') frontendType = 'text input';
+          else if (puzzleData.type === 'multiple_choice') frontendType = 'multiple choice';
+          else if (puzzleData.type === 'true_false') frontendType = 'true or false';
+          console.log(`[TYPE CONVERT] API puzzle type: '${puzzleData.type}' => '${frontendType}'`);
+          // Fix options format - API returns {text, id} but Modal expects {text, value}
+          let fixedOptions = puzzleData.options;
+          if (puzzleData.options && Array.isArray(puzzleData.options)) {
+            fixedOptions = puzzleData.options.map(opt => ({
+              text: opt.text,
+              value: opt.text // Use text as value for consistency
+            }));
+            console.log(`🔧 [OPTIONS FIX] Converted API options:`, {
+              original: puzzleData.options,
+              fixed: fixedOptions
+            });
+          }
+          
+          puzzleData = {
+            ...puzzleData,
+            type: frontendType,
+            options: fixedOptions
+          };
           console.log('🧩 [DEBUG] Got puzzle from API:', puzzleData);
         } catch (apiError) {
           console.error('🧩 [DEBUG] Failed to fetch puzzle from API:', apiError);
@@ -488,6 +574,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       }
       
       const attempts = attemptCount[hotspot.id] || 0;
+      console.log(`🎯 [PUZZLE DEBUG] Setting current puzzle:`, {
+        id: puzzleData.id,
+        type: puzzleData.type,
+        hotspotId: hotspot.id,
+        attempts: attempts
+      });
+
       setCurrentPuzzle({
         ...puzzleData,
         hotspotId: hotspot.id,
@@ -497,7 +590,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   
       // Handle different puzzle types and their naming conventions
       const puzzleType = puzzleData.type;
-      console.log('Opening modal for puzzle type:', puzzleType);
+      console.log(`🎯 [PUZZLE DEBUG] Opening modal for puzzle type: "${puzzleType}"`);
       
       if (puzzleType === 'true_false' || puzzleType === 'true or false') {
         setShowTOFModal(true);
@@ -1048,7 +1141,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onClose={() => handleWarningClose(warning.id)}
         />
       ))}
-      {showMCModal && currentPuzzle && (
+      {showMCModal && currentPuzzle && (currentPuzzle.type === 'multiple_choice' || currentPuzzle.type === 'multiple choice') && (
         <MultipleChoiceModal
           show={showMCModal}
           puzzle={currentPuzzle}
@@ -1057,7 +1150,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onSubmit={handlePuzzleSubmit}
         />
       )}
-      {showTOFModal && currentPuzzle && currentPuzzle.type === 'true_false' && (
+      {showTOFModal && currentPuzzle && (currentPuzzle.type === 'true_false' || currentPuzzle.type === 'true or false') && (
         <TrueOrFalseModal
           show={showTOFModal}
           puzzle={currentPuzzle}
@@ -1066,7 +1159,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onSubmit={handlePuzzleSubmit}
         />
       )}
-      {showTIModal && currentPuzzle && currentPuzzle.type === 'text' && (
+      {showTIModal && currentPuzzle && (currentPuzzle.type === 'text' || currentPuzzle.type === 'text input') && (
         <TextInputModal
           show={showTIModal}
           puzzle={currentPuzzle}
