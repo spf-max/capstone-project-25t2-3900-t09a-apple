@@ -155,3 +155,30 @@ class ShareCodeResponse(BaseModel):
     room_code: str
     message: str
     room_id: int
+
+class StoryBase(BaseModel):
+    room_id:   int
+    content:   str
+    media_url: Optional[str] = None
+
+class StoryCreate(StoryBase):
+    pass
+
+class StoryOut(StoryBase):
+    id: int
+    class Config:
+        from_attributes = True
+
+class ClueBase(BaseModel):
+    room_id:    int
+    hotspot_id: Optional[int] = None
+    text:       str
+    media_url:  Optional[str] = None
+
+class ClueCreate(ClueBase):
+    pass
+
+class ClueOut(ClueBase):
+    id: int
+    class Config:
+        from_attributes = True

@@ -1,9 +1,9 @@
 from sqlalchemy.orm import Session, joinedload
-from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db
+from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db, Story, Clue  
 from typing import List, Optional
 from fastapi import Depends
 from datetime import datetime
-
+from backend.application.schemas import StoryCreate, ClueCreate
 class UserRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -142,3 +142,33 @@ class TaskRepository:
         if not title or not title.strip():
             raise ValueError("Title can't be nothing")
         return self.db_layer.create_task(title=title, completed=completed)
+
+class StoryRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, story_data: StoryCreate) -> Story:
+        obj = Story(**story_data.dict())
+        self.db.add(obj); self.db.commit(); self.db.refresh(obj)
+        return obj
+
+    def list_by_room(self, room_id: int) -> List[Story]:
+        return self.db.query(Story).filter(Story.room_id == room_id).all()
+    
+def get_story_repository(db: Session = Depends(get_db)) -> StoryRepository:
+    return StoryRepository(db)
+
+class ClueRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, clue_data: ClueCreate) -> Clue:
+        obj = Clue(**clue_data.dict())
+        self.db.add(obj); self.db.commit(); self.db.refresh(obj)
+        return obj
+
+    def list_by_room(self, room_id: int) -> List[Clue]:
+        return self.db.query(Clue).filter(Clue.room_id == room_id).all()
+
+def get_clue_repository(db: Session = Depends(get_db)) -> ClueRepository:
+    return ClueRepository(db)

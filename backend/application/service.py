@@ -1,8 +1,8 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from backend.database.database import Room
-from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
-from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
+from backend.database.database import Room, Story, Clue  
+from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository, StoryRepository, ClueRepository, get_story_repository, get_clue_repository
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, StoryCreate, ClueCreate
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta
@@ -268,5 +268,34 @@ class TaskService:
         task = self.repo.create_task(task_data)
         return TaskResponse.from_orm(task)
 
+class StoryService:
+    def __init__(self, repo: StoryRepository):
+        self.repo = repo
 
+    def create_story(self, data: StoryCreate) -> Story:
+        return self.repo.create(data)
+
+    def get_stories(self, room_id: int) -> List[Story]:
+        return self.repo.list_by_room(room_id)
+
+
+class ClueService:
+    def __init__(self, repo: ClueRepository):
+        self.repo = repo
+
+    def create_clue(self, data: ClueCreate) -> Clue:
+        return self.repo.create(data)
+
+    def get_clues(self, room_id: int) -> List[Clue]:
+        return self.repo.list_by_room(room_id)
+
+def get_story_service(
+    repo: StoryRepository = Depends(get_story_repository)
+) -> StoryService:
+    return StoryService(repo)
+
+def get_clue_service(
+    repo: ClueRepository = Depends(get_clue_repository)
+) -> ClueService:
+    return ClueService(repo)
 

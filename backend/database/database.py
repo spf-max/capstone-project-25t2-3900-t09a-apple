@@ -52,7 +52,8 @@ class Room(Base):
     creator = relationship("User", back_populates="created_rooms")
     participants = relationship("RoomParticipation", back_populates="room", cascade="all, delete-orphan")
     backgrounds = relationship("Background", back_populates="room", cascade="all, delete-orphan")
-
+    stories = relationship("Story", back_populates="room", cascade="all, delete-orphan")
+    clues   = relationship("Clue",  back_populates="room", cascade="all, delete-orphan")
     @staticmethod
     def generate_room_code():
         # generate room code
@@ -70,7 +71,6 @@ class RoomParticipation(Base):
 
     user = relationship("User", back_populates="room_participations")
     room = relationship("Room", back_populates="participants")
-
 
 class Background(Base):
     __tablename__ = "backgrounds"
@@ -97,6 +97,28 @@ class Hotspot(Base):
 
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])
+    clues = relationship("Clue", back_populates="hotspot", cascade="all, delete-orphan")
+
+class Story(Base):
+    __tablename__ = "stories"
+    id        = Column(Integer, primary_key=True, index=True)
+    room_id   = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    content   = Column(String, nullable=False)   
+    media_url = Column(String, nullable=True)    
+
+    room      = relationship("Room", back_populates="stories")
+
+class Clue(Base):
+    __tablename__ = "clues"
+    id         = Column(Integer, primary_key=True, index=True)
+    room_id    = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    hotspot_id = Column(Integer, ForeignKey("hotspots.id"), nullable=True)
+    text       = Column(String, nullable=False)  
+    media_url  = Column(String, nullable=True)   
+
+    room       = relationship("Room", back_populates="clues")
+    hotspot    = relationship("Hotspot", back_populates="clues")
+
 
 class Puzzle(Base):
     __tablename__ = "puzzles"

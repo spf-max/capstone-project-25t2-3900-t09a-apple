@@ -7,6 +7,7 @@ from pydantic import BaseModel, EmailStr
 from backend.application.schemas import RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
+from backend.application.schemas import StoryCreate, StoryOut, ClueCreate, ClueOut
 import os
 import shutil
 import uuid
@@ -14,6 +15,7 @@ from backend.application.schemas import PasswordResetConfirm, PasswordResetReque
 from backend.database.database import Room, Puzzle
 from typing import Optional, List, Dict
 from backend.application.service import send_password_reset_email, verify_reset_token
+from backend.application.service import StoryService, get_story_service, ClueService, get_clue_service
 
 
 router = APIRouter()
@@ -634,3 +636,45 @@ def reset_password(data: PasswordResetConfirm, db: Session = Depends(get_db), se
         raise HTTPException(status_code=404, detail="User not found")
 
     return {"message": "Password updated successfully."}
+
+@router.post("/stories", response_model=StoryOut)
+def create_story(
+    story: StoryCreate,
+    service: StoryService = Depends(get_story_service)
+):
+    return service.create_story(story)
+
+@router.get("/rooms/{room_id}/stories", response_model=List[StoryOut])
+def list_stories(
+    room_id: int,
+    service: StoryService = Depends(get_story_service)
+):
+    return service.get_stories(room_id)
+
+
+@router.post("/clues", response_model=ClueOut)
+def create_clue(
+    clue: ClueCreate,
+    service: ClueService = Depends(get_clue_service)
+):
+    return service.create_clue(clue)
+
+@router.get("/rooms/{room_id}/clues", response_model=List[ClueOut])
+def list_clues(
+    room_id: int,
+    service: ClueService = Depends(get_clue_service)
+):
+    return service.get_clues(room_id)
+
+@router.post("/clues/{clue_id}/media")
+def upload_clue_media(
+    clue_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    
+    media_url = save_and_get_url(file)
+    clue = db.query(Clue).get(clue_id)
+    clue.media_url = media_url
+    db.commit()
+    return {"media_url": media_url}
