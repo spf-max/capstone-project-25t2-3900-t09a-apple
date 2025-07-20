@@ -206,7 +206,14 @@ def create_room(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail="Failed to create room")
+        # Log the actual error for debugging
+        import traceback
+        print(f"Error creating room: {str(e)}")
+        print("Traceback:")
+        traceback.print_exc()
+        
+        # Return the actual error message for debugging
+        raise HTTPException(status_code=500, detail=f"Failed to create room: {str(e)}")
 
 # Still need debug and modify
 @router.get("/rooms", response_model=List[RoomResponse])
@@ -336,7 +343,9 @@ def join_room_with_code(
 # ==========================================================
 
 UPLOAD_FOLDER = "backend/uploads/backgrounds"
+PUZZLE_UPLOAD_FOLDER = "backend/uploads/puzzles"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(PUZZLE_UPLOAD_FOLDER, exist_ok=True)
 
 @router.post("/upload/background")
 def upload_background_temp(
@@ -355,6 +364,25 @@ def upload_background_temp(
     
     # Return the URL that can be accessed via static files
     image_url = f"http://localhost:8000/uploads/backgrounds/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
+
+@router.post("/upload/puzzle-image")
+def upload_puzzle_image(
+    file: UploadFile = File(...),
+):
+    """Upload puzzle image and return URL - for game editor use before room creation"""
+    
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(PUZZLE_UPLOAD_FOLDER, unique_filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/puzzles/{unique_filename}"
     return {"image_url": image_url, "file_path": file_path}
 
 @router.post("/room/{room_id}/background")
@@ -422,13 +450,6 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
                     detail=f"Invalid target_room_id: {h.target_room_id}"
                 )
     
-        if h.puzzle_id is not None:
-            puzzle_exists = db.query(Puzzle).filter(Puzzle.id == h.puzzle_id).first()
-            if not puzzle_exists:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Invalid puzzle_id: {h.puzzle_id}"
-                )
 
     hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
     db.add_all(hotspot_objs)
@@ -451,7 +472,6 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
             "height": h.height,
             "type": h.type,
             "target_room_id": h.target_room_id,
-            "puzzle_id": h.puzzle_id
         }
         for h in hotspots
     ]
@@ -479,20 +499,7 @@ def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
         })
     return navigation
 
-@router.get("/hotspots/{hotspot_id}/puzzle", response_model=PuzzleOut)
-def get_puzzle_by_hotspot(
-    hotspot_id: int,
-    db: Session = Depends(get_db)
-):
-    hotspot = db.query(Hotspot).filter(Hotspot.id == hotspot_id).first()
-    if not hotspot or not hotspot.puzzle_id:
-        raise HTTPException(status_code=404, detail="No puzzle linked to this hotspot.")
-
-    puzzle = db.query(Puzzle).filter(Puzzle.id == hotspot.puzzle_id).first()
-    if not puzzle:
-        raise HTTPException(status_code=404, detail="Puzzle not found.")
-
-    return puzzle
+# Puzzle-hotspot relationship removed - puzzles are now handled via frontend data
 
 @router.post("/puzzles", response_model=PuzzleOut)
 def create_puzzle(
@@ -644,6 +651,8 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
 @router.get("/room/{room_id}/game-data")
 def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     """Get complete game data for a room including backgrounds, hotspots, and puzzles"""
+    print(f"🎮 [DEBUG] Getting game data for room {room_id}")
+    
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail=f"Room {room_id} not found")
@@ -653,10 +662,17 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     
     # Fetch backgrounds and hotspots
     backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+    print(f"🎮 [DEBUG] Found {len(backgrounds)} backgrounds")
     
     scenes = []
+    total_hotspots = 0
     for bg in backgrounds:
         hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
+        print(f"🎮 [DEBUG] Background {bg.id} ({bg.scene_name}) has {len(hotspots)} hotspots")
+        for h in hotspots:
+            print(f"🎮 [DEBUG]   Hotspot: x={h.x}, y={h.y}, w={h.width}, h={h.height}, type={h.type}, target={h.target_room_id}")
+        total_hotspots += len(hotspots)
+        
         scenes.append({
             "scene": bg.scene_name,
             "background_id": bg.id,
@@ -674,18 +690,35 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
             ]
         })
     
-    # Fetch puzzles
+    # Fetch puzzles and convert to dict format
     puzzles = db.query(Puzzle).filter(Puzzle.room_id == room_id).all()
+    print(f"🧩 [DEBUG] Found {len(puzzles)} puzzles")
     
-    return {
+    puzzle_data = []
+    for puzzle in puzzles:
+        print(f"🧩 [DEBUG] Puzzle {puzzle.id}: type={puzzle.type}, question='{puzzle.question[:50]}...'")
+        puzzle_dict = {
+            "id": puzzle.id,
+            "room_id": puzzle.room_id,
+            "type": puzzle.type,
+            "question": puzzle.question,
+            "answer": puzzle.answer,
+            "options": puzzle.options or []
+        }
+        puzzle_data.append(puzzle_dict)
+    
+    result = {
         "room_id": room.id,
         "room_name": room.name,
         "room_code": room.room_code,
         "category": room.category,
         "level": room.level,
         "scenes": scenes,
-        "puzzles": []
+        "puzzles": puzzle_data
     }
+    
+    print(f"🎮 [DEBUG] Returning game data: {len(scenes)} scenes, {total_hotspots} total hotspots, {len(puzzle_data)} puzzles")
+    return result
 
 @router.post("/request-password-reset")
 def request_password_reset(data: PasswordResetRequest, db: Session = Depends(get_db), service: UserService = Depends(get_user_service)):

@@ -717,6 +717,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const [currentImageType, setCurrentImageType] = useState(null);
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentClueId, setCurrentClueId] = useState(null);
+  const [currentPuzzleId, setCurrentPuzzleId] = useState(null);
 
   // Navigation-specific settings
   const [targetScene, setTargetScene] = useState(hotspot.targetScene || '');
@@ -753,7 +754,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       id: `puzzle_${Date.now()}`,
       question: '',
       answer: '',
-      type: 'text',
+      type: 'text input',
       options: []
     }]);
   };
@@ -848,6 +849,9 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
     if (type === 'clue') {
       setCurrentClueId(id);
       setCurrentImageType('clue');
+    } else if (type === 'puzzle') {
+      setCurrentPuzzleId(id);
+      setCurrentImageType('puzzle');
     } else if (type === 'interaction') {
       setCurrentImageType('interaction');
     }
@@ -855,21 +859,66 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   };
 
   const handleImageUploaded = async (file) => {
-    const imageUrl = URL.createObjectURL(file);
-    const imageData = {
-      file: file,
-      url: imageUrl,
-      name: file.name
-    };
+    try {
+      let serverImageUrl = null;
+      
+      // Upload puzzle images to server
+      if (currentImageType === 'puzzle') {
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        const response = await fetch('http://localhost:8000/api/upload/puzzle-image', {
+          method: 'POST',
+          body: formData,
+        });
+        
+        if (response.ok) {
+          const result = await response.json();
+          serverImageUrl = result.image_url;
+        }
+      }
+      
+      // For other types or if upload fails, use blob URL as fallback
+      const imageUrl = serverImageUrl || URL.createObjectURL(file);
+      const imageData = {
+        file: file,
+        url: imageUrl,
+        name: file.name
+      };
 
-    if (currentImageType === 'interaction') {
-      setInteractionImage(imageData);
-    } else if (currentImageType === 'clue' && currentClueId) {
-      updateClue(currentClueId, 'image', imageData);
+      if (currentImageType === 'interaction') {
+        setInteractionImage(imageData);
+      } else if (currentImageType === 'clue' && currentClueId) {
+        updateClue(currentClueId, 'image', imageData);
+      } else if (currentImageType === 'puzzle' && currentPuzzleId) {
+        updatePuzzle(currentPuzzleId, 'image', imageData);
+      }
+
+      setCurrentImageType(null);
+      setCurrentClueId(null);
+      setCurrentPuzzleId(null);
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      // Fallback to blob URL
+      const imageUrl = URL.createObjectURL(file);
+      const imageData = {
+        file: file,
+        url: imageUrl,
+        name: file.name
+      };
+
+      if (currentImageType === 'interaction') {
+        setInteractionImage(imageData);
+      } else if (currentImageType === 'clue' && currentClueId) {
+        updateClue(currentClueId, 'image', imageData);
+      } else if (currentImageType === 'puzzle' && currentPuzzleId) {
+        updatePuzzle(currentPuzzleId, 'image', imageData);
+      }
+
+      setCurrentImageType(null);
+      setCurrentClueId(null);
+      setCurrentPuzzleId(null);
     }
-
-    setCurrentImageType(null);
-    setCurrentClueId(null);
   };
 
   const removeImage = (clueId) => {
@@ -887,11 +936,48 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
     setInteractionImage(null);
   };
 
+  const removePuzzleImage = (puzzleId) => {
+    const puzzle = puzzles.find(p => p.id === puzzleId);
+    if (puzzle && puzzle.image && puzzle.image.url) {
+      URL.revokeObjectURL(puzzle.image.url);
+    }
+    updatePuzzle(puzzleId, 'image', null);
+  };
+
   const handleSave = () => {
+    // Map frontend puzzle types to backend types
+    const mappedPuzzles = puzzles.map(puzzle => {
+      let backendType = puzzle.type;
+      if (puzzle.type === 'text input') backendType = 'text';
+      else if (puzzle.type === 'multiple choice') backendType = 'multiple_choice';
+      else if (puzzle.type === 'true or false') backendType = 'true_false';
+
+      // For multiple choice and true/false, format options for backend
+      let formattedOptions = puzzle.options;
+      if (backendType === 'multiple_choice' || backendType === 'true_false') {
+        if (backendType === 'true_false') {
+          // Ensure true/false has the right options
+          formattedOptions = [{ text: 'true' }, { text: 'false' }];
+        } else if (puzzle.options && Array.isArray(puzzle.options)) {
+          // Convert string array to object array for multiple choice
+          formattedOptions = puzzle.options
+            .filter(opt => opt && opt.trim() !== '')
+            .map(opt => ({ text: opt }));
+        }
+      }
+
+      return {
+        ...puzzle,
+        type: backendType,
+        options: formattedOptions,
+        image_path: puzzle.image?.url || null
+      };
+    });
+
     const updatedHotspot = {
       ...hotspot,
       tooltip,
-      puzzles,
+      puzzles: mappedPuzzles,
       clues,
       interactionDescription,
       interactionImage
@@ -1043,23 +1129,83 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <label>Type</label>
                     <select
                       value={puzzle.type}
-                      onChange={e => updatePuzzle(puzzle.id, 'type', e.target.value)}
+                      onChange={e => {
+                        updatePuzzle(puzzle.id, 'type', e.target.value);
+                        // Reset options when changing to multiple choice
+                        if (e.target.value === 'multiple choice' && !puzzle.options?.length) {
+                          updatePuzzle(puzzle.id, 'options', ['', '']);
+                        }
+                      }}
                     >
-                      <option value="text">Text Answer</option>
-                      <option value="multiple">Multiple Choice</option>
-                      <option value="number">Number</option>
+                      <option value="text input">Text Input</option>
+                      <option value="multiple choice">Multiple Choice</option>
+                      <option value="true or false">True or False</option>
                     </select>
                   </div>
-                  {puzzle.type === 'multiple' ? (
+                  {puzzle.type === 'multiple choice' ? (
                     <div className="form-group">
-                      <label>Options (comma separated)</label>
-                      <input
-                        value={puzzle.options?.join(', ') || ''}
-                        onChange={e => updatePuzzle(puzzle.id, 'options',
-                          e.target.value.split(',').map(o => o.trim()).filter(Boolean)
-                        )}
-                        placeholder="Option 1, Option 2, Option 3"
-                      />
+                      <label>Answer Options</label>
+                      <div className="options-list">
+                        {(puzzle.options || []).map((option, optionIndex) => (
+                          <div key={optionIndex} className="option-item">
+                            <input
+                              value={option}
+                              onChange={e => {
+                                const newOptions = [...(puzzle.options || [])];
+                                newOptions[optionIndex] = e.target.value;
+                                updatePuzzle(puzzle.id, 'options', newOptions);
+                              }}
+                              placeholder={`Option ${optionIndex + 1}`}
+                            />
+                            <button
+                              onClick={() => {
+                                const newOptions = puzzle.options.filter((_, i) => i !== optionIndex);
+                                updatePuzzle(puzzle.id, 'options', newOptions);
+                              }}
+                              className="remove-option-btn"
+                              type="button"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        ))}
+                        <button
+                          onClick={() => {
+                            const newOptions = [...(puzzle.options || []), ''];
+                            updatePuzzle(puzzle.id, 'options', newOptions);
+                          }}
+                          className="add-option-btn"
+                          type="button"
+                        >
+                          <Plus size={14} /> Add Option
+                        </button>
+                      </div>
+                      <div className="form-group" style={{ marginTop: '10px' }}>
+                        <label>Correct Answer</label>
+                        <select
+                          value={puzzle.answer}
+                          onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
+                        >
+                          <option value="">Select correct answer...</option>
+                          {(puzzle.options || []).map((option, index) => (
+                            <option key={index} value={option}>
+                              {option || `Option ${index + 1}`}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ) : puzzle.type === 'true or false' ? (
+                    <div className="form-group">
+                      <label>Correct Answer</label>
+                      <select
+                        value={puzzle.answer}
+                        onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
+                      >
+                        <option value="">Select answer...</option>
+                        <option value="true">True</option>
+                        <option value="false">False</option>
+                      </select>
                     </div>
                   ) : (
                     <div className="form-group">
@@ -1071,6 +1217,26 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                       />
                     </div>
                   )}
+                  
+                  {/* Puzzle Image Upload */}
+                  <div className="form-group">
+                    <label>Puzzle Image (Optional)</label>
+                    <ImageContainer>
+                      {puzzle.image ? (
+                        <ThumbnailContainer>
+                          <ThumbnailImage src={puzzle.image.url} alt="Puzzle" />
+                          <ThumbnailRemove onClick={() => removePuzzleImage(puzzle.id)}>
+                            <X size={12} />
+                          </ThumbnailRemove>
+                        </ThumbnailContainer>
+                      ) : (
+                        <ImageUploadButton onClick={() => handleImageUpload(puzzle.id, 'puzzle')}>
+                          <Upload size={16} />
+                          Add Image
+                        </ImageUploadButton>
+                      )}
+                    </ImageContainer>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1199,7 +1365,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         show={showImageModal}
         onHide={() => setShowImageModal(false)}
         onUpload={handleImageUploaded}
-        title={currentImageType === 'interaction' ? "Upload Interaction Image" : "Upload Clue Image"}
+        title={
+          currentImageType === 'interaction' ? "Upload Interaction Image" : 
+          currentImageType === 'puzzle' ? "Upload Puzzle Image" : 
+          "Upload Clue Image"
+        }
         style={{ zIndex: 2000 }} 
       />
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { LogOut, X, Eye, Lightbulb, ArrowLeft, ArrowRight, Volume2, VolumeX, RotateCcw, Settings, Maximize } from 'lucide-react';
 import GameViewport from './GameViewport';
 import HotspotSystem from './HotspotSystem';
@@ -73,6 +73,45 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     return types[index % types.length];
   };
 
+  // Helper function to remove duplicate/overlapping hotspots
+  const removeDuplicateHotspots = (hotspots) => {
+    const deduplicatedHotspots = [];
+    const threshold = 5; // 5% tolerance for position differences
+    
+    hotspots.forEach((hotspot, index) => {
+      const isDuplicate = deduplicatedHotspots.some(existing => {
+        const xDiff = Math.abs(existing.x - hotspot.x);
+        const yDiff = Math.abs(existing.y - hotspot.y);
+        const widthDiff = Math.abs(existing.width - hotspot.width);
+        const heightDiff = Math.abs(existing.height - hotspot.height);
+        
+        // Check if positions and sizes are very similar (within threshold)
+        return xDiff <= threshold && 
+               yDiff <= threshold && 
+               widthDiff <= threshold && 
+               heightDiff <= threshold &&
+               existing.type === hotspot.type;
+      });
+      
+      if (!isDuplicate) {
+        console.log(`🎯 [DEBUG] Keeping hotspot ${index}:`, {
+          x: hotspot.x, y: hotspot.y, 
+          width: hotspot.width, height: hotspot.height, 
+          type: hotspot.type
+        });
+        deduplicatedHotspots.push(hotspot);
+      } else {
+        console.log(`🎯 [DEBUG] Removing duplicate hotspot ${index}:`, {
+          x: hotspot.x, y: hotspot.y, 
+          width: hotspot.width, height: hotspot.height, 
+          type: hotspot.type
+        });
+      }
+    });
+    
+    return deduplicatedHotspots;
+  };
+
   // Get game scenes - either from preview data or default sample data
   const getGameScenes = () => {
     // Check if we have game data from the API (both preview and regular mode)
@@ -89,7 +128,27 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           backgroundIdToIndex[scene.background_id] = index;
         });
         
+        // Get available puzzles from the game data
+        const puzzles = session.gameData.puzzles || [];
+        console.log('🧩 [DEBUG] Available puzzles for assignment:', puzzles.length, puzzles);
+        console.log('🎮 [DEBUG] Session gameData structure:', {
+          scenes: session.gameData.scenes?.length,
+          puzzles: session.gameData.puzzles?.length,
+          room_id: session.gameData.room_id
+        });
+        let puzzleIndex = 0;
+        
         scenes.forEach((scene, index) => {
+          console.log(`🎮 [DEBUG] Processing scene ${index}: ${scene.scene}, background_id: ${scene.background_id}, hotspots: ${scene.hotspots?.length || 0}`);
+          
+          // Remove duplicate/overlapping hotspots
+          const originalHotspots = scene.hotspots || [];
+          const deduplicatedHotspots = removeDuplicateHotspots(originalHotspots);
+          
+          if (originalHotspots.length !== deduplicatedHotspots.length) {
+            console.log(`🎯 [DEBUG] Removed ${originalHotspots.length - deduplicatedHotspots.length} duplicate hotspots from scene ${index}`);
+          }
+          
           // Use the image path from the API, with fallback for legacy blob URLs
           let imageUrl = scene.image_path;
           
@@ -103,7 +162,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             id: index.toString(),
             name: scene.scene || `Scene ${index + 1}`,
             image: imageUrl,
-            hotspots: scene.hotspots?.map((h, hIndex) => {
+            hotspots: deduplicatedHotspots.map((h, hIndex) => {
+              console.log(`🎯 [DEBUG] Processing hotspot ${hIndex} in scene ${index}:`, {
+                x: h.x, y: h.y, width: h.width, height: h.height, 
+                type: h.type, target_room_id: h.target_room_id
+              });
               const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
               const action = hasTarget ? 'navigate' : 'interact';
               
@@ -120,7 +183,21 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 }
               }
               
-              return {
+              // Assign puzzle to interactive hotspots if available
+              let puzzleData = [];
+              if (!hasTarget && puzzleIndex < puzzles.length) {
+                puzzleData = [puzzles[puzzleIndex]];
+                console.log(`🧩 [DEBUG] Assigned puzzle ${puzzles[puzzleIndex].id} to hotspot ${hIndex} in scene ${index}:`, {
+                  puzzle_type: puzzles[puzzleIndex].type,
+                  puzzle_question: puzzles[puzzleIndex].question.substring(0, 50) + '...',
+                  hotspot_coords: `(${h.x}, ${h.y})`
+                });
+                puzzleIndex++;
+              } else {
+                console.log(`🎯 [DEBUG] Hotspot ${hIndex} in scene ${index}: hasTarget=${hasTarget}, puzzleIndex=${puzzleIndex}, available_puzzles=${puzzles.length}`);
+              }
+              
+              const hotspotResult = {
                 id: `hotspot_${scene.background_id}_${hIndex}`,
                 x: h.x,
                 y: h.y,
@@ -129,8 +206,18 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 type: h.type || getRandomHotspotType(hIndex),
                 tooltip: h.tooltip || 'Click to interact',
                 action: action,
-                targetScene: targetScene
+                targetScene: targetScene,
+                puzzles: puzzleData
               };
+              
+              console.log(`🎯 [DEBUG] Created hotspot result:`, {
+                id: hotspotResult.id,
+                action: hotspotResult.action,
+                has_puzzles: hotspotResult.puzzles.length > 0,
+                puzzle_count: hotspotResult.puzzles.length
+              });
+              
+              return hotspotResult;
             }) || []
           };
         });
@@ -192,7 +279,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     };
   };
 
-  const gameScenes = getGameScenes();
+  const gameScenes = useMemo(() => getGameScenes(), [session?.gameData]);
 
   // Show leave confirmation dialog
   const handleLeaveClick = () => {
@@ -211,7 +298,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
-    console.log('Hotspot clicked:', hotspot);
+    console.log('🎯 [DEBUG] Hotspot clicked:', {
+      id: hotspot.id,
+      x: hotspot.x,
+      y: hotspot.y,
+      type: hotspot.type,
+      action: hotspot.action,
+      has_puzzles: !!(hotspot.puzzles && hotspot.puzzles.length > 0),
+      puzzle_count: hotspot.puzzles?.length || 0,
+      targetScene: hotspot.targetScene
+    });
 
     // Set click position from event
     const clickX = event?.clientX || 400;
@@ -231,6 +327,39 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     setTimeout(() => {
       setActiveEffects(prev => prev.filter(effect => effect.id !== effectId));
     }, 1000);
+
+    // First check if hotspot has puzzle data, regardless of action
+    if (hotspot.puzzles && hotspot.puzzles.length > 0) {
+      console.log('🧩 [DEBUG] Hotspot contains puzzle data, showing puzzle:', hotspot.puzzles[0]);
+      handlePuzzle(hotspot);
+      return;
+    } else {
+      console.log('🎯 [DEBUG] Hotspot has no puzzle data, checking for available puzzles in scene');
+      console.log('🎯 [DEBUG] Clicked hotspot type:', hotspot.type);
+      
+      // If this hotspot doesn't have a puzzle, but it's marked as a puzzle type,
+      // check if there are any available puzzles in the current scene
+      if (hotspot.type === 'puzzle') {
+        const currentSceneData = getCurrentScene();
+        console.log('🎯 [DEBUG] Current scene hotspots:', currentSceneData?.hotspots?.map(h => ({
+          id: h.id,
+          type: h.type, 
+          has_puzzles: !!(h.puzzles && h.puzzles.length > 0)
+        })));
+        
+        const puzzleHotspot = currentSceneData?.hotspots?.find(h => h.puzzles && h.puzzles.length > 0);
+        
+        if (puzzleHotspot) {
+          console.log('🧩 [DEBUG] Found puzzle in another hotspot, using that puzzle:', puzzleHotspot.puzzles[0]);
+          handlePuzzle(puzzleHotspot);
+          return;
+        } else {
+          console.log('🎯 [DEBUG] No puzzle found in any hotspot in current scene');
+        }
+      }
+      
+      console.log('🎯 [DEBUG] No puzzle data found, proceeding to action-based handling');
+    }
 
     switch (hotspot.action) {
       case 'navigate':
@@ -252,6 +381,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         handleEscape();
         break;
       default:
+        // If no specific action but it's an interactive hotspot, show interaction
+        if (hotspot.type === 'interactive') {
+          handleInteraction(hotspot);
+        }
         break;
     }
   };
@@ -299,15 +432,61 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle puzzle interactions
   const handlePuzzle = async (hotspot) => {
+    console.log('🧩 [DEBUG] Handle puzzle called with hotspot:', {
+      id: hotspot.id,
+      puzzles_length: hotspot.puzzles?.length || 0,
+      solved: solvedPuzzles.includes(hotspot.id)
+    });
+    
     if (solvedPuzzles.includes(hotspot.id)) {
+      console.log('🧩 [DEBUG] Puzzle already solved for hotspot:', hotspot.id);
       addFloatingText('✨Solved✨');
       return;
     }
   
     try {
-      const puzzleData = await api.getPuzzleByHotspot(
-        parseInt(hotspot.id.replace("hotspot_", ""))
-      );
+      let puzzleData = null;
+      
+      // Check if hotspot has embedded puzzle data (from game editor)
+      if (hotspot.puzzles && hotspot.puzzles.length > 0) {
+        console.log('🧩 [DEBUG] Found embedded puzzle data:', hotspot.puzzles);
+        // Use the first puzzle from the hotspot
+        const puzzle = hotspot.puzzles[0];
+        puzzleData = {
+          id: puzzle.id,
+          type: puzzle.type,
+          question: puzzle.question,
+          answer: puzzle.answer,
+          options: puzzle.options || [],
+          image: puzzle.image_path
+        };
+        console.log('🧩 [DEBUG] Using embedded puzzle:', {
+          id: puzzleData.id,
+          type: puzzleData.type,
+          question: puzzleData.question.substring(0, 50) + '...',
+          options_count: puzzleData.options.length
+        });
+      } else {
+        console.log('🧩 [DEBUG] No embedded puzzle data, trying API...');
+        // Try to fetch from API (for games created through backend)
+        try {
+          const hotspotNumericId = parseInt(hotspot.id.replace("hotspot_", ""));
+          console.log('🧩 [DEBUG] Attempting API call with hotspot ID:', hotspotNumericId);
+          puzzleData = await api.getPuzzleByHotspot(hotspotNumericId);
+          console.log('🧩 [DEBUG] Got puzzle from API:', puzzleData);
+        } catch (apiError) {
+          console.error('🧩 [DEBUG] Failed to fetch puzzle from API:', apiError);
+          addFloatingText("No puzzle found");
+          return;
+        }
+      }
+      
+      if (!puzzleData) {
+        console.error('No puzzle data available');
+        addFloatingText("No puzzle available");
+        return;
+      }
+      
       const attempts = attemptCount[hotspot.id] || 0;
       setCurrentPuzzle({
         ...puzzleData,
@@ -316,14 +495,22 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         attemptCount: attempts
       });
   
-      if (puzzleData.type === 'true_false') {
+      // Handle different puzzle types and their naming conventions
+      const puzzleType = puzzleData.type;
+      console.log('Opening modal for puzzle type:', puzzleType);
+      
+      if (puzzleType === 'true_false' || puzzleType === 'true or false') {
         setShowTOFModal(true);
-      } else if (puzzleData.type === 'multiple_choice') {
+      } else if (puzzleType === 'multiple_choice' || puzzleType === 'multiple choice') {
         setShowMCModal(true);
-      } else if (puzzleData.type === 'text') {
+      } else if (puzzleType === 'text' || puzzleType === 'text input') {
         setShowTIModal(true);
+      } else {
+        console.warn('Unknown puzzle type:', puzzleType);
+        addFloatingText("Unknown puzzle type");
       }
     } catch (error) {
+      console.error('Puzzle error:', error);
       addFloatingText("Failed to load puzzle");
     }
   };

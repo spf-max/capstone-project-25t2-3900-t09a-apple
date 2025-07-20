@@ -51,13 +51,23 @@ const Game = () => {
           }
         } else if (roomId && studentName) {
           // Regular game mode - fetch actual game data
+          console.log('🎮 [DEBUG] Fetching game data for room:', roomId);
           const gameData = await api.get(`/room/${roomId}/game-data`);
+          console.log('🎮 [DEBUG] Received game data:', {
+            room_id: gameData.room_id,
+            scenes_count: gameData.scenes?.length || 0,
+            puzzles_count: gameData.puzzles?.length || 0,
+            scenes: gameData.scenes,
+            puzzles: gameData.puzzles
+          });
+          
           const sessionData = {
             roomCode: gameData.room_code || roomId,
             studentName: decodeURIComponent(studentName),
             joinedAt: new Date().toISOString(),
             gameData: gameData
           };
+          console.log('🎮 [DEBUG] Setting session data:', sessionData);
           setSession(sessionData);
         } else {
           setError('Invalid game link. Please check with your educator.');

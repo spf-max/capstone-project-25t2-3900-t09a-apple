@@ -21,8 +21,16 @@ class ApiClient {
       },
     };
 
+    console.log('API Request:', {
+      url,
+      method: config.method || 'GET',
+      headers: config.headers,
+      body: config.body
+    });
+
     try {
       const response = await fetch(url, config);
+      console.log('API Response status:', response.status);
       
       if (response.status === 401) {
         localStorage.removeItem('token');
@@ -31,14 +39,27 @@ class ApiClient {
         throw new Error('Session expired. Please log in again.');
       }
 
-      const data = await response.json();
+      let data;
+      const responseText = await response.text();
+      console.log('Raw response text:', responseText);
+      
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+        console.log('API Response data:', data);
+      } catch (jsonError) {
+        console.error('Failed to parse JSON response:', jsonError);
+        throw new Error(`Invalid JSON response from server: ${responseText}`);
+      }
       
       if (!response.ok) {
-        throw new Error(data.detail || 'Request failed');
+        console.error('API Error - Status:', response.status, 'Data:', data);
+        const errorMessage = data.detail || data.message || data.error || `Server error: ${response.status}`;
+        throw new Error(errorMessage);
       }
       
       return data;
     } catch (error) {
+      console.error('API Request failed:', error);
       throw error;
     }
   }
@@ -123,6 +144,22 @@ class ApiClient {
 
   getPuzzleByHotspot(hotspotId) {
     return this.get(`/hotspots/${hotspotId}/puzzle`);
+  }
+
+  createPuzzle(puzzleData) {
+    return this.post('/puzzles', puzzleData);
+  }
+
+  updatePuzzle(puzzleId, puzzleData) {
+    return this.put(`/puzzles/${puzzleId}`, puzzleData);
+  }
+
+  deletePuzzle(puzzleId) {
+    return this.delete(`/puzzles/${puzzleId}`);
+  }
+
+  createHotspots(hotspots) {
+    return this.post('/hotspots/batch', hotspots);
   }
 }
 
