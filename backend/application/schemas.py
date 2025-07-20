@@ -113,7 +113,7 @@ class HotspotBase(BaseModel):
     y: float
     width: float
     height: float
-    type: str = "interactive"
+    type: str
     target_room_id: Optional[int] = None
     background_id: int
 
