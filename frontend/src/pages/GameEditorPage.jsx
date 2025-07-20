@@ -9,7 +9,7 @@ const GameEditorPage = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const initializeEditor = () => {
+    const initializeEditor = async () => {
       try {
         // Try to get data from URL parameters first
         const urlParams = new URLSearchParams(window.location.search);
@@ -43,12 +43,75 @@ const GameEditorPage = () => {
 
         // If editing mode, we need to load existing game data
         if (editParam && initialData.isEdit) {
-          // TODO: Load existing room data from API
-          // For now, we'll use the basic data and let user add backgrounds/hotspots
-          console.log('Edit mode for room:', editParam);
-          // In a real implementation, you would:
-          // const roomData = await api.fetchRoom(editParam);
-          // And merge it with initialData
+          console.log('Loading existing room data for room:', editParam);
+          
+          try {
+            const roomData = await api.fetchRoom(editParam);
+            console.log('Fetched room data:', roomData);
+            
+            // Transform room data to editor format
+            if (roomData.scenes && roomData.scenes.length > 0) {
+              const backgrounds = [];
+              const backgroundNames = {};
+              const hotspotsByBg = {};
+              
+              roomData.scenes.forEach((scene, index) => {
+                // Store background image URLs
+                backgrounds.push(scene.image_path);
+                
+                // Store scene names
+                backgroundNames[index.toString()] = scene.scene || `Scene ${index + 1}`;
+                
+                // Transform hotspots to editor format
+                if (scene.hotspots && scene.hotspots.length > 0) {
+                  hotspotsByBg[index.toString()] = scene.hotspots.map((hotspot, hIndex) => {
+                    // Find target scene index for navigation hotspots
+                    let targetScene = '';
+                    if (hotspot.target_room_id) {
+                      const targetIndex = roomData.scenes.findIndex(s => s.background_id === hotspot.target_room_id);
+                      if (targetIndex !== -1) {
+                        targetScene = targetIndex.toString();
+                      }
+                    }
+                    
+                    return {
+                      id: `hotspot_${scene.background_id}_${hIndex}`,
+                      x: hotspot.x,
+                      y: hotspot.y,
+                      width: hotspot.width,
+                      height: hotspot.height,
+                      type: hotspot.type || 'interactive',
+                      tooltip: hotspot.tooltip || 'Click to interact',
+                      targetScene: targetScene,
+                      // Add default values for other hotspot properties
+                      puzzles: [],
+                      clues: [],
+                      interactionDescription: ''
+                    };
+                  });
+                } else {
+                  hotspotsByBg[index.toString()] = [];
+                }
+              });
+              
+              // Merge with initial data
+              initialData = {
+                ...initialData,
+                backgrounds: backgrounds,
+                backgroundNames: backgroundNames,
+                hotspotsByBg: hotspotsByBg
+              };
+              
+              console.log('Transformed data for editor:', {
+                backgrounds: backgrounds.length,
+                scenes: Object.keys(backgroundNames).length,
+                hotspots: Object.keys(hotspotsByBg).length
+              });
+            }
+          } catch (error) {
+            console.error('Failed to load existing room data:', error);
+            // Continue with basic data - user can still edit
+          }
         }
         
         // Validate data is recent (within 1 hour)

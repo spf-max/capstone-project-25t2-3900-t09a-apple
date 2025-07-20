@@ -68,6 +68,10 @@ class ApiClient {
     return this.get('/rooms');
   }
 
+  fetchRoom(roomId) {
+    return this.get(`/room/${roomId}/game-data`);
+  }
+
   createRoom(payload) {
     return this.post('/room', payload);
   }

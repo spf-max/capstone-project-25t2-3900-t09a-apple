@@ -81,13 +81,21 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       // If we have scenes, convert API scenes to game interface format
       if (scenes.length > 0) {
         const gameScenes = {};
+        
+        // Create a mapping from background_id to scene index
+        const backgroundIdToIndex = {};
         scenes.forEach((scene, index) => {
-          // Handle blob URLs that might be expired
+          backgroundIdToIndex[scene.background_id] = index;
+        });
+        
+        scenes.forEach((scene, index) => {
+          // Use the image path from the API, with fallback for legacy blob URLs
           let imageUrl = scene.image_path;
+          
+          // Only fallback to default images if the URL is a blob URL (legacy data)
           if (imageUrl.startsWith('blob:')) {
-            console.warn('🚨 Blob URL detected, may be expired:', imageUrl);
-            // For now, use a default image if blob URL is invalid
-            imageUrl = '/images/escape-room/Lab1.png'; // Default fallback
+            console.warn('🚨 Legacy blob URL detected, using default:', imageUrl);
+            imageUrl = index === 0 ? '/images/escape-room/Lab1.png' : '/images/escape-room/Lab2.png';
           }
           
           gameScenes[index] = {
@@ -98,6 +106,19 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
               const action = hasTarget ? 'navigate' : 'interact';
               
+              // Map target_room_id to the correct scene index
+              let targetScene = undefined;
+              if (hasTarget) {
+                // target_room_id now contains the background_id of the target scene
+                const targetIndex = scenes.findIndex(s => s.background_id === h.target_room_id);
+                
+                if (targetIndex !== -1) {
+                  targetScene = String(targetIndex);
+                } else {
+                  console.warn('Target background not found for hotspot:', h.target_room_id, 'Available backgrounds:', scenes.map(s => s.background_id));
+                }
+              }
+              
               return {
                 id: `hotspot_${scene.background_id}_${hIndex}`,
                 x: h.x,
@@ -107,7 +128,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 type: h.type || getRandomHotspotType(hIndex),
                 tooltip: h.tooltip || 'Click to interact',
                 action: action,
-                targetScene: hasTarget ? String(h.target_room_id) : undefined
+                targetScene: targetScene
               };
             }) || []
           };
