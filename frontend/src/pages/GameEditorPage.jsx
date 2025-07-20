@@ -117,12 +117,28 @@ const GameEditorPage = () => {
                 else if (puzzle.type === 'true_false') frontendType = 'true or false';
                 console.log(`🔄 [LOAD DEBUG] Result: "${frontendType}"`);
 
+                // Convert options from API format {id, text} to string array for editor
+                let editorOptions = [];
+                if (puzzle.options && Array.isArray(puzzle.options)) {
+                  if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'object' && puzzle.options[0].text) {
+                    // Convert {id, text} format to string array
+                    editorOptions = puzzle.options.map(opt => opt.text);
+                    console.log(`🔄 [LOAD DEBUG] Converted API options to editor format:`, {
+                      original: puzzle.options,
+                      converted: editorOptions
+                    });
+                  } else {
+                    // Already in string array format
+                    editorOptions = puzzle.options;
+                  }
+                }
+
                 const convertedPuzzle = {
                   id: puzzle.id.toString(),
                   question: puzzle.question,
                   answer: puzzle.answer,
                   type: frontendType,
-                  options: puzzle.options || []
+                  options: editorOptions
                 };
                 
                 console.log(`✅ [LOAD DEBUG] Converted puzzle:`, {
@@ -135,45 +151,82 @@ const GameEditorPage = () => {
                 return convertedPuzzle;
               }) : [];
 
-              // Distribute puzzles to hotspots
-              // If no hotspots exist, create a default one for the first scene
+              // Distribute puzzles to existing hotspots or create new ones
               if (convertedPuzzles.length > 0) {
-                let targetHotspot = null;
+                console.log(`🎯 [PUZZLE DISTRIBUTION] Starting to distribute ${convertedPuzzles.length} puzzles`);
                 
-                // Try to find an existing hotspot
+                // Find all existing puzzle-type hotspots
+                let puzzleHotspots = [];
                 for (const [sceneKey, hotspots] of Object.entries(hotspotsByBg)) {
-                  if (hotspots && hotspots.length > 0) {
-                    targetHotspot = hotspots[0];
-                    break;
-                  }
+                  const scenePuzzleHotspots = hotspots.filter(h => h.type === 'puzzle');
+                  puzzleHotspots = puzzleHotspots.concat(scenePuzzleHotspots.map(h => ({ ...h, sceneKey })));
                 }
                 
-                // If no hotspots exist, create a default one in the first scene
-                if (!targetHotspot && backgrounds.length > 0) {
+                console.log(`🎯 [PUZZLE DISTRIBUTION] Found ${puzzleHotspots.length} existing puzzle hotspots`);
+                
+                if (puzzleHotspots.length > 0) {
+                  // Distribute puzzles to existing hotspots
+                  convertedPuzzles.forEach((puzzle, index) => {
+                    if (index < puzzleHotspots.length) {
+                      // Assign to existing hotspot
+                      const targetHotspot = puzzleHotspots[index];
+                      const sceneHotspots = hotspotsByBg[targetHotspot.sceneKey];
+                      const hotspotIndex = sceneHotspots.findIndex(h => h.id === targetHotspot.id);
+                      
+                      if (hotspotIndex !== -1) {
+                        sceneHotspots[hotspotIndex].puzzles = [puzzle];
+                        console.log(`🎯 [PUZZLE DISTRIBUTION] Assigned puzzle ${puzzle.id} to existing hotspot ${targetHotspot.id}`);
+                      }
+                    } else {
+                      // Create new hotspot for extra puzzles
+                      const firstSceneKey = '0';
+                      if (!hotspotsByBg[firstSceneKey]) {
+                        hotspotsByBg[firstSceneKey] = [];
+                      }
+                      
+                      const newHotspot = {
+                        id: `hotspot_puzzle_${puzzle.id}_${Date.now()}`,
+                        x: 100 + (index * 120),
+                        y: 100 + (index * 50),
+                        width: 100,
+                        height: 100,
+                        type: 'puzzle',
+                        tooltip: `Puzzle: ${puzzle.question.substring(0, 30)}...`,
+                        targetScene: '',
+                        puzzles: [puzzle],
+                        clues: [],
+                        interactionDescription: ''
+                      };
+                      
+                      hotspotsByBg[firstSceneKey].push(newHotspot);
+                      console.log(`🎯 [PUZZLE DISTRIBUTION] Created new hotspot for puzzle ${puzzle.id}`);
+                    }
+                  });
+                } else if (backgrounds.length > 0) {
+                  // No existing hotspots, create new ones
                   const firstSceneKey = '0';
                   if (!hotspotsByBg[firstSceneKey]) {
                     hotspotsByBg[firstSceneKey] = [];
                   }
                   
-                  // Create a default hotspot
-                  const defaultHotspot = {
-                    id: `hotspot_default_${Date.now()}`,
-                    x: 100,
-                    y: 100,
-                    width: 100,
-                    height: 100,
-                    type: 'interactive',
-                    tooltip: 'Puzzle Area',
-                    targetScene: '',
-                    puzzles: convertedPuzzles,
-                    clues: [],
-                    interactionDescription: ''
-                  };
-                  
-                  hotspotsByBg[firstSceneKey].push(defaultHotspot);
-                } else if (targetHotspot) {
-                  // Add puzzles to existing hotspot
-                  targetHotspot.puzzles = convertedPuzzles;
+                  convertedPuzzles.forEach((puzzle, index) => {
+                    const hotspot = {
+                      id: `hotspot_puzzle_${puzzle.id}_${Date.now()}_${index}`,
+                      x: 100 + (index * 120),
+                      y: 100 + (index * 50),
+                      width: 100,
+                      height: 100,
+                      type: 'puzzle',
+                      tooltip: `Puzzle: ${puzzle.question.substring(0, 30)}...`,
+                      targetScene: '',
+                      puzzles: [puzzle],
+                      clues: [],
+                      interactionDescription: ''
+                    };
+                    
+                    hotspotsByBg[firstSceneKey].push(hotspot);
+                    console.log(`🎯 [PUZZLE DISTRIBUTION] Created new hotspot for puzzle ${puzzle.id} (no existing hotspots)`);
+                  });
                 }
               }
 
