@@ -206,12 +206,13 @@ export default function EditGamePage({ room, onBack, onSave }) {
 
   useEffect(() => {
     if (room) {
+      const rawTime = room.timeLimit ?? room.time_limit ?? null;
       setFormData({
         title: room.title,
         category: room.category,
         level: room.level,
-        timeLimit: room.timeLimit || '',
-        description: room.description || '',
+        timeLimit: rawTime != null ? rawTime.toString() : '',
+        description: room.description ?? '', 
       });
     }
   }, [room]);
@@ -229,10 +230,11 @@ export default function EditGamePage({ room, onBack, onSave }) {
     try {
       const updated = await api.updateRoom(room.id, {
         name: title,
-        description,
+        description: description,
+        time_limit:  parseInt(timeLimit, 10),
         is_active: room.isActive,
-        category,
-        level,
+        category: category,
+        level: level
       });
       onSave({
         id: updated.id.toString(),
@@ -242,8 +244,8 @@ export default function EditGamePage({ room, onBack, onSave }) {
         status: updated.is_active ? 'Active' : 'Closed',
         isActive: updated.is_active,
         created: updated.created_at?.slice(0, 10) || room.created,
-        timeLimit,
-        description,
+        timeLimit: updated.time_limit, 
+        description: updated.description
       });
     } catch (err) {
       alert(`Update failed: ${err.message}`);

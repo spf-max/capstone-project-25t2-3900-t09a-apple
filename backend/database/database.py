@@ -40,6 +40,7 @@ class Room(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, nullable=False)
     description = Column(String)
+    time_limit = Column(Integer, default=0)  
     is_active = Column(Boolean, default=True)
     category    = Column(String, nullable=False)
     level       = Column(String, nullable=False)

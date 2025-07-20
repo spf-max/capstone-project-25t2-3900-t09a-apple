@@ -227,9 +227,10 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       description: formData.description,
       category: formData.category,
       level: formData.level,
-      timeLimit: parseInt(formData.timeLimit),
+      time_limit: parseInt(formData.timeLimit),
       template: selectedTemplate ? selectedTemplate.id : 'custom'
     };
+    console.log("▶️ send payload:", gameData);
 
     onSave && onSave(gameData);
   };

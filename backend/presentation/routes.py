@@ -26,6 +26,7 @@ class UserCreate(BaseModel):
 class RoomCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    time_limit: int 
     category: str
     level: str
     is_active: Optional[bool] = True
@@ -37,6 +38,7 @@ class RoomCreate(BaseModel):
 class RoomUpdate(BaseModel):
     name: Optional[str]
     description: Optional[str]
+    time_limit: int 
     category: Optional[str]
     level: Optional[str]
     is_active: Optional[bool]
@@ -118,17 +120,6 @@ def change_password(
 ):
     return service.change_password(db, current_user, password_data)
 
-# @router.post("/room", response_model=RoomResponse)
-# def create_room(
-#     room: RoomCreate = Body(...),
-#     db: Session = Depends(get_db)
-# ):
-#     new_room = Room(**room.dict())
-#     db.add(new_room)
-#     db.commit()
-#     db.refresh(new_room)
-#     return new_room
-
 @router.post("/room", response_model=RoomResponse)
 def create_room(
     room: RoomCreate = Body(...),
@@ -136,11 +127,13 @@ def create_room(
     current_user_id: int = Depends(get_current_user_id),
     service: RoomService = Depends(get_room_service)
 ):
+    print("🔥 Received RoomCreate payload:", room.dict(), flush=True)
     try:
         # Create the basic room first
         new_room = service.create_room(
             name=room.name,
             description=room.description,
+            time_limit=room.time_limit, 
             category=room.category,
             level=room.level,
             creator_id=current_user_id,
