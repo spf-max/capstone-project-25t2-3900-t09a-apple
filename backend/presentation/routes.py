@@ -497,6 +497,16 @@ def get_game_template(
 ):
     return get_game_template(template_id, db)
 
+@router.post("/load-game-template/{template_id}")
+def load_game_template(
+    template_id: int,
+    db: Session = Depends(get_db),
+    user_email: int = Depends(get_current_user),
+    service: UserService = Depends(get_user_service),
+):
+    user = service.repo.get_user_by_email(db, user_email)
+    return service.load_game_from_template(template_id, user.id, db)
+
 # ==========================================================
 # PREVIEW ROUTES
 # ==========================================================

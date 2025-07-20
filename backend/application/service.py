@@ -270,6 +270,13 @@ def list_game_templates(user_id: int, db: Session):
 def get_game_template(template_id: int, db: Session):
     return get_template_by_id(db, template_id)
 
+def load_game_from_template(self, template_id: int, user_id: int, db: Session):
+    template = self.repo.get_game_template_by_id(db, template_id)
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+
+    return self.repo.create_game_from_template(template, user_id, db)
+
 # Business logic
 class TaskService:
     def __init__(self, db: Session):
