@@ -13,40 +13,60 @@ Base.metadata.create_all(bind=engine)
 
 client = TestClient(app)
 
-def setup_module(module):
-    db = SessionLocal()
-    db.execute(text("DELETE FROM hotspots"))
-    db.execute(text("DELETE FROM backgrounds"))
-    db.execute(text("DELETE FROM rooms"))
-    db.execute(text("DELETE FROM users"))
-    # Create a dummy user
-    db.execute(text("""
-        INSERT INTO users (id, name, email, password)
-        VALUES (1, 'Test User', 'test@example.com', 'fakehashedpassword')
-    """))
-    
-    db.execute(text("""
-        INSERT INTO rooms (id, name, description, category, level, is_active, creator_id)
-        VALUES (1, 'Room One', 'Desc', 'category', 'easy', 1, 1),
-               (2, 'Room Two', 'Desc', 'category', 'medium', 1, 1)
-    """))
+def register_and_login_user():
+    client.post("/api/register", json={
+        "name": "loginuser",
+        "email": "hello@email.com",
+        "password": "12345678"
+    })
+    response = client.post("/api/login", json={
+        "email": "hello@email.com",
+        "password": "12345678"
+    })
+    assert response.status_code == 200
+    assert "access_token" in response.json()
+    token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
-    db.execute(text("""
-        INSERT INTO backgrounds (id, room_id, image_path, scene_name)
-        VALUES (1, 1, 'uploads/backgrounds/bg1.jpg', 'Scene A')
-    """))
-    db.commit()
-    db.close()
+def create_room():
+    headers = register_and_login_user()
+    # 1. Create Room
+    room_payload = {
+        "name": "Math Room",
+        "description": "Math level 6",
+        "category": "Math",
+        "level": "6"
+    }
+    room_resp = client.post("/api/room", json=room_payload, headers=headers)
+    assert room_resp.status_code == 200
+    room_id = room_resp.json()["id"]
+    return room_id
+    
+def create_background(room_id):
+    headers = register_and_login_user()
+    # 2. Add Background
+    with open("backend/tests/assets/1.png", "rb") as f:
+        bg_resp = client.post(
+            f"/api/room/{room_id}/background",
+            headers=headers,
+            data={"scene_name": "Math Scene"},
+            files={"file": ("1.png", f, "image/png")}
+        )
+    assert bg_resp.status_code == 200
+    return bg_resp.json()["background_id"]
 
 def test_create_hotspots_success():
+    room_id = create_room()
+    background_id = create_background(room_id)
     response = client.post("/api/hotspots/batch", json=[
         {
-            "background_id": 1,
+            "background_id": background_id,
             "x": 0.1,
             "y": 0.2,
             "width": 0.3,
             "height": 0.4,
-            "target_room_id": 2
+            "type": "interactive",
+            "target_room_id": room_id
         }
     ])
     assert response.status_code == 200
@@ -69,7 +89,9 @@ def test_create_hotspots_invalid_target_room():
     assert "Invalid target_room_id" in response.json()["detail"]
 
 def test_get_background_hotspots_success():
-    response = client.get("/api/background/1/hotspots")
+    room_id = create_room()
+    background_id = create_background(room_id)
+    response = client.get(f"/api/background/{background_id}/hotspots")
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
@@ -90,3 +112,56 @@ def test_room_navigation_not_found():
     response = client.get("/api/room/999/navigation")
     assert response.status_code == 404
     assert "not found" in response.json()["detail"].lower()
+
+def test_create_hotspot_with_puzzle():
+    room_id = create_room()
+    background_id = create_background(room_id)
+    response = client.post("/api/hotspots/batch", json=[
+        {
+            "background_id": background_id,
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.4,
+            "target_room_id": room_id,
+            "type": "interactive"
+        }
+    ])
+    assert response.status_code == 200
+    data = response.json()
+    print("Response JSON:", data)
+    assert data["detail"] == "Batch created"
+    assert data["count"] == 1
+
+    response = client.get(f"/api/background/{background_id}/hotspots")
+    assert response.status_code == 200
+    hotspots = response.json()
+    assert len(hotspots) == 1
+    hotspot_id = hotspots[0]["id"]
+    print("Hotspot ID:", hotspot_id)
+    
+    response = client.post("/api/puzzles/", json={
+        "type": "multiple_choice",
+        "question": "What is the capital of France?",
+        "options": [
+            {"text": "Paris"},
+            {"text": "London"},
+            {"text": "Rome"}
+        ],
+        "answer": "Paris",
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert data["type"] == "multiple_choice"
+    assert data["answer"] == "Paris"
+    puzzle_id = data["id"]
+    
+    puzzle_lookup_resp = client.get(f"/api/hotspots/{hotspot_id}/puzzle")
+    assert puzzle_lookup_resp.status_code == 200
+    puzzle_data = puzzle_lookup_resp.json()
+    assert puzzle_data["id"] == puzzle_id
+    assert puzzle_data["question"] == "What is the capital of France?"
+    
+    

@@ -51,14 +51,30 @@ def test_create_game_template_flow():
             files={"file": ("1.png", f, "image/png")}
         )
     assert bg_resp.status_code == 200
+    background_id = bg_resp.json()["background_id"]
 
+    response = client.post("/api/hotspots/batch", json=[
+        {
+            "background_id": background_id,
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.4,
+            "target_room_id": room_id
+        }
+    ])
+    response = client.get(f"/api/background/{background_id}/hotspots")
+    assert response.status_code == 200
+    hotspot_id = response.json()[0]["id"]
+    
     # 3. Add Puzzle
     puzzle_payload = {
         "room_id": room_id,
         "type": "multiple_choice",
         "question": "What is 3 x 4?",
         "options": [{"text": "7"}, {"text": "12"}, {"text": "9"}],
-        "answer": "12"
+        "answer": "12",
+        "hotspot_id": hotspot_id
     }
     puzzle_resp = client.post("/api/puzzles", json=puzzle_payload, headers=headers)
     assert puzzle_resp.status_code == 200

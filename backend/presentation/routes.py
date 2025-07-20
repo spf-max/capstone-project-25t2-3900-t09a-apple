@@ -411,8 +411,7 @@ def delete_background(background_id: int = Path(..., gt=0), db: Session = Depend
 
 @router.post("/hotspots/batch")
 def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)):
-
-     # Validate target_room_id if provided
+    # Validate target_room_id if provided
     for h in hotspots:
         if h.target_room_id is not None:
             exists = db.query(Room).filter(Room.id == h.target_room_id).first()
@@ -420,14 +419,6 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
                 raise HTTPException(
                     status_code=400,
                     detail=f"Invalid target_room_id: {h.target_room_id}"
-                )
-    
-        if h.puzzle_id is not None:
-            puzzle_exists = db.query(Puzzle).filter(Puzzle.id == h.puzzle_id).first()
-            if not puzzle_exists:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Invalid puzzle_id: {h.puzzle_id}"
                 )
 
     hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
@@ -451,7 +442,7 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
             "height": h.height,
             "type": h.type,
             "target_room_id": h.target_room_id,
-            "puzzle_id": h.puzzle_id
+            "puzzle_id": h.puzzle.id if h.puzzle else None,
         }
         for h in hotspots
     ]
@@ -485,14 +476,10 @@ def get_puzzle_by_hotspot(
     db: Session = Depends(get_db)
 ):
     hotspot = db.query(Hotspot).filter(Hotspot.id == hotspot_id).first()
-    if not hotspot or not hotspot.puzzle_id:
+    if not hotspot or not hotspot.puzzle:
         raise HTTPException(status_code=404, detail="No puzzle linked to this hotspot.")
 
-    puzzle = db.query(Puzzle).filter(Puzzle.id == hotspot.puzzle_id).first()
-    if not puzzle:
-        raise HTTPException(status_code=404, detail="Puzzle not found.")
-
-    return puzzle
+    return hotspot.puzzle
 
 @router.post("/puzzles", response_model=PuzzleOut)
 def create_puzzle(

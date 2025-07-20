@@ -96,21 +96,21 @@ class Hotspot(Base):
 
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])
-
-    puzzle_id = Column(Integer, ForeignKey("puzzles.id"), nullable=True)
-    puzzle = relationship("Puzzle", backref="hotspots")
-
+    puzzle = relationship("Puzzle", back_populates="hotspot", uselist=False)
+    
 class Puzzle(Base):
     __tablename__ = "puzzles"
 
     id = Column(Integer, primary_key=True, index=True)
-    # Once the hotspot feature is implemented, foreign key should also include hotspot_id
+    # Force a puzzle to be associated with a hotspot
+    hotspot_id = Column(Integer, ForeignKey("hotspots.id"), nullable=False)
     room_id = Column(Integer, ForeignKey('rooms.id'), nullable=False) # Foreign key to Room
     type = Column(String, nullable=False) # e.g., 'multiple_choice', 'text', 'true_false'
     question = Column(String, nullable=False)
     options = Column(JSON, nullable=True)
     answer = Column(String, nullable=False)
     room = relationship("Room", back_populates="puzzles")
+    hotspot = relationship("Hotspot", back_populates="puzzle")
 
     def to_dict(self):
         return {

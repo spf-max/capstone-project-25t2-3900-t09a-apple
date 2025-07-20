@@ -13,35 +13,82 @@ client = TestClient(app)
 Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
 
-def create_test_room():
-    # First register a user with a unique email
-    user_id = str(uuid.uuid4())
-    response = client.post("/api/register", json={
-        "name": f"testuser_{user_id[:8]}",
-        "email": f"testuser_{user_id[:8]}@example.com",
-        "password": "testpass123"
+def register_and_login_user():
+    client.post("/api/register", json={
+        "name": "loginuser",
+        "email": "hello@email.com",
+        "password": "12345678"
     })
-    assert response.status_code == 200, response.text
+    response = client.post("/api/login", json={
+        "email": "hello@email.com",
+        "password": "12345678"
+    })
+    assert response.status_code == 200
+    assert "access_token" in response.json()
     token = response.json()["access_token"]
-    
+    return {"Authorization": f"Bearer {token}"}
+
+def create_test_room():
+    token = register_and_login_user()
     # Create room with authentication
     response = client.post("/api/room", json={
         "name": "Test Room",
         "description": "Room for puzzle tests",
         "category": "Math",
         "level": "Easy"
-    }, headers={"Authorization": f"Bearer {token}"})
+    }, headers=token)
     assert response.status_code == 200, response.text
     return response.json()["id"]
+
+def create_background(room_id):
+    headers = register_and_login_user()
+    room_id = create_test_room()
+    with open("backend/tests/assets/1.png", "rb") as f:
+        bg_resp = client.post(
+            f"/api/room/{room_id}/background",
+            headers=headers,
+            data={"scene_name": "Math Scene"},
+            files={"file": ("1.png", f, "image/png")}
+        )
+    assert bg_resp.status_code == 200
+    return bg_resp.json()["background_id"]
+
+def create_test_hotspot():
+    room_id = create_test_room()
+    background_id = create_background(room_id)
+    response = client.post("/api/hotspots/batch", json=[
+        {
+            "background_id": background_id,
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.4,
+            "type": "interactive",
+            "target_room_id": room_id
+        }
+    ])
+    assert response.status_code == 200
+    data = response.json()
+    print(data)
+    assert data["detail"] == "Batch created"
+    assert data["count"] == 1
+    response = client.get(f"/api/background/{background_id}/hotspots")
+    assert response.status_code == 200
+    hotspots = response.json()
+    assert len(hotspots) == 1
+    hotspot_id = hotspots[0]["id"]
+    return hotspot_id
 
 # Valid text puzzle test
 def test_create_text_puzzle():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     response = client.post("/api/puzzles/", json={
         "type": "text",
         "question": "What is your name?",
         "answer": "Alice",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     assert response.status_code == 200
     data = response.json()
@@ -53,6 +100,7 @@ def test_create_text_puzzle():
 # Valid multiple choice puzzle test
 def test_create_valid_mcq_puzzle():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     response = client.post("/api/puzzles/", json={
         "type": "multiple_choice",
         "question": "What is the capital of France?",
@@ -62,7 +110,8 @@ def test_create_valid_mcq_puzzle():
             {"text": "Rome"}
         ],
         "answer": "Paris",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     assert response.status_code == 200
     data = response.json()
@@ -71,30 +120,35 @@ def test_create_valid_mcq_puzzle():
     
 def test_invalid_mcq_answer_not_in_options():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     response = client.post("/api/puzzles/", json={
         "type": "multiple_choice",
         "question": "Pick one",
         "options": 
             [{"text": "A"}, {"text": "B"}, {"text": "C"}],
         "answer": "D",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     assert response.status_code == 400
     assert "Answer must be one of the options" in response.json()["detail"]
 
 def test_invalid_mcq_missing_options():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     response = client.post("/api/puzzles/", json={
         "type": "multiple_choice",
         "question": "Choose one",
         "answer": "A",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     assert response.status_code == 400
     assert "Options must be provided" in response.json()["detail"]
     
 def test_create_true_false_puzzle():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     response = client.post("api/puzzles/", json={
         "type": "true_false",
         "question": "The Earth is round?",
@@ -103,29 +157,34 @@ def test_create_true_false_puzzle():
             {"text": "False"}
         ],
         "answer": "True",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     assert response.status_code == 200
     assert response.json()["answer"] == "True"
     
 def test_invalid_puzzle_type():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     response = client.post("/api/puzzles/", json={
         "type": "image_choice",  # not allowed
         "question": "Pick the image",
         "answer": "img_1",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     assert response.status_code == 400
     assert "Invalid puzzle type" in response.json()["detail"]
     
 def test_get_puzzle_by_id():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     create_res = client.post("/api/puzzles/", json={
         "type": "text",
         "question": "Say 'hi'",
         "answer": "hi",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     pid = create_res.json()["id"]
 
@@ -136,11 +195,13 @@ def test_get_puzzle_by_id():
 
 def test_update_puzzle_question():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     create_res = client.post("/api/puzzles/", json={
         "type": "text",
         "question": "Old Q",
         "answer": "Old A",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     pid = create_res.json()["id"]
 
@@ -154,11 +215,13 @@ def test_update_puzzle_question():
     
 def test_delete_puzzle():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     create_res = client.post("/api/puzzles/", json={
         "type": "text",
         "question": "To delete",
         "answer": "gone",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     pid = create_res.json()["id"]
 
@@ -170,11 +233,13 @@ def test_delete_puzzle():
     
 def test_update_puzzle_to_MCQ():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     create_res = client.post("/api/puzzles/", json={
         "type": "text",
         "question": "Convert me",
         "answer": "text answer",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     pid = create_res.json()["id"]
 
@@ -195,11 +260,13 @@ def test_update_puzzle_to_MCQ():
     
 def test_update_puzzle_to_MCQ_without_options():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     create_res = client.post("/api/puzzles/", json={
         "type": "text",
         "question": "Convert me",
         "answer": "text answer",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     pid = create_res.json()["id"]
 
@@ -213,6 +280,7 @@ def test_update_puzzle_to_MCQ_without_options():
 
 def test_options_id():
     room_id = create_test_room()
+    hotspot_id = create_test_hotspot()
     response = client.post("/api/puzzles/", json={
         "type": "true_false",
         "question": "The Earth is round?",
@@ -221,7 +289,8 @@ def test_options_id():
             {"text": "False"}
         ],
         "answer": "True",
-        "room_id": room_id
+        "room_id": room_id,
+        "hotspot_id": hotspot_id
     })
     
     assert response.status_code == 200, response.json()

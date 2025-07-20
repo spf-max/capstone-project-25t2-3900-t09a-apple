@@ -109,14 +109,13 @@ class OptionCreate(BaseModel):
 
 class HotspotBase(BaseModel):
     background_id: int
-    x: int
-    y: int
-    width: int
-    height: int
+    x: float
+    y: float
+    width: float
+    height: float
     type: str = "interactive"
     target_room_id: Optional[int] = None
     background_id: int
-    puzzle_id: Optional[int] = None 
 
 class HotspotCreate(HotspotBase):
     pass
@@ -136,6 +135,7 @@ class PuzzleBase(BaseModel):
 
 class PuzzleCreate(PuzzleBase):
     room_id: int
+    hotspot_id: int
 
 class PuzzleUpdate(BaseModel):
     type: Optional[str] = None
@@ -147,6 +147,7 @@ class PuzzleUpdate(BaseModel):
 class PuzzleOut(PuzzleBase):
     id: int
     room_id: int
+    hotspot_id: int
     options: Optional[List[OptionSchema]] = None  # ✅ include option IDs
 
     class Config:
