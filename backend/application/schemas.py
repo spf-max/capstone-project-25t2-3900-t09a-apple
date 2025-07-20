@@ -114,7 +114,8 @@ class HotspotBase(BaseModel):
     width: float
     height: float
     type: str = "interactive"
-    target_room_id: Optional[int] = None 
+    target_room_id: Optional[int] = None
+    puzzle_id: Optional[int] = None 
 
 class HotspotCreate(HotspotBase):
     pass

@@ -43,17 +43,15 @@ const GameEditorPage = () => {
 
         // If editing mode, we need to load existing game data
         if (editParam && initialData.isEdit) {
-          console.log('Loading existing room data for room:', editParam);
-          
           try {
             const roomData = await api.fetchRoom(editParam);
-            console.log('Fetched room data:', roomData);
             
             // Transform room data to editor format
             if (roomData.scenes && roomData.scenes.length > 0) {
               const backgrounds = [];
               const backgroundNames = {};
               const hotspotsByBg = {};
+              const backgroundIdMapping = {}; // bgIndex -> real background_id
               
               roomData.scenes.forEach((scene, index) => {
                 // Store background image URLs
@@ -61,6 +59,9 @@ const GameEditorPage = () => {
                 
                 // Store scene names
                 backgroundNames[index.toString()] = scene.scene || `Scene ${index + 1}`;
+                
+                // Store background ID mapping
+                backgroundIdMapping[index.toString()] = scene.background_id;
                 
                 // Transform hotspots to editor format
                 if (scene.hotspots && scene.hotspots.length > 0) {
@@ -95,27 +96,11 @@ const GameEditorPage = () => {
               });
               
               // Process puzzle data and convert backend types to frontend types
-              console.log(`📥 [LOAD DEBUG] Raw puzzles from API:`, roomData.puzzles);
-              
-              // Export complete load debug data
-              const loadDebugLogs = {
-                timestamp: new Date().toISOString(),
-                action: 'LOAD_GAME_FOR_EDIT',
-                roomId: editParam,
-                rawRoomData: roomData
-              };
-              
-              // Save to localStorage 
-              localStorage.setItem('loadDebugLogs', JSON.stringify(loadDebugLogs, null, 2));
-              console.log(`📊 [LOAD DEBUG EXPORT] Complete load data saved to localStorage`);
-              console.log(`📊 [LOAD DEBUG EXPORT] Complete load data:`, JSON.stringify(loadDebugLogs, null, 2));
               const convertedPuzzles = roomData.puzzles ? roomData.puzzles.map(puzzle => {
                 let frontendType = puzzle.type;
-                console.log(`🔄 [LOAD DEBUG] Converting puzzle ${puzzle.id}: "${puzzle.type}"`);
                 if (puzzle.type === 'text') frontendType = 'text input';
                 else if (puzzle.type === 'multiple_choice') frontendType = 'multiple choice';
                 else if (puzzle.type === 'true_false') frontendType = 'true or false';
-                console.log(`🔄 [LOAD DEBUG] Result: "${frontendType}"`);
 
                 // Convert options from API format {id, text} to string array for editor
                 let editorOptions = [];
@@ -123,10 +108,6 @@ const GameEditorPage = () => {
                   if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'object' && puzzle.options[0].text) {
                     // Convert {id, text} format to string array
                     editorOptions = puzzle.options.map(opt => opt.text);
-                    console.log(`🔄 [LOAD DEBUG] Converted API options to editor format:`, {
-                      original: puzzle.options,
-                      converted: editorOptions
-                    });
                   } else {
                     // Already in string array format
                     editorOptions = puzzle.options;
@@ -140,29 +121,18 @@ const GameEditorPage = () => {
                   type: frontendType,
                   options: editorOptions
                 };
-                
-                console.log(`✅ [LOAD DEBUG] Converted puzzle:`, {
-                  id: convertedPuzzle.id,
-                  type: convertedPuzzle.type,
-                  question: convertedPuzzle.question.substring(0, 30) + '...',
-                  options_count: convertedPuzzle.options.length
-                });
 
                 return convertedPuzzle;
               }) : [];
 
               // Distribute puzzles to existing hotspots or create new ones
               if (convertedPuzzles.length > 0) {
-                console.log(`🎯 [PUZZLE DISTRIBUTION] Starting to distribute ${convertedPuzzles.length} puzzles`);
-                
                 // Find all existing puzzle-type hotspots
                 let puzzleHotspots = [];
                 for (const [sceneKey, hotspots] of Object.entries(hotspotsByBg)) {
                   const scenePuzzleHotspots = hotspots.filter(h => h.type === 'puzzle');
                   puzzleHotspots = puzzleHotspots.concat(scenePuzzleHotspots.map(h => ({ ...h, sceneKey })));
                 }
-                
-                console.log(`🎯 [PUZZLE DISTRIBUTION] Found ${puzzleHotspots.length} existing puzzle hotspots`);
                 
                 if (puzzleHotspots.length > 0) {
                   // Distribute puzzles to existing hotspots
@@ -175,7 +145,6 @@ const GameEditorPage = () => {
                       
                       if (hotspotIndex !== -1) {
                         sceneHotspots[hotspotIndex].puzzles = [puzzle];
-                        console.log(`🎯 [PUZZLE DISTRIBUTION] Assigned puzzle ${puzzle.id} to existing hotspot ${targetHotspot.id}`);
                       }
                     } else {
                       // Create new hotspot for extra puzzles
@@ -199,7 +168,6 @@ const GameEditorPage = () => {
                       };
                       
                       hotspotsByBg[firstSceneKey].push(newHotspot);
-                      console.log(`🎯 [PUZZLE DISTRIBUTION] Created new hotspot for puzzle ${puzzle.id}`);
                     }
                   });
                 } else if (backgrounds.length > 0) {
@@ -225,7 +193,6 @@ const GameEditorPage = () => {
                     };
                     
                     hotspotsByBg[firstSceneKey].push(hotspot);
-                    console.log(`🎯 [PUZZLE DISTRIBUTION] Created new hotspot for puzzle ${puzzle.id} (no existing hotspots)`);
                   });
                 }
               }
@@ -235,14 +202,10 @@ const GameEditorPage = () => {
                 ...initialData,
                 backgrounds: backgrounds,
                 backgroundNames: backgroundNames,
-                hotspotsByBg: hotspotsByBg
+                hotspotsByBg: hotspotsByBg,
+                backgroundIdMapping: backgroundIdMapping
               };
               
-              console.log('Transformed data for editor:', {
-                backgrounds: backgrounds.length,
-                scenes: Object.keys(backgroundNames).length,
-                hotspots: Object.keys(hotspotsByBg).length
-              });
             }
           } catch (error) {
             console.error('Failed to load existing room data:', error);
@@ -292,45 +255,15 @@ const GameEditorPage = () => {
   };
 
   const handleComplete = async (completeGameData) => {
-    // First thing - log that we're here
-    console.log(`🚀 [MAIN COMPLETE DEBUG] handleComplete CALLED!`);
-    localStorage.setItem('handleCompleteCallLog', JSON.stringify({
-      timestamp: new Date().toISOString(),
-      called: true,
-      completeGameData: completeGameData
-    }));
-    
     try {
       // Check if this is edit mode
       const isEditMode = completeGameData.isEdit && completeGameData.roomId;
-      console.log(`🚀 [MAIN COMPLETE DEBUG] handleComplete called with:`, {
-        isEditMode,
-        roomId: completeGameData.roomId,
-        isEdit: completeGameData.isEdit,
-        title: completeGameData.title
-      });
       
       // Check authentication first
       const token = localStorage.getItem('token');
-      console.log(`🔐 [AUTH DEBUG] Token check:`, {
-        hasToken: !!token,
-        tokenLength: token?.length || 0,
-        tokenPreview: token?.substring(0, 10) + '...' || 'null'
-      });
       
       if (!token) {
-        const authError = 'Not authenticated. Please log in again.';
-        console.error(`❌ [AUTH DEBUG] ${authError}`);
-        
-        // 临时解决方案：为测试目的创建一个临时token
-        const testToken = 'test-token-' + Date.now();
-        localStorage.setItem('token', testToken);
-        localStorage.setItem('userEmail', 'test@example.com');
-        console.warn(`⚠️ [AUTH DEBUG] Created temporary test token: ${testToken}`);
-        alert(`创建了临时测试token以继续保存流程\n\n注意：这仅用于测试，实际使用请先登录`);
-        
-        // 不要抛出错误，让流程继续
-        // throw new Error(authError);
+        throw new Error('Not authenticated. Please log in again.');
       }
 
       // Clean up the data before sending
@@ -381,55 +314,48 @@ const GameEditorPage = () => {
         throw new Error('Missing required fields: name, category, or level');
       }
 
-      console.log('Creating room with payload:', payload);
-      console.log('Payload size:', JSON.stringify(payload).length);
 
       let resultRoom;
       if (isEditMode) {
         // Update existing room
-        console.log('Updating room with ID:', completeGameData.roomId);
         resultRoom = await api.updateRoom(completeGameData.roomId, payload);
         
         // Use the roomId from completeGameData for puzzle creation
         resultRoom = { ...resultRoom, id: completeGameData.roomId };
       } else {
         // Create new room
-        console.log('Creating new room...');
         resultRoom = await api.createRoom(payload);
       }
       
       // After room creation/update, create puzzles and hotspots for both modes
-      console.log(`🚀 [PUZZLE SAVE DEBUG] Checking puzzle save conditions:`, {
-        hasResultRoom: !!resultRoom,
-        resultRoomId: resultRoom?.id,
-        isEditMode,
-        totalHotspots: Object.values(completeGameData.hotspotsByBg || {}).flat().length
-      });
       
       if (resultRoom && resultRoom.id) {
-        console.log(`🚀 [PUZZLE SAVE DEBUG] Starting puzzle save process for room ${resultRoom.id}`);
         try {
           // Create all puzzles first and store their IDs
           const puzzleIdMapping = {}; // temporary puzzle ID -> actual puzzle ID
           
           // Collect all puzzles from all hotspots
-          console.log(`🧩 [PUZZLE SAVE DEBUG] Scanning hotspots for puzzles...`);
-          let totalPuzzlesFound = 0;
-          
+          // IMPORTANT: Use original hotspots data, not cleaned version (which excludes puzzles)
           for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
-            console.log(`🧩 [PUZZLE SAVE DEBUG] Checking background ${bgIndex} with ${hotspots?.length || 0} hotspots`);
             for (const hotspot of hotspots || []) {
-              console.log(`🧩 [PUZZLE SAVE DEBUG] Hotspot ${hotspot.id}: ${hotspot.puzzles?.length || 0} puzzles`);
               if (hotspot.puzzles && hotspot.puzzles.length > 0) {
-                totalPuzzlesFound += hotspot.puzzles.length;
               for (const puzzle of hotspot.puzzles) {
+                // Validate puzzle data before processing
+                
+                // Skip puzzles with missing critical data
+                if (!puzzle.question || !puzzle.question.trim()) {
+                  continue;
+                }
+                
+                if (!puzzle.answer || !puzzle.answer.trim()) {
+                  continue;
+                }
+                
                 // Map frontend types to backend types
                 let backendType = puzzle.type;
-                console.log(`🔄 [SAVE DEBUG] Original puzzle type: "${puzzle.type}"`);
                 if (puzzle.type === 'text input') backendType = 'text';
                 else if (puzzle.type === 'multiple choice') backendType = 'multiple_choice';
                 else if (puzzle.type === 'true or false') backendType = 'true_false';
-                console.log(`🔄 [SAVE DEBUG] Converted to backend type: "${backendType}"`);
 
                 // Format options for backend
                 let formattedOptions = null;
@@ -441,13 +367,11 @@ const GameEditorPage = () => {
                     if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'object' && puzzle.options[0].text) {
                       // Already in object format from GameEditorInterface
                       formattedOptions = puzzle.options;
-                      console.log(`🔄 [SAVE DEBUG] Options already in object format`);
                     } else {
                       // Convert string array to object array
                       formattedOptions = puzzle.options
                         .filter(opt => opt && opt.trim() !== '')
                         .map(opt => ({ text: opt, value: opt }));
-                      console.log(`🔄 [SAVE DEBUG] Converted string options to object format`);
                     }
                   }
                 }
@@ -460,35 +384,20 @@ const GameEditorPage = () => {
                   options: formattedOptions
                 };
 
-                console.log(`💾 [SAVE DEBUG] Sending puzzle to API:`, {
-                  original_id: puzzle.id,
-                  type: puzzleData.type,
-                  question: puzzleData.question.substring(0, 50) + '...',
-                  options_count: puzzleData.options ? puzzleData.options.length : 0
-                });
 
                 const createdPuzzle = await api.createPuzzle(puzzleData);
-                console.log(`✅ [SAVE DEBUG] Created puzzle response:`, {
-                  id: createdPuzzle.id,
-                  type: createdPuzzle.type,
-                  original_frontend_id: puzzle.id
-                });
                 puzzleIdMapping[puzzle.id] = createdPuzzle.id;
               }
             }
           }
         }
         
-        console.log(`🧩 [PUZZLE SAVE DEBUG] Total puzzles found and processed: ${totalPuzzlesFound}`);
-        console.log(`🧩 [PUZZLE SAVE DEBUG] Puzzle ID mapping:`, puzzleIdMapping);
 
         // Now create hotspots with correct puzzle IDs
         const hotspotsToCreate = [];
         
-        // Get background IDs from the created room (assuming they're returned)
-        const backgroundIdMapping = {}; // bgIndex -> actual background ID
-        // For now, we'll use the background IDs that were created during room creation
-        // This assumes the backgrounds are created in order and have sequential IDs
+        // Use the backgroundIdMapping from the loaded data, or fallback for create mode
+        const realBackgroundIdMapping = completeGameData.backgroundIdMapping || {};
         
         for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
           for (const hotspot of hotspots || []) {
@@ -500,15 +409,18 @@ const GameEditorPage = () => {
               puzzleId = puzzleIdMapping[firstPuzzle.id] || null;
             }
 
+            // Use real background ID from mapping, or fallback to bgIndex + 1 for create mode
+            const realBackgroundId = realBackgroundIdMapping[bgIndex] || (parseInt(bgIndex) + 1);
+
             const hotspotData = {
-              background_id: parseInt(bgIndex) + 1, // This is a temporary solution
+              background_id: realBackgroundId,
               x: Math.round(hotspot.x),
               y: Math.round(hotspot.y),
               width: Math.round(hotspot.width),
               height: Math.round(hotspot.height),
               type: hotspot.type || 'interactive',
               target_room_id: hotspot.targetScene ? parseInt(hotspot.targetScene) + 1 : null,
-              puzzle_id: puzzleId // 新增字段，便于后端和前端关联puzzle
+              puzzle_id: puzzleId
             };
 
             hotspotsToCreate.push(hotspotData);
@@ -533,7 +445,6 @@ const GameEditorPage = () => {
           timestamp: Date.now()
         }, window.location.origin);
         
-        // Close this window
         window.close();
       } else {
         // If no parent window, navigate to dashboard

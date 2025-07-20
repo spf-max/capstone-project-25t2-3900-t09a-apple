@@ -651,7 +651,6 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
 @router.get("/room/{room_id}/game-data")
 def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     """Get complete game data for a room including backgrounds, hotspots, and puzzles"""
-    print(f"🎮 [DEBUG] Getting game data for room {room_id}")
     
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
@@ -662,15 +661,11 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     
     # Fetch backgrounds and hotspots
     backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
-    print(f"🎮 [DEBUG] Found {len(backgrounds)} backgrounds")
     
     scenes = []
     total_hotspots = 0
     for bg in backgrounds:
         hotspots = db.query(Hotspot).filter(Hotspot.background_id == bg.id).all()
-        print(f"🎮 [DEBUG] Background {bg.id} ({bg.scene_name}) has {len(hotspots)} hotspots")
-        for h in hotspots:
-            print(f"🎮 [DEBUG]   Hotspot: x={h.x}, y={h.y}, w={h.width}, h={h.height}, type={h.type}, target={h.target_room_id}")
         total_hotspots += len(hotspots)
         
         scenes.append({
@@ -684,7 +679,8 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
                     "width": h.width, 
                     "height": h.height, 
                     "target_room_id": h.target_room_id,
-                    "type": h.type
+                    "type": h.type,
+                    "puzzle_id": h.puzzle_id
                 }
                 for h in hotspots
             ]
@@ -692,11 +688,9 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     
     # Fetch puzzles and convert to dict format
     puzzles = db.query(Puzzle).filter(Puzzle.room_id == room_id).all()
-    print(f"🧩 [DEBUG] Found {len(puzzles)} puzzles")
     
     puzzle_data = []
     for puzzle in puzzles:
-        print(f"🧩 [DEBUG] Puzzle {puzzle.id}: type={puzzle.type}, question='{puzzle.question[:50]}...'")
         puzzle_dict = {
             "id": puzzle.id,
             "room_id": puzzle.room_id,
@@ -717,7 +711,6 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
         "puzzles": puzzle_data
     }
     
-    print(f"🎮 [DEBUG] Returning game data: {len(scenes)} scenes, {total_hotspots} total hotspots, {len(puzzle_data)} puzzles")
     return result
 
 @router.post("/request-password-reset")
