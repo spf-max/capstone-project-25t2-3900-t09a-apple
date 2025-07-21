@@ -164,7 +164,7 @@ class TemplatePuzzleCreate(BaseModel):
     question: str
     answer: str
     type: str
-    options: Optional[List[OptionCreate]] = None
+    options: Optional[List[str]] = None
 
 class TemplateHotspotCreate(BaseModel):
     x: float
@@ -181,7 +181,8 @@ class TemplateBackgroundCreate(BaseModel):
 
 class GameTemplateCreate(BaseModel):
     name: str
-    description: Optional[str] = None
+    category: str
+    level: str
     backgrounds: List[TemplateBackgroundCreate]
 
 class TemplatePuzzleOut(BaseModel):

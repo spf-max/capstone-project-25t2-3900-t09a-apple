@@ -51,7 +51,6 @@ def test_create_game_template_flow():
             files={"file": ("1.png", f, "image/png")}
         )
     assert bg_resp.status_code == 200
-    print(bg_resp.json())
     background_id = bg_resp.json()["background_id"]
     image_path = bg_resp.json()["image_path"]
 
@@ -81,7 +80,7 @@ def test_create_game_template_flow():
     template_payload = {
         "name": "Math Basics Template",
         "category": "Math",
-        "level": "6",
+        "level": "Difficult",
         "backgrounds": [
             {
                 "image_path": image_path,
@@ -105,6 +104,7 @@ def test_create_game_template_flow():
         ]
     }
     template_resp = client.post("/api/game-templates", json=template_payload, headers=headers)
+    print("ERROR RESPONSE:", template_resp.status_code, template_resp.json())
     assert template_resp.status_code == 200
     template = template_resp.json()
 

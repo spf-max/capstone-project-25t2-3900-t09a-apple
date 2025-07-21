@@ -262,14 +262,17 @@ def send_password_reset_email(email: str):
         smtp.login(EMAIL_SENDER, EMAIL_PASSWORD)
         smtp.send_message(msg)
 
-def save_game_template(room_id: int, user_id: int, db: Session):
-    room_repository = RoomRepository(db)
-    room = room_repository.get_room_by_id(db, room_id)
-    template = GameTemplate(name=room.name, user_id=user_id, description=room.description)
+def save_game_template(data: GameTemplateCreate, user_id: int, db: Session):
+    template = GameTemplate(
+        name=data.name,
+        category=data.category,
+        level=data.level,
+        creator_id=user_id
+    )
     db.add(template)
     db.flush()
     
-    for bg in room.backgrounds:
+    for bg in data.backgrounds:
         new_bg = TemplateBackground(
             template_id=template.id,
             image_path=bg.image_path,
@@ -296,7 +299,7 @@ def save_game_template(room_id: int, user_id: int, db: Session):
                     question=hs.puzzle.question,
                     answer=hs.puzzle.answer,
                     type=hs.puzzle.type,
-                    options=json.dumps(hs.puzzle.options or [])
+                    options=hs.puzzle.options
                 )
                 db.add(new_pz)
 
