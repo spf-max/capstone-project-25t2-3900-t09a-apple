@@ -155,15 +155,11 @@ def get_room_repository(db: Session = Depends(get_db)):
 def get_participation_repository(db: Session = Depends(get_db)):
     return RoomParticipationRepository(db)
 
+'''
 def create_game_from_template(self, template, user_id: int, db: Session):
-    new_game = Game(
-        name=template.name,
-        description=template.description,
-        user_id=user_id
-    )
-    db.add(new_game)
-    db.flush()
-    
+    original_room = db.query(Room).filter(Room.id == template.room_id).first()
+    if not original_room:
+        raise ValueError("Original room not found")
     new_room = Room(
         name=template.room.name,
         description=template.room.description,
@@ -198,6 +194,7 @@ def create_game_from_template(self, template, user_id: int, db: Session):
     db.commit()
     db.refresh(new_game)
     return new_game
+'''
 
 class TaskRepository:
     def __init__(self, db: Session):

@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from backend.persistence.repository import create_game_template, get_templates_by_user, get_template_by_id
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, GameTemplateCreate
-from backend.database.database import Room
+from backend.database.database import Room, TemplateBackground, TemplateHotspot, TemplatePuzzle, GameTemplate
 from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
 from fastapi import Depends, HTTPException
@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from itsdangerous import URLSafeTimedSerializer
 from email.mime.text import MIMEText
 import smtplib
+import json
 
 load_dotenv()
 
@@ -261,8 +262,46 @@ def send_password_reset_email(email: str):
         smtp.login(EMAIL_SENDER, EMAIL_PASSWORD)
         smtp.send_message(msg)
 
-def save_game_template(data: GameTemplateCreate, user_id: int, db: Session):
-    return create_game_template(db=db, name=data.name, room_id=data.room_id, creator_id=user_id)
+def save_game_template(room_id: int, user_id: int, db: Session):
+    room_repository = RoomRepository(db)
+    room = room_repository.get_room_by_id(db, room_id)
+    template = GameTemplate(name=room.name, user_id=user_id, description=room.description)
+    db.add(template)
+    db.flush()
+    
+    for bg in room.backgrounds:
+        new_bg = TemplateBackground(
+            template_id=template.id,
+            image_path=bg.image_path,
+            scene_name=bg.scene_name
+        )
+        db.add(new_bg)
+        db.flush()
+
+        for hs in bg.hotspots:
+            new_hs = TemplateHotspot(
+                background_id=new_bg.id,
+                x=hs.x,
+                y=hs.y,
+                width=hs.width,
+                height=hs.height,
+                type=hs.type
+            )
+            db.add(new_hs)
+            db.flush()
+
+            if hs.puzzle:
+                new_pz = TemplatePuzzle(
+                    hotspot_id=new_hs.id,
+                    question=hs.puzzle.question,
+                    answer=hs.puzzle.answer,
+                    type=hs.puzzle.type,
+                    options=json.dumps(hs.puzzle.options or [])
+                )
+                db.add(new_pz)
+
+    db.commit()
+    return template
 
 def list_game_templates(user_id: int, db: Session):
     return get_templates_by_user(db, user_id)

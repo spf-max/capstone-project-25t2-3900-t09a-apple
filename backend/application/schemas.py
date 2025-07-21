@@ -158,18 +158,68 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str
-    
+
+class TemplatePuzzleCreate(BaseModel):
+    question: str
+    answer: str
+    type: str
+    options: Optional[List[OptionCreate]] = None
+
+class TemplateHotspotCreate(BaseModel):
+    x: float
+    y: float
+    width: float
+    height: float
+    type: str
+    puzzle: Optional[TemplatePuzzleCreate] = None
+
+class TemplateBackgroundCreate(BaseModel):
+    image_path: str
+    scene_name: str
+    hotspots: List[TemplateHotspotCreate]
+
 class GameTemplateCreate(BaseModel):
     name: str
-    room_id: int
-    
+    description: Optional[str] = None
+    backgrounds: List[TemplateBackgroundCreate]
+
+class TemplatePuzzleOut(BaseModel):
+    id: int
+    question: str
+    answer: str
+    type: str
+    options: Optional[List[str]]
+
+    class Config:
+        orm_mode = True
+
+class TemplateHotspotOut(BaseModel):
+    id: int
+    x: float
+    y: float
+    width: float
+    height: float
+    type: str
+    puzzle: Optional[TemplatePuzzleOut]
+
+    class Config:
+        orm_mode = True
+
+class TemplateBackgroundOut(BaseModel):
+    id: int
+    image_path: str
+    scene_name: str
+    hotspots: List[TemplateHotspotOut]
+
+    class Config:
+        orm_mode = True
+
 class GameTemplateOut(BaseModel):
     id: int
     name: str
-    creator_id: int
-    room_id: int
     category: str
     level: str
+    backgrounds: List[TemplateBackgroundOut]
 
     class Config:
         orm_mode = True

@@ -8,7 +8,7 @@ from backend.application.schemas import RoomCodeJoin, ShareCodeResponse, UserCre
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import HotspotBase, HotspotCreate, HotspotOut
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
-from backend.application.schemas import GameTemplateOut, GameTemplateCreate
+from backend.application.schemas import GameTemplateCreate, GameTemplateOut
 import os
 import shutil
 import uuid
@@ -405,7 +405,7 @@ def upload_background(
     db.add(background)
     db.commit()
     db.refresh(background)
-    return {"detail": "Uploaded", "background_id": background.id}
+    return {"detail": "Uploaded", "background_id": background.id, "image_path": background.image_path}
 
 @router.delete("/backgrounds/{background_id}")
 def delete_background(background_id: int = Path(..., gt=0), db: Session = Depends(get_db)):

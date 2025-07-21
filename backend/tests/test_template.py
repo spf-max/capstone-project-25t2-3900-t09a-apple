@@ -51,7 +51,21 @@ def test_create_game_template_flow():
             files={"file": ("1.png", f, "image/png")}
         )
     assert bg_resp.status_code == 200
+    print(bg_resp.json())
+    background_id = bg_resp.json()["background_id"]
+    image_path = bg_resp.json()["image_path"]
 
+    response = client.post("/api/hotspots/batch", json=[
+        {
+            "background_id": background_id,
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.4,
+            "target_room_id": room_id
+        }
+    ])
+    
     # 3. Add Puzzle
     puzzle_payload = {
         "room_id": room_id,
@@ -66,21 +80,42 @@ def test_create_game_template_flow():
     # 4. Create Template
     template_payload = {
         "name": "Math Basics Template",
-        "room_id": room_id
+        "category": "Math",
+        "level": "6",
+        "backgrounds": [
+            {
+                "image_path": image_path,
+                "scene_name": "Math Scene",
+                "hotspots": [
+                    {
+                        "x": 0.1,
+                        "y": 0.2,
+                        "width": 0.3,
+                        "height": 0.4,
+                        "type": "puzzle",
+                        "puzzle": {
+                            "question": "What is 3 x 4?",
+                            "answer": "12",
+                            "type": "multiple_choice",
+                            "options": ["7", "12", "9"]
+                        }
+                    }
+                ]
+            }
+        ]
     }
     template_resp = client.post("/api/game-templates", json=template_payload, headers=headers)
     assert template_resp.status_code == 200
     template = template_resp.json()
 
     assert template["name"] == "Math Basics Template"
-    assert template["room_id"] == room_id
     
     list_resp = client.get("/api/game-templates", headers=headers)
     assert list_resp.status_code == 200
     templates = list_resp.json()
     
     assert isinstance(templates, list)
-    assert any(t["name"] == "Math Basics Template" and t["room_id"] == room_id for t in templates)
+    assert any(t["name"] == "Math Basics Template" for t in templates)
     
 
 
