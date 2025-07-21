@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import './GameEditorInterface.css';
 import ImageUploadModal from '../modals/ImageUploadModal';
 import TextEditor from '../../utils/TextEditor';
+import AssetLibraryModal from '../library/AssetLibraryModal';
 
 const ImageContainer = styled.div`
   margin-top: 10px;
@@ -62,15 +63,14 @@ const ImageUploadButton = styled.button`
     color: #007BFF;
   }
 `;
-import AssetLibraryModal from '../library/AssetLibraryModal';
 
 const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
-  
+
   const [backgrounds, setBackgrounds] = useState(gameData?.backgrounds || []);
   const [backgroundNames, setBackgroundNames] = useState(gameData?.backgroundNames || {});
   const [currentBgIndex, setCurrentBgIndex] = useState(0);
   const [hotspotsByBg, setHotspotsByBg] = useState(gameData?.hotspotsByBg || {});
-  
+
   // Use ref to ensure we always call the latest version of onComplete
   const onCompleteRef = useRef(onComplete);
   useEffect(() => {
@@ -90,7 +90,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
 
   // Delete confirmation modal
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  
+
   // Asset library modal
   const [showAssetLibrary, setShowAssetLibrary] = useState(false);
   const [assetLibraryType, setAssetLibraryType] = useState('all');
@@ -111,11 +111,11 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   const handleUploadBackground = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    
+
     // Show loading state
     const newIndex = backgrounds.length;
     const fileName = file.name.replace(/\.[^/.]+$/, ""); // Remove file extension
-    
+
     // Create temporary entry with loading state
     setBackgrounds(prev => [...prev, 'uploading...']);
     setBackgroundNames(prev => ({
@@ -123,35 +123,35 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       [newIndex]: fileName || `Scene ${newIndex + 1}`
     }));
     setCurrentBgIndex(newIndex);
-    
+
     try {
       // Upload file to server
       const formData = new FormData();
       formData.append('file', file);
-      
+
       const response = await fetch('http://localhost:8000/api/upload/background', {
         method: 'POST',
         body: formData,
       });
-      
+
       if (!response.ok) {
         throw new Error('Upload failed');
       }
-      
+
       const result = await response.json();
       const imageUrl = result.image_url;
-      
+
       // Update with actual server URL
       setBackgrounds(prev => {
         const updated = [...prev];
         updated[newIndex] = imageUrl;
         return updated;
       });
-      
+
     } catch (error) {
       console.error('Failed to upload background:', error);
       alert('Failed to upload background image. Please try again.');
-      
+
       // Remove the failed upload
       setBackgrounds(prev => prev.slice(0, -1));
       setBackgroundNames(prev => {
@@ -159,7 +159,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         delete updated[newIndex];
         return updated;
       });
-      
+
       // Reset to previous background index
       setCurrentBgIndex(Math.max(0, newIndex - 1));
     }
@@ -355,7 +355,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
     try {
       // Get existing personal library from localStorage
       const existingLibrary = JSON.parse(localStorage.getItem('personalLibrary') || '[]');
-      
+
       // Create new asset with unique ID and metadata
       const newAsset = {
         ...assetData,
@@ -363,32 +363,32 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         createdAt: new Date().toISOString(),
         usedCount: 0
       };
-      
+
       // Check if asset already exists (by name and type)
-      const existingAsset = existingLibrary.find(asset => 
+      const existingAsset = existingLibrary.find(asset =>
         asset.name === newAsset.name && asset.type === newAsset.type
       );
-      
+
       if (existingAsset) {
         alert(`"${assetData.name}" is already in your personal library!`);
         return;
       }
-      
+
       // Add new asset to library
       const updatedLibrary = [...existingLibrary, newAsset];
-      
+
       // Save to localStorage
       localStorage.setItem('personalLibrary', JSON.stringify(updatedLibrary));
-      
+
       // Trigger custom event to notify other components
       window.dispatchEvent(new CustomEvent('personalLibraryUpdated'));
-      
+
       console.log('Saved to library:', newAsset);
       alert(`"${assetData.name}" has been saved to your personal library!`);
-      
+
       // In a real implementation, you would make an API call here:
       // await apiClient.post('/user/library/assets', newAsset);
-      
+
     } catch (error) {
       console.error('Error saving to library:', error);
       alert('Failed to save to library. Please try again.');
@@ -431,20 +431,20 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   };
 
   const handleComplete = () => {
-    
+
     const completeData = {
       ...gameData,
       backgrounds,
       backgroundNames,
       hotspotsByBg
     };
-    
-    
+
+
     if (typeof onComplete !== 'function') {
       alert('Error: onComplete callback is not properly defined. Cannot save the game.');
       return;
     }
-    
+
     try {
       // Use the ref to ensure we call the latest version
       if (onCompleteRef.current) {
@@ -551,7 +551,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
               </button>
               {backgrounds.length > 0 && (
                 <>
-                  <button 
+                  <button
                     onClick={() => handleSaveToLibrary('background', {
                       name: backgroundNames[currentBgIndex] || `Scene ${currentBgIndex + 1}`,
                       src: backgrounds[currentBgIndex],
@@ -602,7 +602,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
                 style={{ display: 'none' }}
               />
             </label>
-            <button 
+            <button
               className="library-btn"
               onClick={() => {
                 setAssetLibraryType('background');
@@ -827,8 +827,8 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         assetType={assetLibraryType}
         title={
           assetLibraryType === 'background' ? 'Select Backgrounds from My Library' :
-          assetLibraryType === 'all' ? 'Browse My Personal Library' :
-          'Select Assets from My Library'
+            assetLibraryType === 'all' ? 'Browse My Personal Library' :
+              'Select Assets from My Library'
         }
         multiSelect={assetLibraryType !== 'all'}
       />
@@ -854,7 +854,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   // Escape-specific settings
   const [requiredPuzzles, setRequiredPuzzles] = useState(hotspot.requiredPuzzles || 0);
   const [escapeMessage, setEscapeMessage] = useState(hotspot.escapeMessage || 'Congratulations! You have escaped!');
-  
+
   // Asset library modal state
   const [showAssetLibrary, setShowAssetLibrary] = useState(false);
   const [assetLibraryType, setAssetLibraryType] = useState('puzzle');
@@ -994,23 +994,23 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const handleImageUploaded = async (file) => {
     try {
       let serverImageUrl = null;
-      
+
       // Upload puzzle images to server
       if (currentImageType === 'puzzle') {
         const formData = new FormData();
         formData.append('file', file);
-        
+
         const response = await fetch('http://localhost:8000/api/upload/puzzle-image', {
           method: 'POST',
           body: formData,
         });
-        
+
         if (response.ok) {
           const result = await response.json();
           serverImageUrl = result.image_url;
         }
       }
-      
+
       // For other types or if upload fails, use blob URL as fallback
       const imageUrl = serverImageUrl || URL.createObjectURL(file);
       const imageData = {
@@ -1110,11 +1110,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       puzzleType: puzzle.type,
       options: puzzle.options
     };
-    
+
     try {
       // Get existing personal library from localStorage
       const existingLibrary = JSON.parse(localStorage.getItem('personalLibrary') || '[]');
-      
+
       // Create new asset with unique ID and metadata
       const newAsset = {
         ...assetData,
@@ -1122,28 +1122,28 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         createdAt: new Date().toISOString(),
         usedCount: 0
       };
-      
+
       // Check if asset already exists (by name and type)
-      const existingAsset = existingLibrary.find(asset => 
+      const existingAsset = existingLibrary.find(asset =>
         asset.name === newAsset.name && asset.type === newAsset.type
       );
-      
+
       if (existingAsset) {
         alert(`"${assetData.name}" is already in your personal library!`);
         return;
       }
-      
+
       // Add new asset to library
       const updatedLibrary = [...existingLibrary, newAsset];
-      
+
       // Save to localStorage
       localStorage.setItem('personalLibrary', JSON.stringify(updatedLibrary));
-      
+
       // Trigger custom event to notify other components
       window.dispatchEvent(new CustomEvent('personalLibraryUpdated'));
-      
+
       alert(`Puzzle "${assetData.name}" has been saved to your personal library!`);
-      
+
     } catch (error) {
       console.error('Error saving puzzle to library:', error);
       alert('Failed to save puzzle to library. Please try again.');
@@ -1160,11 +1160,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       text: clue.text,
       unlockAfter: clue.unlockAfter
     };
-    
+
     try {
       // Get existing personal library from localStorage
       const existingLibrary = JSON.parse(localStorage.getItem('personalLibrary') || '[]');
-      
+
       // Create new asset with unique ID and metadata
       const newAsset = {
         ...assetData,
@@ -1172,28 +1172,28 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         createdAt: new Date().toISOString(),
         usedCount: 0
       };
-      
+
       // Check if asset already exists (by name and type)
-      const existingAsset = existingLibrary.find(asset => 
+      const existingAsset = existingLibrary.find(asset =>
         asset.name === newAsset.name && asset.type === newAsset.type
       );
-      
+
       if (existingAsset) {
         alert(`"${assetData.name}" is already in your personal library!`);
         return;
       }
-      
+
       // Add new asset to library
       const updatedLibrary = [...existingLibrary, newAsset];
-      
+
       // Save to localStorage
       localStorage.setItem('personalLibrary', JSON.stringify(updatedLibrary));
-      
+
       // Trigger custom event to notify other components
       window.dispatchEvent(new CustomEvent('personalLibraryUpdated'));
-      
+
       alert(`Clue "${assetData.name}" has been saved to your personal library!`);
-      
+
     } catch (error) {
       console.error('Error saving clue to library:', error);
       alert('Failed to save clue to library. Please try again.');
@@ -1212,7 +1212,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         options: puzzle.options || [], // Keep as string array
         image_path: puzzle.image?.url || null
       };
-      
+
       return preparedPuzzle;
     });
 
@@ -1237,429 +1237,430 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>Configure {hotspot.type.charAt(0).toUpperCase() + hotspot.type.slice(1)} Hotspot</h2>
-          <button onClick={onClose} className="close-btn">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="modal-tabs">
-          {availableTabs.map(tab => (
-            <button
-              key={tab.id}
-              className={`tab ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
+    <>
+      <div className="modal-overlay">
+        <div className="modal-content" onClick={e => e.stopPropagation()}>
+          <div className="modal-header">
+            <h2>Configure {hotspot.type.charAt(0).toUpperCase() + hotspot.type.slice(1)} Hotspot</h2>
+            <button onClick={onClose} className="close-btn">
+              <X size={20} />
             </button>
-          ))}
-        </div>
+          </div>
 
-        <div className="modal-body">
-          {activeTab === 'basic' && (
-            <div className="tab-content">
-              <div className="hotspot-type-info">
-                <div className="type-badge" style={{ backgroundColor: getHotspotColor(hotspot.type) }}>
-                  {getHotspotIcon(hotspot.type)} {hotspot.type.toUpperCase()}
+          <div className="modal-tabs">
+            {availableTabs.map(tab => (
+              <button
+                key={tab.id}
+                className={`tab ${activeTab === tab.id ? 'active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="modal-body">
+            {activeTab === 'basic' && (
+              <div className="tab-content">
+                <div className="hotspot-type-info">
+                  <div className="type-badge" style={{ backgroundColor: getHotspotColor(hotspot.type) }}>
+                    {getHotspotIcon(hotspot.type)} {hotspot.type.toUpperCase()}
+                  </div>
+                  <p className="type-description">{getHotspotDescription(hotspot.type)}</p>
                 </div>
-                <p className="type-description">{getHotspotDescription(hotspot.type)}</p>
+                <div className="form-group">
+                  <label>Display Name</label>
+                  <input
+                    type="text"
+                    value={tooltip}
+                    onChange={e => setTooltip(e.target.value)}
+                    placeholder={getPlaceholderText(hotspot.type)}
+                  />
+                </div>
               </div>
-              <div className="form-group">
-                <label>Display Name</label>
-                <input
-                  type="text"
-                  value={tooltip}
-                  onChange={e => setTooltip(e.target.value)}
-                  placeholder={getPlaceholderText(hotspot.type)}
-                />
-              </div>
-            </div>
-          )}
+            )}
 
-          {activeTab === 'navigation' && (
-            <div className="tab-content">
-              <div className="tab-description">
-                <p>Configure which scene this navigation hotspot will take players to.</p>
+            {activeTab === 'navigation' && (
+              <div className="tab-content">
+                <div className="tab-description">
+                  <p>Configure which scene this navigation hotspot will take players to.</p>
+                </div>
+                <div className="form-group">
+                  <label>Target Scene</label>
+                  <select
+                    value={targetScene}
+                    onChange={e => setTargetScene(e.target.value)}
+                  >
+                    <option value="">Select target scene...</option>
+                    {backgrounds?.map((bg, index) => (
+                      <option key={index} value={index}>
+                        {backgroundNames[index] && backgroundNames[index].trim() !== ''
+                          ? backgroundNames[index]
+                          : `Scene ${index + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                  {!targetScene && (
+                    <small className="field-hint">
+                      Select which scene players will navigate to when they click this hotspot.
+                    </small>
+                  )}
+                </div>
               </div>
-              <div className="form-group">
-                <label>Target Scene</label>
-                <select
-                  value={targetScene}
-                  onChange={e => setTargetScene(e.target.value)}
-                >
-                  <option value="">Select target scene...</option>
-                  {backgrounds?.map((bg, index) => (
-                    <option key={index} value={index}>
-                      {backgroundNames[index] && backgroundNames[index].trim() !== ''
-                        ? backgroundNames[index]
-                        : `Scene ${index + 1}`}
-                    </option>
-                  ))}
-                </select>
-                {!targetScene && (
+            )}
+
+            {activeTab === 'escape' && (
+              <div className="tab-content">
+                <div className="tab-description">
+                  <p>Set the conditions players must meet to successfully escape the game.</p>
+                </div>
+                <div className="form-group">
+                  <label>Required Puzzles to Complete</label>
+                  <input
+                    type="number"
+                    value={requiredPuzzles}
+                    onChange={e => setRequiredPuzzles(parseInt(e.target.value) || 1)}
+                    min="1"
+                    max={getTotalPuzzlesInGame()}
+                  />
                   <small className="field-hint">
-                    Select which scene players will navigate to when they click this hotspot.
+                    Players must solve at least {requiredPuzzles} puzzle(s) before they can escape.
+                    Total puzzles in game: {getTotalPuzzlesInGame()}
                   </small>
-                )}
+                </div>
+                <div className="form-group">
+                  <label>Success Message</label>
+                  <textarea
+                    value={escapeMessage}
+                    onChange={e => setEscapeMessage(e.target.value)}
+                    placeholder="Enter the message players see when they successfully escape..."
+                    rows={3}
+                  />
+                  <small className="field-hint">
+                    This message will be displayed when players successfully complete the game.
+                  </small>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {activeTab === 'escape' && (
-            <div className="tab-content">
-              <div className="tab-description">
-                <p>Set the conditions players must meet to successfully escape the game.</p>
-              </div>
-              <div className="form-group">
-                <label>Required Puzzles to Complete</label>
-                <input
-                  type="number"
-                  value={requiredPuzzles}
-                  onChange={e => setRequiredPuzzles(parseInt(e.target.value) || 1)}
-                  min="1"
-                  max={getTotalPuzzlesInGame()}
-                />
-                <small className="field-hint">
-                  Players must solve at least {requiredPuzzles} puzzle(s) before they can escape.
-                  Total puzzles in game: {getTotalPuzzlesInGame()}
-                </small>
-              </div>
-              <div className="form-group">
-                <label>Success Message</label>
-                <textarea
-                  value={escapeMessage}
-                  onChange={e => setEscapeMessage(e.target.value)}
-                  placeholder="Enter the message players see when they successfully escape..."
-                  rows={3}
-                />
-                <small className="field-hint">
-                  This message will be displayed when players successfully complete the game.
-                </small>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'puzzles' && (
-            <div className="tab-content">
-              <div className="tab-description">
-                <p>Create puzzles that players must solve when they interact with this hotspot.</p>
-              </div>
-              <div className="action-buttons">
-                <button onClick={addPuzzle} className="add-btn">
-                  <Plus size={16} /> Add Puzzle
-                </button>
-                <button 
-                  onClick={() => {
-                    setAssetLibraryType('puzzle');
-                    setShowAssetLibrary(true);
-                  }}
-                  className="library-action-btn"
-                >
-                  <Library size={16} /> Add from Library
-                </button>
-              </div>
-              {puzzles.map((puzzle, index) => (
-                <div key={puzzle.id} className="config-card">
-                  <div className="card-header">
-                    <h4>Puzzle {index + 1}</h4>
-                    <div className="card-actions">
-                      <button 
-                        onClick={() => handleSavePuzzleToLibrary(puzzle)}
-                        className="save-to-library-btn-small"
-                        title="Save puzzle to personal library"
-                      >
-                        <BookmarkPlus size={14} />
-                      </button>
-                      <button onClick={() => removePuzzle(puzzle.id)} className="delete-btn">
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="form-group">
-                    <label>Question</label>
-                    <textarea
-                      value={puzzle.question}
-                      onChange={e => updatePuzzle(puzzle.id, 'question', e.target.value)}
-                      placeholder="Enter puzzle question..."
-                      rows={3}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Type</label>
-                    <select
-                      value={puzzle.type}
-                      onChange={e => {
-                        const newType = e.target.value;
-                        // Update both type and options in one call to avoid race condition
-                        if (newType === 'multiple choice' && !puzzle.options?.length) {
-                          setPuzzles(puzzles.map(p =>
-                            p.id === puzzle.id ? { ...p, type: newType, options: ['', ''] } : p
-                          ));
-                        } else {
-                          updatePuzzle(puzzle.id, 'type', newType);
-                        }
-                      }}
-                    >
-                      <option value="text input">Text Input</option>
-                      <option value="multiple choice">Multiple Choice</option>
-                      <option value="true or false">True or False</option>
-                    </select>
-                  </div>
-                  {puzzle.type === 'multiple choice' ? (
-                    <div className="form-group">
-                      <label>Answer Options</label>
-                      <div className="options-list">
-                        {(puzzle.options || []).map((option, optionIndex) => (
-                          <div key={optionIndex} className="option-item">
-                            <input
-                              value={option}
-                              onChange={e => {
-                                const newOptions = [...(puzzle.options || [])];
-                                newOptions[optionIndex] = e.target.value;
-                                updatePuzzle(puzzle.id, 'options', newOptions);
-                              }}
-                              placeholder={`Option ${optionIndex + 1}`}
-                            />
-                            <button
-                              onClick={() => {
-                                const newOptions = puzzle.options.filter((_, i) => i !== optionIndex);
-                                updatePuzzle(puzzle.id, 'options', newOptions);
-                              }}
-                              className="remove-option-btn"
-                              type="button"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        ))}
+            {activeTab === 'puzzles' && (
+              <div className="tab-content">
+                <div className="tab-description">
+                  <p>Create puzzles that players must solve when they interact with this hotspot.</p>
+                </div>
+                <div className="action-buttons">
+                  <button onClick={addPuzzle} className="add-btn">
+                    <Plus size={16} /> Add Puzzle
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAssetLibraryType('puzzle');
+                      setShowAssetLibrary(true);
+                    }}
+                    className="library-action-btn"
+                  >
+                    <Library size={16} /> Add from Library
+                  </button>
+                </div>
+                {puzzles.map((puzzle, index) => (
+                  <div key={puzzle.id} className="config-card">
+                    <div className="card-header">
+                      <h4>Puzzle {index + 1}</h4>
+                      <div className="card-actions">
                         <button
-                          onClick={() => {
-                            const newOptions = [...(puzzle.options || []), ''];
-                            updatePuzzle(puzzle.id, 'options', newOptions);
-                          }}
-                          className="add-option-btn"
-                          type="button"
+                          onClick={() => handleSavePuzzleToLibrary(puzzle)}
+                          className="save-to-library-btn-small"
+                          title="Save puzzle to personal library"
                         >
-                          <Plus size={14} /> Add Option
+                          <BookmarkPlus size={14} />
+                        </button>
+                        <button onClick={() => removePuzzle(puzzle.id)} className="delete-btn">
+                          <Trash2 size={16} />
                         </button>
                       </div>
-                      <div className="form-group" style={{ marginTop: '10px' }}>
+                    </div>
+                    <div className="form-group">
+                      <label>Question</label>
+                      <textarea
+                        value={puzzle.question}
+                        onChange={e => updatePuzzle(puzzle.id, 'question', e.target.value)}
+                        placeholder="Enter puzzle question..."
+                        rows={3}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Type</label>
+                      <select
+                        value={puzzle.type}
+                        onChange={e => {
+                          const newType = e.target.value;
+                          // Update both type and options in one call to avoid race condition
+                          if (newType === 'multiple choice' && !puzzle.options?.length) {
+                            setPuzzles(puzzles.map(p =>
+                              p.id === puzzle.id ? { ...p, type: newType, options: ['', ''] } : p
+                            ));
+                          } else {
+                            updatePuzzle(puzzle.id, 'type', newType);
+                          }
+                        }}
+                      >
+                        <option value="text input">Text Input</option>
+                        <option value="multiple choice">Multiple Choice</option>
+                        <option value="true or false">True or False</option>
+                      </select>
+                    </div>
+                    {puzzle.type === 'multiple choice' ? (
+                      <div className="form-group">
+                        <label>Answer Options</label>
+                        <div className="options-list">
+                          {(puzzle.options || []).map((option, optionIndex) => (
+                            <div key={optionIndex} className="option-item">
+                              <input
+                                value={option}
+                                onChange={e => {
+                                  const newOptions = [...(puzzle.options || [])];
+                                  newOptions[optionIndex] = e.target.value;
+                                  updatePuzzle(puzzle.id, 'options', newOptions);
+                                }}
+                                placeholder={`Option ${optionIndex + 1}`}
+                              />
+                              <button
+                                onClick={() => {
+                                  const newOptions = puzzle.options.filter((_, i) => i !== optionIndex);
+                                  updatePuzzle(puzzle.id, 'options', newOptions);
+                                }}
+                                className="remove-option-btn"
+                                type="button"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          ))}
+                          <button
+                            onClick={() => {
+                              const newOptions = [...(puzzle.options || []), ''];
+                              updatePuzzle(puzzle.id, 'options', newOptions);
+                            }}
+                            className="add-option-btn"
+                            type="button"
+                          >
+                            <Plus size={14} /> Add Option
+                          </button>
+                        </div>
+                        <div className="form-group" style={{ marginTop: '10px' }}>
+                          <label>Correct Answer</label>
+                          <select
+                            value={puzzle.answer}
+                            onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
+                          >
+                            <option value="">Select correct answer...</option>
+                            {(puzzle.options || []).map((option, index) => (
+                              <option key={index} value={option}>
+                                {option || `Option ${index + 1}`}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ) : puzzle.type === 'true or false' ? (
+                      <div className="form-group">
                         <label>Correct Answer</label>
                         <select
                           value={puzzle.answer}
                           onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
                         >
-                          <option value="">Select correct answer...</option>
-                          {(puzzle.options || []).map((option, index) => (
-                            <option key={index} value={option}>
-                              {option || `Option ${index + 1}`}
-                            </option>
-                          ))}
+                          <option value="">Select answer...</option>
+                          <option value="true">True</option>
+                          <option value="false">False</option>
                         </select>
                       </div>
-                    </div>
-                  ) : puzzle.type === 'true or false' ? (
+                    ) : (
+                      <div className="form-group">
+                        <label>Answer</label>
+                        <input
+                          value={puzzle.answer}
+                          onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
+                          placeholder="Enter correct answer..."
+                        />
+                      </div>
+                    )}
+
+                    {/* Puzzle Image Upload */}
                     <div className="form-group">
-                      <label>Correct Answer</label>
-                      <select
-                        value={puzzle.answer}
-                        onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
-                      >
-                        <option value="">Select answer...</option>
-                        <option value="true">True</option>
-                        <option value="false">False</option>
-                      </select>
+                      <label>Puzzle Image (Optional)</label>
+                      <ImageContainer>
+                        {puzzle.image ? (
+                          <ThumbnailContainer>
+                            <ThumbnailImage src={puzzle.image.url} alt="Puzzle" />
+                            <ThumbnailRemove onClick={() => removePuzzleImage(puzzle.id)}>
+                              <X size={12} />
+                            </ThumbnailRemove>
+                          </ThumbnailContainer>
+                        ) : (
+                          <ImageUploadButton onClick={() => handleImageUpload(puzzle.id, 'puzzle')}>
+                            <Upload size={16} />
+                            Add Image
+                          </ImageUploadButton>
+                        )}
+                      </ImageContainer>
                     </div>
-                  ) : (
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'clues' && (
+              <div className="tab-content">
+                <div className="tab-description">
+                  <p>Add helpful clues that will guide players. You can set when each clue becomes available.</p>
+                </div>
+                <div className="action-buttons">
+                  <button onClick={addClue} className="add-btn">
+                    <Plus size={16} /> Add Clue
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAssetLibraryType('clue');
+                      setShowAssetLibrary(true);
+                    }}
+                    className="library-action-btn"
+                  >
+                    <Library size={16} /> Add from Library
+                  </button>
+                </div>
+                {clues.map((clue, index) => (
+                  <div key={clue.id} className="config-card">
+                    <div className="card-header">
+                      <h4>Clue {index + 1}</h4>
+                      <div className="card-actions">
+                        <button
+                          onClick={() => handleSaveClueToLibrary(clue)}
+                          className="save-to-library-btn-small"
+                          title="Save clue to personal library"
+                        >
+                          <BookmarkPlus size={14} />
+                        </button>
+                        <button onClick={() => removeClue(clue.id)} className="delete-btn">
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
                     <div className="form-group">
-                      <label>Answer</label>
-                      <input
-                        value={puzzle.answer}
-                        onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
-                        placeholder="Enter correct answer..."
+                      <label>Clue Text</label>
+                      <TextEditor
+                        value={clue.text}
+                        onChange={(value) => updateClue(clue.id, 'text', value)}
+                        placeholder="Enter clue text..."
+                        height="120px"
+                        toolbar="default"
                       />
                     </div>
-                  )}
-                  
-                  {/* Puzzle Image Upload */}
-                  <div className="form-group">
-                    <label>Puzzle Image (Optional)</label>
-                    <ImageContainer>
-                      {puzzle.image ? (
-                        <ThumbnailContainer>
-                          <ThumbnailImage src={puzzle.image.url} alt="Puzzle" />
-                          <ThumbnailRemove onClick={() => removePuzzleImage(puzzle.id)}>
-                            <X size={12} />
-                          </ThumbnailRemove>
-                        </ThumbnailContainer>
-                      ) : (
-                        <ImageUploadButton onClick={() => handleImageUpload(puzzle.id, 'puzzle')}>
-                          <Upload size={16} />
-                          Add Image
-                        </ImageUploadButton>
-                      )}
-                    </ImageContainer>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeTab === 'clues' && (
-            <div className="tab-content">
-              <div className="tab-description">
-                <p>Add helpful clues that will guide players. You can set when each clue becomes available.</p>
-              </div>
-              <div className="action-buttons">
-                <button onClick={addClue} className="add-btn">
-                  <Plus size={16} /> Add Clue
-                </button>
-                <button 
-                  onClick={() => {
-                    setAssetLibraryType('clue');
-                    setShowAssetLibrary(true);
-                  }}
-                  className="library-action-btn"
-                >
-                  <Library size={16} /> Add from Library
-                </button>
-              </div>
-              {clues.map((clue, index) => (
-                <div key={clue.id} className="config-card">
-                  <div className="card-header">
-                    <h4>Clue {index + 1}</h4>
-                    <div className="card-actions">
-                      <button 
-                        onClick={() => handleSaveClueToLibrary(clue)}
-                        className="save-to-library-btn-small"
-                        title="Save clue to personal library"
-                      >
-                        <BookmarkPlus size={14} />
-                      </button>
-                      <button onClick={() => removeClue(clue.id)} className="delete-btn">
-                        <Trash2 size={16} />
-                      </button>
+                    <div className="form-group">
+                      <label>Unlock After (minutes)</label>
+                      <input
+                        type="number"
+                        value={clue.unlockAfter}
+                        onChange={e => updateClue(clue.id, 'unlockAfter', parseInt(e.target.value) || 0)}
+                        min="0"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Clue Image (Optional)</label>
+                      <ImageContainer>
+                        {clue.image ? (
+                          <ThumbnailContainer>
+                            <ThumbnailImage src={clue.image.url} alt="Clue" />
+                            <ThumbnailRemove onClick={() => removeImage(clue.id)}>
+                              <X size={12} />
+                            </ThumbnailRemove>
+                          </ThumbnailContainer>
+                        ) : (
+                          <ImageUploadButton onClick={() => handleImageUpload(clue.id, 'clue')}>
+                            <Upload size={16} />
+                            Add Image
+                          </ImageUploadButton>
+                        )}
+                      </ImageContainer>
                     </div>
                   </div>
-                  <div className="form-group">
-                    <label>Clue Text</label>
-                    <TextEditor
-                      value={clue.text}
-                      onChange={(value) => updateClue(clue.id, 'text', value)}
-                      placeholder="Enter clue text..."
-                      height="120px"
-                      toolbar="default"
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Unlock After (minutes)</label>
-                    <input
-                      type="number"
-                      value={clue.unlockAfter}
-                      onChange={e => updateClue(clue.id, 'unlockAfter', parseInt(e.target.value) || 0)}
-                      min="0"
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Clue Image (Optional)</label>
-                    <ImageContainer>
-                      {clue.image ? (
-                        <ThumbnailContainer>
-                          <ThumbnailImage src={clue.image.url} alt="Clue" />
-                          <ThumbnailRemove onClick={() => removeImage(clue.id)}>
-                            <X size={12} />
-                          </ThumbnailRemove>
-                        </ThumbnailContainer>
-                      ) : (
-                        <ImageUploadButton onClick={() => handleImageUpload(clue.id, 'clue')}>
-                          <Upload size={16} />
-                          Add Image
-                        </ImageUploadButton>
-                      )}
-                    </ImageContainer>
-                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'interaction' && (
+              <div className="tab-content">
+                <div className="tab-description">
+                  <p>Configure the interaction content that will be displayed when players click this hotspot. This should provide atmospheric details, environmental descriptions, or background information.</p>
                 </div>
-              ))}
-            </div>
-          )}
 
-          {activeTab === 'interaction' && (
-            <div className="tab-content">
-              <div className="tab-description">
-                <p>Configure the interaction content that will be displayed when players click this hotspot. This should provide atmospheric details, environmental descriptions, or background information.</p>
-              </div>
+                <div className="form-group">
+                  <label>Interaction Title</label>
+                  <input
+                    type="text"
+                    value={tooltip}
+                    onChange={e => setTooltip(e.target.value)}
+                    placeholder="Enter a descriptive title (e.g., 'Old Laboratory Equipment')..."
+                  />
+                </div>
 
-              <div className="form-group">
-                <label>Interaction Title</label>
-                <input
-                  type="text"
-                  value={tooltip}
-                  onChange={e => setTooltip(e.target.value)}
-                  placeholder="Enter a descriptive title (e.g., 'Old Laboratory Equipment')..."
-                />
-              </div>
+                <div className="form-group">
+                  <label>Interaction Description</label>
+                  <TextEditor
+                    value={interactionDescription}
+                    onChange={setInteractionDescription}
+                    placeholder="Describe what the player observes or experiences when interacting with this object."
+                    height="200px"
+                    toolbar="default"
+                  />
+                  <small className="field-hint">
+                    This description should focus on setting atmosphere and providing environmental details. Avoid including puzzles (use Puzzle hotspots) or critical clues (use Clue hotspots).
+                  </small>
+                </div>
 
-              <div className="form-group">
-                <label>Interaction Description</label>
-                <TextEditor
-                  value={interactionDescription}
-                  onChange={setInteractionDescription}
-                  placeholder="Describe what the player observes or experiences when interacting with this object."
-                  height="200px"
-                  toolbar="default"
-                />
-                <small className="field-hint">
-                  This description should focus on setting atmosphere and providing environmental details. Avoid including puzzles (use Puzzle hotspots) or critical clues (use Clue hotspots).
-                </small>
+                <div className="form-group">
+                  <label>Interaction Image (Optional)</label>
+                  <ImageContainer>
+                    {interactionImage ? (
+                      <ThumbnailContainer>
+                        <ThumbnailImage src={interactionImage.url} alt="Interaction" />
+                        <ThumbnailRemove onClick={removeInteractionImage}>
+                          <X size={12} />
+                        </ThumbnailRemove>
+                      </ThumbnailContainer>
+                    ) : (
+                      <ImageUploadButton onClick={() => handleImageUpload(null, 'interaction')}>
+                        <Upload size={16} />
+                        Add Image
+                      </ImageUploadButton>
+                    )}
+                  </ImageContainer>
+                </div>
               </div>
+            )}
+          </div>
 
-              <div className="form-group">
-                <label>Interaction Image (Optional)</label>
-                <ImageContainer>
-                  {interactionImage ? (
-                    <ThumbnailContainer>
-                      <ThumbnailImage src={interactionImage.url} alt="Interaction" />
-                      <ThumbnailRemove onClick={removeInteractionImage}>
-                        <X size={12} />
-                      </ThumbnailRemove>
-                    </ThumbnailContainer>
-                  ) : (
-                    <ImageUploadButton onClick={() => handleImageUpload(null, 'interaction')}>
-                      <Upload size={16} />
-                      Add Image
-                    </ImageUploadButton>
-                  )}
-                </ImageContainer>
-              </div>
-            </div>
-          )}
+          <div className="modal-footer">
+            <button onClick={handleSave} className="save-btn">
+              Save Configuration
+            </button>
+            <button onClick={onClose} className="cancel-btn">
+              Cancel
+            </button>
+          </div>
         </div>
-
-        <div className="modal-footer">
-          <button onClick={handleSave} className="save-btn">
-            Save Configuration
-          </button>
-          <button onClick={onClose} className="cancel-btn">
-            Cancel
-          </button>
-        </div>
+        <ImageUploadModal
+          show={showImageModal}
+          onHide={() => setShowImageModal(false)}
+          onUpload={handleImageUploaded}
+          title={
+            currentImageType === 'interaction' ? "Upload Interaction Image" :
+              currentImageType === 'puzzle' ? "Upload Puzzle Image" :
+                "Upload Clue Image"
+          }
+          style={{ zIndex: 2000 }}
+        />
       </div>
-      <ImageUploadModal
-        show={showImageModal}
-        onHide={() => setShowImageModal(false)}
-        onUpload={handleImageUploaded}
-        title={
-          currentImageType === 'interaction' ? "Upload Interaction Image" : 
-          currentImageType === 'puzzle' ? "Upload Puzzle Image" : 
-          "Upload Clue Image"
-        }
-        style={{ zIndex: 2000 }} 
-      />
-    </div>
-      
+
       {/* Asset Library Modal */}
       {showAssetLibrary && (
         <AssetLibraryModal

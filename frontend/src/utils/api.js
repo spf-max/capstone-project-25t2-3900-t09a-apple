@@ -167,6 +167,10 @@ class ApiClient {
   createHotspots(hotspots) {
     return this.post('/hotspots/batch', hotspots);
   }
+
+  saveAsTemplate(templateData) {
+    return this.post('/game-templates', templateData);
+  }
 }
 
 export default new ApiClient();
