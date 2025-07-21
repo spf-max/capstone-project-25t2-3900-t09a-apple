@@ -95,6 +95,9 @@ class Hotspot(Base):
     target_room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
     type = Column(String, nullable=False, default="interactive")
     puzzle_id = Column(Integer, ForeignKey("puzzles.id"), nullable=True)
+    # Escape hotspot specific fields
+    required_puzzles = Column(Integer, nullable=True)
+    escape_message = Column(String, nullable=True)
 
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])

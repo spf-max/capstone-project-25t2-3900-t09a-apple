@@ -292,6 +292,15 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         }
       }
 
+      // Set default tooltip based on type
+      const defaultTooltips = {
+        navigation: 'Go to another area',
+        puzzle: 'Solve puzzle',
+        clue: 'Examine clue',
+        escape: 'Exit Door',
+        interactive: 'Interact with object'
+      };
+      
       const newHotspot = {
         id: `hotspot_${Date.now()}`,
         x: currentRect.x,
@@ -299,7 +308,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         width: currentRect.width,
         height: currentRect.height,
         type: drawingType,
-        tooltip: `${drawingType} hotspot`,
+        tooltip: defaultTooltips[drawingType] || `${drawingType} hotspot`,
         puzzles: [],
         clues: [],
         action: drawingType === 'navigation' ? 'navigate' :

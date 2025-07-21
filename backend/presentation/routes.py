@@ -190,6 +190,13 @@ def create_room(
                         if target_scene_index in background_id_mapping:
                             target_room_id = background_id_mapping[target_scene_index]
                     
+                    # Debug logging for escape hotspots
+                    if hotspot_data.get('type') == 'escape':
+                        print(f"[DEBUG] Creating escape hotspot:")
+                        print(f"  - Raw data: {hotspot_data}")
+                        print(f"  - Required puzzles: {hotspot_data.get('requiredPuzzles')}")
+                        print(f"  - Escape message: {hotspot_data.get('escapeMessage')}")
+                    
                     hotspot = Hotspot(
                         background_id=background.id,
                         x=hotspot_data.get('x', 0),
@@ -197,7 +204,9 @@ def create_room(
                         width=hotspot_data.get('width', 10),
                         height=hotspot_data.get('height', 10),
                         target_room_id=target_room_id,
-                        type=hotspot_data.get('type', 'interactive')
+                        type=hotspot_data.get('type', 'interactive'),
+                        required_puzzles=hotspot_data.get('requiredPuzzles') if hotspot_data.get('type') == 'escape' else None,
+                        escape_message=hotspot_data.get('escapeMessage') if hotspot_data.get('type') == 'escape' else None
                     )
                     db.add(hotspot)
             
@@ -652,7 +661,17 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
             "scene": bg.scene_name,
             "image_path": bg.image_path,
             "hotspots": [
-                {"x": h.x, "y": h.y, "width": h.width, "height": h.height, "target_room_id": h.target_room_id}
+                {
+                    "x": h.x, 
+                    "y": h.y, 
+                    "width": h.width, 
+                    "height": h.height, 
+                    "target_room_id": h.target_room_id,
+                    "type": h.type,
+                    "puzzle_id": h.puzzle_id,
+                    "required_puzzles": h.required_puzzles,
+                    "escape_message": h.escape_message
+                }
                 for h in hotspots
             ]
         })
@@ -698,7 +717,9 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
                     "height": h.height, 
                     "target_room_id": h.target_room_id,
                     "type": h.type,
-                    "puzzle_id": h.puzzle_id
+                    "puzzle_id": h.puzzle_id,
+                    "required_puzzles": h.required_puzzles,
+                    "escape_message": h.escape_message
                 }
                 for h in hotspots
             ]
