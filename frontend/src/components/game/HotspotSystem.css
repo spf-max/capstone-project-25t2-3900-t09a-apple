@@ -131,11 +131,11 @@
 
 /* Hotspot Types */
 .hotspot.interactive .hotspot-dot {
-  background: #667eea;
+  background: #f7103ee6;
 }
 
 .hotspot.clue .hotspot-dot {
-  background: #f59e0b;
+  background: #2275e8;
 }
 
 .hotspot.puzzle .hotspot-dot {
@@ -143,7 +143,7 @@
 }
 
 .hotspot.navigation .hotspot-dot {
-  background: #8b5cf6;
+  background: #a95cf6;
   position: relative;
   display: flex;
   align-items: center;
