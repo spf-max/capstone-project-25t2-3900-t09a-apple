@@ -238,6 +238,86 @@
   background: #2c5aa0;
 }
 
+/* Library Button */
+.library-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #3182ce;
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 14px;
+  color: #3182ce;
+  width: 100%;
+  margin-bottom: 8px;
+  justify-content: center;
+  font-weight: 500;
+}
+
+.library-btn:hover {
+  background: #ebf8ff;
+  border-color: #2c5aa0;
+}
+
+/* Save to Library Button */
+.save-to-library-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 32px !important;
+  height: 32px !important;
+  padding: 6px !important;
+  background: #27ae60 !important;
+  border: 1px solid #27ae60 !important;
+  border-radius: 4px !important;
+  color: white !important;
+  cursor: pointer !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  transition: all 0.2s !important;
+}
+
+.save-to-library-btn:hover {
+  background: #229954 !important;
+  border-color: #229954 !important;
+  transform: translateY(-1px) !important;
+}
+
+.save-to-library-btn svg {
+  width: 14px !important;
+  height: 14px !important;
+  color: white !important;
+}
+
+/* Small version for cards */
+.save-to-library-btn-small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: #27ae60;
+  border: none;
+  border-radius: 4px;
+  color: white;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.save-to-library-btn-small:hover {
+  background: #229954;
+  transform: scale(1.1);
+}
+
+/* Card actions container */
+.card-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 /* Tool Instructions */
 .tool-instruction {
   margin-bottom: 12px;
@@ -815,6 +895,33 @@
 .add-btn:hover {
   background: #edf2f7;
   border-color: #a0aec0;
+}
+
+/* Action buttons container */
+.action-buttons {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Library action button in modal */
+.library-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: white;
+  border: 1px solid #3182ce;
+  border-radius: 6px;
+  color: #3182ce;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.library-action-btn:hover {
+  background: #ebf8ff;
+  border-color: #2c5aa0;
 }
 
 .config-card {
