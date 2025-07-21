@@ -14,11 +14,13 @@ Base.metadata.create_all(bind=engine)
 client = TestClient(app)
 
 def register_and_login_user():
-    client.post("/api/register", json={
+    res1 = client.post("/api/register", json={
         "name": "loginuser",
         "email": "hello@email.com",
         "password": "12345678"
     })
+    #print("Register Response:", res1.status_code, res1.json())
+    user_id = res1.json()["user"]["id"]
     response = client.post("/api/login", json={
         "email": "hello@email.com",
         "password": "12345678"
@@ -26,10 +28,10 @@ def register_and_login_user():
     assert response.status_code == 200
     assert "access_token" in response.json()
     token = response.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    return user_id, {"Authorization": f"Bearer {token}"}
 
-def test_create_game_template_flow():
-    headers = register_and_login_user()
+def test_create_game_template_and_load():
+    user_id, headers = register_and_login_user()
 
     # 1. Create Room
     room_payload = {
@@ -109,6 +111,7 @@ def test_create_game_template_flow():
     template = template_resp.json()
 
     assert template["name"] == "Math Basics Template"
+    template_id = template["id"]
     
     list_resp = client.get("/api/game-templates", headers=headers)
     assert list_resp.status_code == 200
@@ -116,6 +119,60 @@ def test_create_game_template_flow():
     
     assert isinstance(templates, list)
     assert any(t["name"] == "Math Basics Template" for t in templates)
+    
+    # 1. Get the created template object from the list
+    template = next(t for t in templates if t["name"] == "Math Basics Template")
+
+    # 2. Validate template metadata
+    assert template["category"] == "Math"
+    assert template["level"] == "Difficult"
+    assert "backgrounds" in template
+    assert len(template["backgrounds"]) == 1
+
+    # 3. Validate background
+    bg = template["backgrounds"][0]
+    assert bg["scene_name"] == "Math Scene"
+    assert bg["image_path"] == image_path
+    assert len(bg["hotspots"]) == 1
+
+    # 4. Validate hotspot
+    hs = bg["hotspots"][0]
+    assert hs["x"] == 0.1
+    assert hs["y"] == 0.2
+    assert hs["width"] == 0.3
+    assert hs["height"] == 0.4
+    assert hs["type"] == "puzzle"
+    assert "puzzle" in hs
+
+    # 5. Validate puzzle
+    pz = hs["puzzle"]
+    assert pz["question"] == "What is 3 x 4?"
+    assert pz["answer"] == "12"
+    assert pz["type"] == "multiple_choice"
+    assert pz["options"] == ["7", "12", "9"]
+    
+    load_resp = client.post(f"/api/game-templates/{template_id}/load", headers=headers)
+    assert load_resp.status_code == 200
+    room = load_resp.json()
+    print("Room Data:", room)
+    assert room["name"].startswith("Math Basics Template")
+    assert room["description"] == "Room copied from template 1"
+    assert room["category"] == "Math"
+    assert room["level"] == "Difficult"
+    assert room["is_active"] is True
+
+    # 7. Validate creator details
+    assert "creator" in room
+    assert room["creator"]["email"] == "hello@email.com"
+    assert room["creator"]["id"] == user_id
+
+    # 8. Check structure and types
+    assert isinstance(room["id"], int)
+    assert isinstance(room["created_at"], str)
+    assert room["room_code"] is None 
+    
+
+
     
 
 

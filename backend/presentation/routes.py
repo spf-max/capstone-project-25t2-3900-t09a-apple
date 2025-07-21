@@ -15,7 +15,8 @@ import uuid
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
 from backend.database.database import Room, Puzzle
 from typing import Optional, List, Dict
-from backend.application.service import send_password_reset_email, verify_reset_token, save_game_template, list_game_templates, get_game_template
+from backend.application.service import send_password_reset_email, verify_reset_token
+from backend.application.service import GameTemplateService
 
 
 router = APIRouter()
@@ -569,7 +570,8 @@ def create_game_template(
     service: UserService = Depends(get_user_service)
 ):
     user = service.repo.get_user_by_email(db, user_email)
-    return save_game_template(data, user.id, db)
+    game_template_service = GameTemplateService(service.repo)
+    return game_template_service.save_game_template(data, user.id, db)
 
 @router.get("/game-templates", response_model=List[GameTemplateOut])
 def list_game_template(
@@ -578,24 +580,30 @@ def list_game_template(
     service: UserService = Depends(get_user_service)
 ):
     user = service.repo.get_user_by_email(db, user_email)
-    return list_game_templates(user.id, db)
+    game_template_service = GameTemplateService(service.repo)
+    return game_template_service.list_game_templates(user.id, db)
 
 @router.get("/game-templates/{template_id}", response_model=GameTemplateOut)
 def get_game_template(
     template_id: int,
-    db: Session = Depends(get_db)
-):
-    return get_game_template(template_id, db)
-
-@router.post("/load-game-template/{template_id}")
-def load_game_template(
-    template_id: int,
     db: Session = Depends(get_db),
-    user_email: int = Depends(get_current_user),
-    service: UserService = Depends(get_user_service),
+    user_email: str = Depends(get_current_user),
+    service: UserService = Depends(get_user_service)
 ):
     user = service.repo.get_user_by_email(db, user_email)
-    return service.load_game_from_template(template_id, user.id, db)
+    game_template_service = GameTemplateService(service.repo)
+    return game_template_service.get_game_template_by_id(template_id, user.id, db)
+
+@router.post("/game-templates/{template_id}/load", response_model=RoomResponse)
+def load_template_as_room(
+    template_id: int,
+    db: Session = Depends(get_db),
+    user_email: str = Depends(get_current_user),
+    service: UserService = Depends(get_user_service)
+):
+    user = service.repo.get_user_by_email(db, user_email)
+    game_template_service = GameTemplateService(service.repo)
+    return game_template_service.load_template_into_room(template_id, user.id, db)
 
 # ==========================================================
 # PREVIEW ROUTES
