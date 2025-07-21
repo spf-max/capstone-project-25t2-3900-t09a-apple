@@ -64,10 +64,17 @@ const ImageUploadButton = styled.button`
 `;
 
 const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
+  
   const [backgrounds, setBackgrounds] = useState(gameData?.backgrounds || []);
   const [backgroundNames, setBackgroundNames] = useState(gameData?.backgroundNames || {});
   const [currentBgIndex, setCurrentBgIndex] = useState(0);
   const [hotspotsByBg, setHotspotsByBg] = useState(gameData?.hotspotsByBg || {});
+  
+  // Use ref to ensure we always call the latest version of onComplete
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   // Drawing state for drag-to-create hotspots
   const [isDrawing, setIsDrawing] = useState(false);
@@ -359,13 +366,32 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   };
 
   const handleComplete = () => {
+    
     const completeData = {
       ...gameData,
       backgrounds,
       backgroundNames,
       hotspotsByBg
     };
-    onComplete(completeData);
+    
+    
+    if (typeof onComplete !== 'function') {
+      alert('Error: onComplete callback is not properly defined. Cannot save the game.');
+      return;
+    }
+    
+    try {
+      // Use the ref to ensure we call the latest version
+      if (onCompleteRef.current) {
+        onCompleteRef.current(completeData);
+      } else {
+        // Fallback to direct prop if ref is not set
+        onComplete(completeData);
+      }
+    } catch (error) {
+      console.error('Error calling onComplete:', error);
+      alert('Error calling save function: ' + error.message);
+    }
   };
 
   const handlePreview = () => {
@@ -945,39 +971,25 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   };
 
   const handleSave = () => {
-    // Map frontend puzzle types to backend types
-    const mappedPuzzles = puzzles.map(puzzle => {
-      let backendType = puzzle.type;
-      if (puzzle.type === 'text input') backendType = 'text';
-      else if (puzzle.type === 'multiple choice') backendType = 'multiple_choice';
-      else if (puzzle.type === 'true or false') backendType = 'true_false';
-
-      // For multiple choice and true/false, format options for backend
-      let formattedOptions = puzzle.options;
-      if (backendType === 'multiple_choice' || backendType === 'true_false') {
-        if (backendType === 'true_false') {
-          // Ensure true/false has the right options
-          formattedOptions = [{ text: 'true' }, { text: 'false' }];
-        } else if (puzzle.options && Array.isArray(puzzle.options)) {
-          // Convert string array to object array for multiple choice
-          formattedOptions = puzzle.options
-            .filter(opt => opt && opt.trim() !== '')
-            .map(opt => ({ text: opt }));
-        }
-      }
-
-      return {
+    // DON'T convert types here - let GameEditorPage handle type conversion
+    // Just prepare the options format for multiple choice and true/false
+    const preparedPuzzles = puzzles.map(puzzle => {
+      // Keep options as strings for the editor interface
+      // The modal components will handle the object format conversion
+      const preparedPuzzle = {
         ...puzzle,
-        type: backendType,
-        options: formattedOptions,
+        type: puzzle.type, // Keep original frontend type
+        options: puzzle.options || [], // Keep as string array
         image_path: puzzle.image?.url || null
       };
+      
+      return preparedPuzzle;
     });
 
     const updatedHotspot = {
       ...hotspot,
       tooltip,
-      puzzles: mappedPuzzles,
+      puzzles: preparedPuzzles,
       clues,
       interactionDescription,
       interactionImage
@@ -1130,10 +1142,14 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <select
                       value={puzzle.type}
                       onChange={e => {
-                        updatePuzzle(puzzle.id, 'type', e.target.value);
-                        // Reset options when changing to multiple choice
-                        if (e.target.value === 'multiple choice' && !puzzle.options?.length) {
-                          updatePuzzle(puzzle.id, 'options', ['', '']);
+                        const newType = e.target.value;
+                        // Update both type and options in one call to avoid race condition
+                        if (newType === 'multiple choice' && !puzzle.options?.length) {
+                          setPuzzles(puzzles.map(p =>
+                            p.id === puzzle.id ? { ...p, type: newType, options: ['', ''] } : p
+                          ));
+                        } else {
+                          updatePuzzle(puzzle.id, 'type', newType);
                         }
                       }}
                     >

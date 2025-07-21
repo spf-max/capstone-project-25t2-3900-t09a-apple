@@ -94,18 +94,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       });
       
       if (!isDuplicate) {
-        console.log(`🎯 [DEBUG] Keeping hotspot ${index}:`, {
-          x: hotspot.x, y: hotspot.y, 
-          width: hotspot.width, height: hotspot.height, 
-          type: hotspot.type
-        });
         deduplicatedHotspots.push(hotspot);
       } else {
-        console.log(`🎯 [DEBUG] Removing duplicate hotspot ${index}:`, {
-          x: hotspot.x, y: hotspot.y, 
-          width: hotspot.width, height: hotspot.height, 
-          type: hotspot.type
-        });
       }
     });
     
@@ -130,23 +120,15 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         
         // Get available puzzles from the game data
         const puzzles = session.gameData.puzzles || [];
-        console.log('🧩 [DEBUG] Available puzzles for assignment:', puzzles.length, puzzles);
-        console.log('🎮 [DEBUG] Session gameData structure:', {
-          scenes: session.gameData.scenes?.length,
-          puzzles: session.gameData.puzzles?.length,
-          room_id: session.gameData.room_id
-        });
         let puzzleIndex = 0;
         
         scenes.forEach((scene, index) => {
-          console.log(`🎮 [DEBUG] Processing scene ${index}: ${scene.scene}, background_id: ${scene.background_id}, hotspots: ${scene.hotspots?.length || 0}`);
           
           // Remove duplicate/overlapping hotspots
           const originalHotspots = scene.hotspots || [];
           const deduplicatedHotspots = removeDuplicateHotspots(originalHotspots);
           
           if (originalHotspots.length !== deduplicatedHotspots.length) {
-            console.log(`🎯 [DEBUG] Removed ${originalHotspots.length - deduplicatedHotspots.length} duplicate hotspots from scene ${index}`);
           }
           
           // Use the image path from the API, with fallback for legacy blob URLs
@@ -163,10 +145,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             name: scene.scene || `Scene ${index + 1}`,
             image: imageUrl,
             hotspots: deduplicatedHotspots.map((h, hIndex) => {
-              console.log(`🎯 [DEBUG] Processing hotspot ${hIndex} in scene ${index}:`, {
-                x: h.x, y: h.y, width: h.width, height: h.height, 
-                type: h.type, target_room_id: h.target_room_id
-              });
               const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
               const action = hasTarget ? 'navigate' : 'interact';
               
@@ -185,16 +163,32 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               
               // Assign puzzle to interactive hotspots if available
               let puzzleData = [];
-              if (!hasTarget && puzzleIndex < puzzles.length) {
-                puzzleData = [puzzles[puzzleIndex]];
-                console.log(`🧩 [DEBUG] Assigned puzzle ${puzzles[puzzleIndex].id} to hotspot ${hIndex} in scene ${index}:`, {
-                  puzzle_type: puzzles[puzzleIndex].type,
-                  puzzle_question: puzzles[puzzleIndex].question.substring(0, 50) + '...',
-                  hotspot_coords: `(${h.x}, ${h.y})`
-                });
+              // 新增：根据puzzle_id自动分配puzzle
+              if (h.puzzle_id && puzzles.length > 0) {
+                const matchedPuzzle = puzzles.find(p => String(p.id) === String(h.puzzle_id));
+                if (matchedPuzzle) {
+                  let frontendType = matchedPuzzle.type;
+                  if (matchedPuzzle.type === 'text') frontendType = 'text input';
+                  else if (matchedPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
+                  else if (matchedPuzzle.type === 'true_false') frontendType = 'true or false';
+                  puzzleData = [{ ...matchedPuzzle, type: frontendType }];
+                }
+              } else if (!hasTarget && puzzleIndex < puzzles.length) {
+                // Convert backend puzzle type to frontend type for correct modal display
+                const originalPuzzle = puzzles[puzzleIndex];
+                let frontendType = originalPuzzle.type;
+                if (originalPuzzle.type === 'text') frontendType = 'text input';
+                else if (originalPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
+                else if (originalPuzzle.type === 'true_false') frontendType = 'true or false';
+                
+                const convertedPuzzle = {
+                  ...originalPuzzle,
+                  type: frontendType
+                };
+                
+                puzzleData = [convertedPuzzle];
                 puzzleIndex++;
               } else {
-                console.log(`🎯 [DEBUG] Hotspot ${hIndex} in scene ${index}: hasTarget=${hasTarget}, puzzleIndex=${puzzleIndex}, available_puzzles=${puzzles.length}`);
               }
               
               const hotspotResult = {
@@ -210,12 +204,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 puzzles: puzzleData
               };
               
-              console.log(`🎯 [DEBUG] Created hotspot result:`, {
-                id: hotspotResult.id,
-                action: hotspotResult.action,
-                has_puzzles: hotspotResult.puzzles.length > 0,
-                puzzle_count: hotspotResult.puzzles.length
-              });
               
               return hotspotResult;
             }) || []
@@ -298,16 +286,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
-    console.log('🎯 [DEBUG] Hotspot clicked:', {
-      id: hotspot.id,
-      x: hotspot.x,
-      y: hotspot.y,
-      type: hotspot.type,
-      action: hotspot.action,
-      has_puzzles: !!(hotspot.puzzles && hotspot.puzzles.length > 0),
-      puzzle_count: hotspot.puzzles?.length || 0,
-      targetScene: hotspot.targetScene
-    });
 
     // Set click position from event
     const clickX = event?.clientX || 400;
@@ -330,42 +308,30 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
     // First check if hotspot has puzzle data, regardless of action
     if (hotspot.puzzles && hotspot.puzzles.length > 0) {
-      console.log('🧩 [DEBUG] Hotspot contains puzzle data, showing puzzle:', hotspot.puzzles[0]);
       handlePuzzle(hotspot);
       return;
     } else {
-      console.log('🎯 [DEBUG] Hotspot has no puzzle data, checking for available puzzles in scene');
-      console.log('🎯 [DEBUG] Clicked hotspot type:', hotspot.type);
       
       // If this hotspot doesn't have a puzzle, but it's marked as a puzzle type,
       // check if there are any available puzzles in the current scene
       if (hotspot.type === 'puzzle') {
         const currentSceneData = getCurrentScene();
-        console.log('🎯 [DEBUG] Current scene hotspots:', currentSceneData?.hotspots?.map(h => ({
-          id: h.id,
-          type: h.type, 
-          has_puzzles: !!(h.puzzles && h.puzzles.length > 0)
-        })));
         
         const puzzleHotspot = currentSceneData?.hotspots?.find(h => h.puzzles && h.puzzles.length > 0);
         
         if (puzzleHotspot) {
-          console.log('🧩 [DEBUG] Found puzzle in another hotspot, using that puzzle:', puzzleHotspot.puzzles[0]);
           handlePuzzle(puzzleHotspot);
           return;
         } else {
-          console.log('🎯 [DEBUG] No puzzle found in any hotspot in current scene');
         }
       }
       
-      console.log('🎯 [DEBUG] No puzzle data found, proceeding to action-based handling');
     }
 
     switch (hotspot.action) {
       case 'navigate':
         // Use targetScene for preview data, target for sample data
         const targetSceneId = hotspot.targetScene || hotspot.target;
-        console.log('Navigation action:', { targetSceneId, targetScene: hotspot.targetScene, target: hotspot.target });
         handleNavigation(targetSceneId);
         break;
       case 'puzzle':
@@ -402,7 +368,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle scene navigation
   const handleNavigation = (targetScene) => {
-    console.log('Navigation triggered:', { targetScene, isPreview: session?.isPreview, isDashboardPreview: session?.isDashboardPreview, gameScenes: Object.keys(gameScenes) });
 
     let sceneId;
     if (session?.isPreview && !session?.isDashboardPreview) {
@@ -413,7 +378,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       sceneId = targetScene;
     }
 
-    console.log('Resolved sceneId:', sceneId, 'Scene exists:', !!gameScenes[sceneId]);
 
     if (gameScenes[sceneId]) {
       setIsTransitioning(true);
@@ -432,14 +396,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle puzzle interactions
   const handlePuzzle = async (hotspot) => {
-    console.log('🧩 [DEBUG] Handle puzzle called with hotspot:', {
-      id: hotspot.id,
-      puzzles_length: hotspot.puzzles?.length || 0,
-      solved: solvedPuzzles.includes(hotspot.id)
-    });
     
     if (solvedPuzzles.includes(hotspot.id)) {
-      console.log('🧩 [DEBUG] Puzzle already solved for hotspot:', hotspot.id);
       addFloatingText('✨Solved✨');
       return;
     }
@@ -449,33 +407,63 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       
       // Check if hotspot has embedded puzzle data (from game editor)
       if (hotspot.puzzles && hotspot.puzzles.length > 0) {
-        console.log('🧩 [DEBUG] Found embedded puzzle data:', hotspot.puzzles);
         // Use the first puzzle from the hotspot
         const puzzle = hotspot.puzzles[0];
+        // Convert backend type to frontend type format
+        let frontendType = puzzle.type;
+        if (puzzle.type === 'text') frontendType = 'text input';
+        else if (puzzle.type === 'multiple_choice') frontendType = 'multiple choice';
+        else if (puzzle.type === 'true_false') frontendType = 'true or false';
+        // Fix options format for embedded puzzles too
+        let fixedOptions = puzzle.options;
+        if (puzzle.options && Array.isArray(puzzle.options)) {
+          // Check if options need conversion from {text, id} to {text, value}
+          if (puzzle.options.length > 0 && puzzle.options[0].id && !puzzle.options[0].value) {
+            fixedOptions = puzzle.options.map(opt => ({
+              text: opt.text,
+              value: opt.text // Use text as value for consistency
+            }));
+          } else if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'string') {
+            // Handle string array format
+            fixedOptions = puzzle.options.map(opt => ({
+              text: opt,
+              value: opt
+            }));
+          }
+        }
+        
         puzzleData = {
-          id: puzzle.id,
-          type: puzzle.type,
-          question: puzzle.question,
-          answer: puzzle.answer,
-          options: puzzle.options || [],
-          image: puzzle.image_path
+          ...puzzle,
+          type: frontendType,
+          image: puzzle.image_path,
+          options: fixedOptions
         };
-        console.log('🧩 [DEBUG] Using embedded puzzle:', {
-          id: puzzleData.id,
-          type: puzzleData.type,
-          question: puzzleData.question.substring(0, 50) + '...',
-          options_count: puzzleData.options.length
-        });
       } else {
-        console.log('🧩 [DEBUG] No embedded puzzle data, trying API...');
         // Try to fetch from API (for games created through backend)
         try {
           const hotspotNumericId = parseInt(hotspot.id.replace("hotspot_", ""));
-          console.log('🧩 [DEBUG] Attempting API call with hotspot ID:', hotspotNumericId);
           puzzleData = await api.getPuzzleByHotspot(hotspotNumericId);
-          console.log('🧩 [DEBUG] Got puzzle from API:', puzzleData);
+          // Convert backend type to frontend type format
+          let frontendType = puzzleData.type;
+          if (puzzleData.type === 'text') frontendType = 'text input';
+          else if (puzzleData.type === 'multiple_choice') frontendType = 'multiple choice';
+          else if (puzzleData.type === 'true_false') frontendType = 'true or false';
+          // Fix options format - API returns {text, id} but Modal expects {text, value}
+          let fixedOptions = puzzleData.options;
+          if (puzzleData.options && Array.isArray(puzzleData.options)) {
+            fixedOptions = puzzleData.options.map(opt => ({
+              text: opt.text,
+              value: opt.text // Use text as value for consistency
+            }));
+          }
+          
+          puzzleData = {
+            ...puzzleData,
+            type: frontendType,
+            options: fixedOptions
+          };
         } catch (apiError) {
-          console.error('🧩 [DEBUG] Failed to fetch puzzle from API:', apiError);
+          console.error('Failed to fetch puzzle from API:', apiError);
           addFloatingText("No puzzle found");
           return;
         }
@@ -488,6 +476,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       }
       
       const attempts = attemptCount[hotspot.id] || 0;
+
       setCurrentPuzzle({
         ...puzzleData,
         hotspotId: hotspot.id,
@@ -497,7 +486,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   
       // Handle different puzzle types and their naming conventions
       const puzzleType = puzzleData.type;
-      console.log('Opening modal for puzzle type:', puzzleType);
       
       if (puzzleType === 'true_false' || puzzleType === 'true or false') {
         setShowTOFModal(true);
@@ -688,26 +676,19 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Get time limit from game data
   useEffect(() => {
-    console.log('Session data:', session);
-    console.log('Game data:', session?.gameData);
-    console.log('Time limit from game data:', session?.gameData?.timeLimit);
     
     if (session?.gameData?.timeLimit) {
-      console.log('Using time limit from game data:', session.gameData.timeLimit);
       setTimeLimit(session.gameData.timeLimit);
     } else if (session?.isDashboardPreview) {
       // For dashboard preview, try to get from pendingGameData
       const pendingData = localStorage.getItem('pendingGameData');
       if (pendingData) {
         const gameData = JSON.parse(pendingData);
-        console.log('Using time limit from pending game data:', gameData.timeLimit);
         setTimeLimit(gameData.timeLimit || 30);
       } else {
-        console.log('No pending game data, using default: 30');
         setTimeLimit(30);
       }
     } else {
-      console.log('Using default time limit: 30');
       // Default to 30 minutes for all game modes
       setTimeLimit(30);
     }
@@ -1048,7 +1029,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onClose={() => handleWarningClose(warning.id)}
         />
       ))}
-      {showMCModal && currentPuzzle && (
+      {showMCModal && currentPuzzle && (currentPuzzle.type === 'multiple_choice' || currentPuzzle.type === 'multiple choice') && (
         <MultipleChoiceModal
           show={showMCModal}
           puzzle={currentPuzzle}
@@ -1057,7 +1038,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onSubmit={handlePuzzleSubmit}
         />
       )}
-      {showTOFModal && currentPuzzle && currentPuzzle.type === 'true_false' && (
+      {showTOFModal && currentPuzzle && (currentPuzzle.type === 'true_false' || currentPuzzle.type === 'true or false') && (
         <TrueOrFalseModal
           show={showTOFModal}
           puzzle={currentPuzzle}
@@ -1066,7 +1047,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onSubmit={handlePuzzleSubmit}
         />
       )}
-      {showTIModal && currentPuzzle && currentPuzzle.type === 'text' && (
+      {showTIModal && currentPuzzle && (currentPuzzle.type === 'text' || currentPuzzle.type === 'text input') && (
         <TextInputModal
           show={showTIModal}
           puzzle={currentPuzzle}

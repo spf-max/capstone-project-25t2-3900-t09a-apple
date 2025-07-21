@@ -296,6 +296,24 @@ const MultipleChoiceModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) =
 
   const puzzleImage = puzzle?.image;
 
+  // Convert options to object format if they're still strings
+  const normalizedOptions = React.useMemo(() => {
+    if (!puzzle?.options || !Array.isArray(puzzle.options)) {
+      return [];
+    }
+    
+    // If options are already objects with text/value, use them as is
+    if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'object' && puzzle.options[0].text) {
+      return puzzle.options;
+    }
+    
+    // Otherwise convert string array to object array
+    const converted = puzzle.options
+      .filter(opt => opt && opt.trim() !== '')
+      .map(opt => ({ text: opt, value: opt }));
+    return converted;
+  }, [puzzle?.options]);
+
   const handleImageClick = () => {
     setShowImageModal(true);
   };
@@ -384,7 +402,7 @@ const MultipleChoiceModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) =
               )}
 
               <OptionsContainer>
-                {puzzle.options.map((option, i) => (
+                {normalizedOptions.map((option, i) => (
                   <Option
                     key={i}
                     selected={selectedOption === option.value}
