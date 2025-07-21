@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session, joinedload
-from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db
+from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db, GameTemplate
 from typing import List, Optional
 from fastapi import Depends
 from datetime import datetime
@@ -124,6 +124,28 @@ def get_db():
     finally:
         db.close()
 
+def create_game_template(db: Session, name: str, room_id: int, creator_id: int) -> GameTemplate:
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+            raise ValueError("Room not found")
+    template = GameTemplate(
+        name=name,
+        room_id=room_id,
+        creator_id=creator_id,
+        category=room.category,
+        level=room.level
+    )
+    db.add(template)
+    db.commit()
+    db.refresh(template)
+    return template
+
+def get_templates_by_user(db: Session, user_id: int):
+    return db.query(GameTemplate).filter(GameTemplate.creator_id == user_id).all()
+
+def get_template_by_id(db: Session, template_id: int):
+    return db.query(GameTemplate).filter(GameTemplate.id == template_id).first()
+
 def get_user_repository(db: Session = Depends(get_db)):
     return UserRepository(db)
 
@@ -132,6 +154,47 @@ def get_room_repository(db: Session = Depends(get_db)):
 
 def get_participation_repository(db: Session = Depends(get_db)):
     return RoomParticipationRepository(db)
+
+'''
+def create_game_from_template(self, template, user_id: int, db: Session):
+    original_room = db.query(Room).filter(Room.id == template.room_id).first()
+    if not original_room:
+        raise ValueError("Original room not found")
+    new_room = Room(
+        name=template.room.name,
+        description=template.room.description,
+        level=template.room.level,
+        category=template.room.category,
+        is_active=template.room.is_active,
+        game_id=new_game.id
+    )
+    db.add(new_room)
+    db.flush()
+    
+    # Clone background(s)
+    for bg in template.room.backgrounds:
+        new_bg = Background(
+            room_id=new_room.id,
+            image_path=bg.image_path,
+            scene_name=bg.scene_name
+        )
+        db.add(new_bg)
+
+    # Clone puzzle(s)
+    for puzzle in template.room.puzzles:
+        new_puzzle = Puzzle(
+            room_id=new_room.id,
+            question=puzzle.question,
+            answer=puzzle.answer,
+            type=puzzle.type,
+            options=puzzle.options
+        )
+        db.add(new_puzzle)
+
+    db.commit()
+    db.refresh(new_game)
+    return new_game
+'''
 
 class TaskRepository:
     def __init__(self, db: Session):
