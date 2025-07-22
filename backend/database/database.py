@@ -105,7 +105,7 @@ class Story(Base):
     room_id   = Column(Integer, ForeignKey("rooms.id"), nullable=False)
     content   = Column(String, nullable=False)   
     media_url = Column(String, nullable=True)    
-
+    display_name = Column(String, nullable=False)
     room      = relationship("Room", back_populates="stories")
 
 class Clue(Base):
@@ -115,7 +115,8 @@ class Clue(Base):
     hotspot_id = Column(Integer, ForeignKey("hotspots.id"), nullable=True)
     text       = Column(String, nullable=False)  
     media_url  = Column(String, nullable=True)   
-
+    display_name = Column(String, nullable=False)
+    unlock_time  = Column(Integer, nullable=False, default=0)
     room       = relationship("Room", back_populates="clues")
     hotspot    = relationship("Hotspot", back_populates="clues")
 

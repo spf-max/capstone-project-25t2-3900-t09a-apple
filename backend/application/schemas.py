@@ -159,6 +159,7 @@ class ShareCodeResponse(BaseModel):
 class StoryBase(BaseModel):
     room_id:   int
     content:   str
+    display_name: str
     media_url: Optional[str] = None
 
 class StoryCreate(StoryBase):
@@ -166,6 +167,8 @@ class StoryCreate(StoryBase):
 
 class StoryOut(StoryBase):
     id: int
+    content:   str
+    display_name: str
     class Config:
         from_attributes = True
 
@@ -173,6 +176,8 @@ class ClueBase(BaseModel):
     room_id:    int
     hotspot_id: Optional[int] = None
     text:       str
+    display_name: str
+    unlock_time: int
     media_url:  Optional[str] = None
 
 class ClueCreate(ClueBase):
@@ -180,5 +185,7 @@ class ClueCreate(ClueBase):
 
 class ClueOut(ClueBase):
     id: int
+    display_name: str
+    unlock_time: int
     class Config:
         from_attributes = True

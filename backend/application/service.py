@@ -13,7 +13,6 @@ from dotenv import load_dotenv
 from itsdangerous import URLSafeTimedSerializer
 from email.mime.text import MIMEText
 import smtplib
-
 load_dotenv()
 
 EMAIL_SENDER = os.getenv("EMAIL_SENDER")
@@ -24,7 +23,6 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 serializer = URLSafeTimedSerializer(SECRET_KEY)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
-
 allowed_types = {"multiple_choice", "text", "true_false"}
 
 def get_current_user(token: str = Depends(oauth2_scheme)):
@@ -298,4 +296,3 @@ def get_clue_service(
     repo: ClueRepository = Depends(get_clue_repository)
 ) -> ClueService:
     return ClueService(repo)
-
