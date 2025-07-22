@@ -160,12 +160,16 @@ class StoryBase(BaseModel):
     room_id:   int
     content:   str
     media_url: Optional[str] = None
+    display_name: Optional[str] = None
 
 class StoryCreate(StoryBase):
     pass
 
 class StoryOut(StoryBase):
     id: int
+    room_id: int
+    content: str
+    display_name: Optional[str] = None
     class Config:
         from_attributes = True
 
@@ -174,11 +178,19 @@ class ClueBase(BaseModel):
     hotspot_id: Optional[int] = None
     text:       str
     media_url:  Optional[str] = None
+    display_name: Optional[str] = None
+    unlock_time: Optional[datetime] = None
 
 class ClueCreate(ClueBase):
     pass
 
 class ClueOut(ClueBase):
     id: int
+    room_id: int
+    hotspot_id: Optional[int]
+    text: str
+    media_url: Optional[str]
+    display_name: Optional[str]
+    unlock_time: Optional[datetime]
     class Config:
         from_attributes = True
