@@ -293,6 +293,9 @@ const GameEditorPage = () => {
           tooltip: hotspot.tooltip,
           action: hotspot.action,
           targetScene: hotspot.targetScene || '',
+          // Include escape-specific fields
+          requiredPuzzles: hotspot.requiredPuzzles,
+          escapeMessage: hotspot.escapeMessage,
           // Note: puzzles and clues will be created separately via API
         }));
       });

@@ -28,7 +28,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [discoveredClues, setDiscoveredClues] = useState([]);
   const [gameProgress, setGameProgress] = useState(0);
   const [solvedPuzzles, setSolvedPuzzles] = useState([]);
-  const [canEscape, setCanEscape] = useState(false);
 
   // Interaction modal state
   const [showModal, setShowModal] = useState(false);
@@ -146,7 +145,20 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             image: imageUrl,
             hotspots: deduplicatedHotspots.map((h, hIndex) => {
               const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
-              const action = hasTarget ? 'navigate' : 'interact';
+              
+              // Determine action based on hotspot type
+              let action;
+              if (h.type === 'escape') {
+                action = 'escape';
+              } else if (h.type === 'navigation' || hasTarget) {
+                action = 'navigate';
+              } else if (h.type === 'puzzle') {
+                action = 'puzzle';
+              } else if (h.type === 'clue') {
+                action = 'clue';
+              } else {
+                action = 'interact';
+              }
               
               // Map target_room_id to the correct scene index
               let targetScene = undefined;
@@ -191,6 +203,18 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               } else {
               }
               
+              // Set default tooltip based on type
+              let defaultTooltip = 'Click to interact';
+              if (h.type === 'escape') {
+                defaultTooltip = 'Exit Door';
+              } else if (h.type === 'navigation') {
+                defaultTooltip = 'Go to another area';
+              } else if (h.type === 'puzzle') {
+                defaultTooltip = 'Solve puzzle';
+              } else if (h.type === 'clue') {
+                defaultTooltip = 'Examine clue';
+              }
+              
               const hotspotResult = {
                 id: `hotspot_${scene.background_id}_${hIndex}`,
                 x: h.x,
@@ -198,10 +222,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 width: h.width,
                 height: h.height,
                 type: h.type || getRandomHotspotType(hIndex),
-                tooltip: h.tooltip || 'Click to interact',
+                tooltip: h.tooltip || defaultTooltip,
                 action: action,
                 targetScene: targetScene,
-                puzzles: puzzleData
+                puzzles: puzzleData,
+                requiredPuzzles: h.required_puzzles,
+                escapeMessage: h.escape_message
               };
               
               
@@ -268,6 +294,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   const gameScenes = useMemo(() => getGameScenes(), [session?.gameData]);
+
+  // Initialize progress when game scenes are loaded
+  useEffect(() => {
+    updateGameProgress(solvedPuzzles);
+  }, [gameScenes]); // Re-run when game scenes change
 
   // Show leave confirmation dialog
   const handleLeaveClick = () => {
@@ -344,7 +375,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         handleInteraction(hotspot);
         break;
       case 'escape':
-        handleEscape();
+        handleEscape(hotspot);
         break;
       default:
         // If no specific action but it's an interactive hotspot, show interaction
@@ -503,17 +534,39 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     }
   };
 
+  // Update game progress dynamically based on puzzle completion
+  const updateGameProgress = (currentSolvedPuzzles) => {
+    // Get escape hotspot from current game scenes to determine required puzzles
+    const scenes = Object.values(gameScenes);
+    let totalRequiredPuzzles = 4; // default fallback
+    
+    // Find escape hotspot to get required puzzle count
+    for (const scene of scenes) {
+      const escapeHotspot = scene.hotspots?.find(h => h.type === 'escape');
+      if (escapeHotspot && escapeHotspot.requiredPuzzles) {
+        totalRequiredPuzzles = escapeHotspot.requiredPuzzles;
+        break;
+      }
+    }
+    
+    // Calculate progress based on puzzles solved vs required
+    const progress = Math.min(100, Math.round((currentSolvedPuzzles.length / totalRequiredPuzzles) * 100));
+    setGameProgress(progress);
+  };
+
   const handlePuzzleSubmit = (result) => {
     const puzzleId = result.puzzle.hotspotId;
 
     if (result.isCorrect) {
       // correct answer
       if (!solvedPuzzles.includes(result.puzzle.hotspotId)) {
-        setSolvedPuzzles(prev => [...prev, result.puzzle.hotspotId]);
-        setDiscoveredClues(prev => [...prev, result.puzzle.hotspotId]);
-        setGameProgress(prev => Math.min(100, prev + 25));
+        const newSolvedPuzzles = [...solvedPuzzles, result.puzzle.hotspotId];
+        setSolvedPuzzles(newSolvedPuzzles);
+        
+        // Update progress based on puzzle completion
+        updateGameProgress(newSolvedPuzzles);
 
-        checkEscapeCondition([...solvedPuzzles, result.puzzle.hotspotId]);
+        checkEscapeCondition();
       }
     } else {
       setAttemptCount(prev => ({
@@ -534,9 +587,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     setClueContent(clueContent);
     setShowClueModal(true);
 
-    if (!discoveredClues.includes(hotspot.id)) {
+    // Only add to discoveredClues if this is actually a clue-type hotspot
+    if (hotspot.type === 'clue' && !discoveredClues.includes(hotspot.id)) {
       setDiscoveredClues(prev => [...prev, hotspot.id]);
-      setGameProgress(prev => Math.min(100, prev + 15));
+      // Clues give a small bonus to progress (5%) but don't affect main puzzle-based progress
+      setGameProgress(prev => Math.min(100, prev + 5));
     }
   };
 
@@ -551,8 +606,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     });
     setShowInteractionModal(true);
 
-    // Update progress
-    setGameProgress(prev => Math.min(100, prev + 10));
+    // Small progress bonus for interactions (2%)
+    setGameProgress(prev => Math.min(100, prev + 2));
   };
 
   // Add floating text effect
@@ -572,27 +627,37 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   // Check if all puzzles are solved to enable escape
-  const checkEscapeCondition = (currentSolvedPuzzles) => {
-    const totalPuzzles = [
-      'hotspot_1751508427706', // Coffer (Lab1)
-      'hotspot_1751508499801', // Password lock (Lab1)
-      'hotspot_1751509306662', // Advanced Security Lock (Lab2)
-      'hotspot_1751509321202'  // Classified Document Safe (Lab2)
-    ]; // All puzzle IDs
-    const allSolved = totalPuzzles.every(puzzleId => currentSolvedPuzzles.includes(puzzleId));
-    setCanEscape(allSolved);
+  const checkEscapeCondition = () => {
+    // This function is kept for compatibility but escape conditions 
+    // are now checked in handleEscape function based on hotspot configuration
   };
 
+  // Store current escape context
+  const [currentEscapeData, setCurrentEscapeData] = useState(null);
+
   // Handle escape attempt
-  const handleEscape = () => {
-    if (canEscape) {
+  const handleEscape = (hotspot) => {
+    // Get required puzzles count from hotspot configuration
+    const requiredPuzzles = hotspot.requiredPuzzles || 4; // Default to all 4 puzzles in the game
+    const solvedCount = solvedPuzzles.length;
+    const escapeMessage = hotspot.escapeMessage || 'Congratulations! You have escaped!';
+    
+    if (solvedCount >= requiredPuzzles) {
+      // Store escape data for the modal
+      setCurrentEscapeData({
+        message: escapeMessage,
+        requiredPuzzles: requiredPuzzles,
+        solvedCount: solvedCount
+      });
       setShowEscapeModal(true);
     } else {
+      // Not enough puzzles solved
+      const remaining = requiredPuzzles - solvedCount;
       setModalContent({
         type: 'escape_denied',
-        title: '🚪 Emergency Exit Locked',
-        content: 'The emergency exit is locked with a complex security system. You need to solve all the laboratory puzzles to unlock it.\n\nRequired:\n• Solve the Coffer puzzle (Lab1)\n• Solve the Password Lock puzzle (Lab1)\n• Solve the Advanced Security Lock puzzle (Lab2)\n• Solve the Classified Document Safe puzzle (Lab2)\n\nOnly then will the exit door unlock.',
-        hotspot: null
+        title: '🚪 Exit Locked',
+        content: `The exit requires you to solve ${requiredPuzzles} puzzle${requiredPuzzles > 1 ? 's' : ''} to unlock.\n\nProgress: ${solvedCount}/${requiredPuzzles} puzzles solved\n\nYou need to solve ${remaining} more puzzle${remaining > 1 ? 's' : ''} to escape.`,
+        hotspot: hotspot
       });
       setShowModal(true);
     }
@@ -601,8 +666,9 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Handle successful escape
   const handleSuccessfulEscape = () => {
     setShowEscapeModal(false);
+    setCurrentEscapeData(null);
     // You could redirect to a victory page or show a victory screen
-    alert('🎉 Congratulations! You have successfully escaped the laboratory!');
+    alert('🎉 Congratulations! You have successfully escaped!');
     window.close(); // Close the game window
   };
 
@@ -753,7 +819,9 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const updateHotspots = (sceneHotspots) => {
     return sceneHotspots.map(hotspot => ({
       ...hotspot,
-      discovered: discoveredClues.includes(hotspot.id)
+      discovered: hotspot.type === 'puzzle' 
+        ? solvedPuzzles.includes(hotspot.id)  // For puzzles, check if solved
+        : discoveredClues.includes(hotspot.id)  // For clues, check if discovered
     }));
   };
 
@@ -982,12 +1050,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               <div className="escape-content">
                 <div className="escape-icon">🔓</div>
                 <p className="escape-message">
-                  Congratulations! You have successfully solved all the puzzles and escaped from the laboratory!
+                  {currentEscapeData?.message || 'Congratulations! You have successfully escaped!'}
                 </p>
                 <div className="escape-stats">
                   <div className="stat-item">
                     <span className="stat-label">Puzzles Solved:</span>
-                    <span className="stat-value">{solvedPuzzles.length}/3</span>
+                    <span className="stat-value">
+                      {currentEscapeData?.solvedCount || solvedPuzzles.length}/{currentEscapeData?.requiredPuzzles || solvedPuzzles.length}
+                    </span>
                   </div>
                   <div className="stat-item">
                     <span className="stat-label">Clues Found:</span>
@@ -995,7 +1065,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                   </div>
                   <div className="stat-item">
                     <span className="stat-label">Progress:</span>
-                    <span className="stat-value">{gameProgress}%</span>
+                    <span className="stat-value">{Math.round((solvedPuzzles.length / (currentEscapeData?.requiredPuzzles || solvedPuzzles.length)) * 100)}%</span>
                   </div>
                 </div>
               </div>
@@ -1003,7 +1073,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             <div className="modal-footer">
               <button
                 className="modal-btn secondary"
-                onClick={() => setShowEscapeModal(false)}
+                onClick={() => {
+                  setShowEscapeModal(false);
+                  setCurrentEscapeData(null);
+                }}
               >
                 Stay and Explore
               </button>
