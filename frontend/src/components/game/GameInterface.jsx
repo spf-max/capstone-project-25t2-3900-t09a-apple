@@ -56,17 +56,17 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Control states
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  
+
   // Timer states
   const [timeLimit, setTimeLimit] = useState(30); // Default 30 minutes
   const [isGamePaused, setIsGamePaused] = useState(false);
   const [timerWarnings, setTimerWarnings] = useState([]);
   const [isGameEnded, setIsGameEnded] = useState(false);
-  
+
   // Development mode state - disabled
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
   // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
-  
+
   // Helper function to assign random hotspot types for visual variety
   const getRandomHotspotType = (index) => {
     const types = ['interactive', 'clue', 'puzzle', 'navigation', 'escape'];
@@ -77,28 +77,28 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const removeDuplicateHotspots = (hotspots) => {
     const deduplicatedHotspots = [];
     const threshold = 5; // 5% tolerance for position differences
-    
+
     hotspots.forEach((hotspot, index) => {
       const isDuplicate = deduplicatedHotspots.some(existing => {
         const xDiff = Math.abs(existing.x - hotspot.x);
         const yDiff = Math.abs(existing.y - hotspot.y);
         const widthDiff = Math.abs(existing.width - hotspot.width);
         const heightDiff = Math.abs(existing.height - hotspot.height);
-        
+
         // Check if positions and sizes are very similar (within threshold)
-        return xDiff <= threshold && 
-               yDiff <= threshold && 
-               widthDiff <= threshold && 
-               heightDiff <= threshold &&
-               existing.type === hotspot.type;
+        return xDiff <= threshold &&
+          yDiff <= threshold &&
+          widthDiff <= threshold &&
+          heightDiff <= threshold &&
+          existing.type === hotspot.type;
       });
-      
+
       if (!isDuplicate) {
         deduplicatedHotspots.push(hotspot);
       } else {
       }
     });
-    
+
     return deduplicatedHotspots;
   };
 
@@ -107,39 +107,39 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     // Check if we have game data from the API (both preview and regular mode)
     if (session?.gameData?.scenes) {
       const { scenes } = session.gameData;
-      
+
       // If we have scenes, convert API scenes to game interface format
       if (scenes.length > 0) {
         const gameScenes = {};
-        
+
         // Create a mapping from background_id to scene index
         const backgroundIdToIndex = {};
         scenes.forEach((scene, index) => {
           backgroundIdToIndex[scene.background_id] = index;
         });
-        
+
         // Get available puzzles from the game data
         const puzzles = session.gameData.puzzles || [];
         let puzzleIndex = 0;
-        
+
         scenes.forEach((scene, index) => {
-          
+
           // Remove duplicate/overlapping hotspots
           const originalHotspots = scene.hotspots || [];
           const deduplicatedHotspots = removeDuplicateHotspots(originalHotspots);
-          
+
           if (originalHotspots.length !== deduplicatedHotspots.length) {
           }
-          
+
           // Use the image path from the API, with fallback for legacy blob URLs
           let imageUrl = scene.image_path;
-          
+
           // Only fallback to default images if the URL is a blob URL (legacy data)
           if (imageUrl.startsWith('blob:')) {
             console.warn('🚨 Legacy blob URL detected, using default:', imageUrl);
             imageUrl = index === 0 ? '/images/escape-room/Lab1.png' : '/images/escape-room/Lab2.png';
           }
-          
+
           gameScenes[index] = {
             id: index.toString(),
             name: scene.scene || `Scene ${index + 1}`,
@@ -147,20 +147,20 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             hotspots: deduplicatedHotspots.map((h, hIndex) => {
               const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
               const action = hasTarget ? 'navigate' : 'interact';
-              
+
               // Map target_room_id to the correct scene index
               let targetScene = undefined;
               if (hasTarget) {
                 // target_room_id now contains the background_id of the target scene
                 const targetIndex = scenes.findIndex(s => s.background_id === h.target_room_id);
-                
+
                 if (targetIndex !== -1) {
                   targetScene = String(targetIndex);
                 } else {
                   console.warn('Target background not found for hotspot:', h.target_room_id, 'Available backgrounds:', scenes.map(s => s.background_id));
                 }
               }
-              
+
               // Assign puzzle to interactive hotspots if available
               let puzzleData = [];
               // 新增：根据puzzle_id自动分配puzzle
@@ -180,17 +180,17 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 if (originalPuzzle.type === 'text') frontendType = 'text input';
                 else if (originalPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
                 else if (originalPuzzle.type === 'true_false') frontendType = 'true or false';
-                
+
                 const convertedPuzzle = {
                   ...originalPuzzle,
                   type: frontendType
                 };
-                
+
                 puzzleData = [convertedPuzzle];
                 puzzleIndex++;
               } else {
               }
-              
+
               const hotspotResult = {
                 id: `hotspot_${scene.background_id}_${hIndex}`,
                 x: h.x,
@@ -203,23 +203,23 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 targetScene: targetScene,
                 puzzles: puzzleData
               };
-              
-              
+
+
               return hotspotResult;
             }) || []
           };
         });
-        
+
         return gameScenes;
       }
       // If scenes array is empty, fall through to default scenes
     } else if (session?.isPreview && session?.gameData) {
       // Game Editor preview mode - old format
       const { backgrounds, backgroundNames, hotspotsByBg } = session.gameData;
-      
+
       if (backgrounds && backgrounds.length > 0) {
         const scenes = {};
-        
+
         backgrounds.forEach((bgUrl, index) => {
           scenes[index] = {
             id: index.toString(),
@@ -228,7 +228,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             hotspots: hotspotsByBg?.[index] || []
           };
         });
-        
+
         return scenes;
       }
       // If no backgrounds, fall through to default scenes
@@ -311,21 +311,21 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       handlePuzzle(hotspot);
       return;
     } else {
-      
+
       // If this hotspot doesn't have a puzzle, but it's marked as a puzzle type,
       // check if there are any available puzzles in the current scene
       if (hotspot.type === 'puzzle') {
         const currentSceneData = getCurrentScene();
-        
+
         const puzzleHotspot = currentSceneData?.hotspots?.find(h => h.puzzles && h.puzzles.length > 0);
-        
+
         if (puzzleHotspot) {
           handlePuzzle(puzzleHotspot);
           return;
         } else {
         }
       }
-      
+
     }
 
     switch (hotspot.action) {
@@ -396,15 +396,15 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle puzzle interactions
   const handlePuzzle = async (hotspot) => {
-    
+
     if (solvedPuzzles.includes(hotspot.id)) {
       addFloatingText('✨Solved✨');
       return;
     }
-  
+
     try {
       let puzzleData = null;
-      
+
       // Check if hotspot has embedded puzzle data (from game editor)
       if (hotspot.puzzles && hotspot.puzzles.length > 0) {
         // Use the first puzzle from the hotspot
@@ -431,7 +431,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             }));
           }
         }
-        
+
         puzzleData = {
           ...puzzle,
           type: frontendType,
@@ -456,7 +456,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               value: opt.text // Use text as value for consistency
             }));
           }
-          
+
           puzzleData = {
             ...puzzleData,
             type: frontendType,
@@ -468,13 +468,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           return;
         }
       }
-      
+
       if (!puzzleData) {
         console.error('No puzzle data available');
         addFloatingText("No puzzle available");
         return;
       }
-      
+
       const attempts = attemptCount[hotspot.id] || 0;
 
       setCurrentPuzzle({
@@ -483,10 +483,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         hotspot: hotspot,
         attemptCount: attempts
       });
-  
+
       // Handle different puzzle types and their naming conventions
       const puzzleType = puzzleData.type;
-      
+
       if (puzzleType === 'true_false' || puzzleType === 'true or false') {
         setShowTOFModal(true);
       } else if (puzzleType === 'multiple_choice' || puzzleType === 'multiple choice') {
@@ -649,7 +649,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handleTimeUp = () => {
     setIsGameEnded(true);
     setIsGamePaused(true);
-    
+
     // Show time up modal
     setModalContent({
       type: 'timeUp',
@@ -666,7 +666,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       message,
       type
     };
-    
+
     setTimerWarnings(prev => [...prev, warning]);
   };
 
@@ -676,7 +676,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Get time limit from game data
   useEffect(() => {
-    
+
     if (session?.gameData?.timeLimit) {
       setTimeLimit(session.gameData.timeLimit);
     } else if (session?.isDashboardPreview) {
@@ -693,7 +693,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       setTimeLimit(30);
     }
   }, [session]);
-    
+
   // Get clue content based on hotspot ID
   const getClueContent = (hotspotId) => {
     const clues = {
@@ -758,32 +758,25 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   const scene = getCurrentScene();
-  
+
   // Add defensive check for undefined scene
   if (!scene) {
     return (
-      <div className="game-interface loading-state" style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100vh',
-        background: 'linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)',
-        color: 'white'
-      }}>
-        <div className="loading-message" style={{
-          textAlign: 'center',
-          background: 'rgba(255, 255, 255, 0.1)',
-          padding: '40px',
-          borderRadius: '16px',
-          backdropFilter: 'blur(10px)'
-        }}>
-          <h2 style={{ margin: '0 0 16px 0', fontSize: '24px' }}>Loading Game...</h2>
-          <p style={{ margin: '0', opacity: 0.8 }}>Preparing your escape room experience...</p>
+      <div class="loader-container">
+        <div class="loader">
+          <div class="eye">
+            <div class="pupil"></div>
+            <div class="eyelid"></div>
+          </div>
+          <div class="spotlight"></div>
+          <div class="text">Unlocking the next mystery...</div>
+          <div class="scan-lines"></div>
+          <div class="tv-effect"></div>
         </div>
       </div>
     );
   }
-  
+
   return (
     <GameViewport
       aspectRatio="16:9"
@@ -824,7 +817,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             <div className="clues-counter">
               <span>{discoveredClues.length} clues found</span>
             </div>
-            
+
             <GameTimer
               timeLimitMinutes={timeLimit}
               onTimeUp={handleTimeUp}
@@ -1019,7 +1012,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       )}
 
       {/* Development Tools - Disabled */}
-      
+
       {/* Timer Warnings */}
       {timerWarnings.map(warning => (
         <TimerWarning
