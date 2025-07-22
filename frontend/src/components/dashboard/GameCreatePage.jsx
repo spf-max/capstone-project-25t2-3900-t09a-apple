@@ -223,7 +223,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
 
     // Pass the form data to parent component for hotspot configuration
     const gameData = {
-      title: formData.title,
+      name: formData.title, 
       description: formData.description,
       category: formData.category,
       level: formData.level,

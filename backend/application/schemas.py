@@ -41,6 +41,7 @@ class RoomResponse(BaseModel):
 
 class RoomUpdate(BaseModel):
     name: Optional[str]
+    time_limit: Optional[int]
     description: Optional[str]
     category: Optional[str]
     level: Optional[str]
@@ -188,4 +189,9 @@ class ClueOut(ClueBase):
     display_name: str
     unlock_time: int
     class Config:
+<<<<<<< Updated upstream
         from_attributes = True
+=======
+        from_attributes = True
+
+>>>>>>> Stashed changes

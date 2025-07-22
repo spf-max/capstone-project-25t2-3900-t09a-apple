@@ -1,5 +1,13 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+<<<<<<< Updated upstream
+=======
+from backend.persistence.repository import create_game_template, get_templates_by_user, get_template_by_id
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, GameTemplateCreate
+from backend.database.database import Room, TemplateBackground, TemplateHotspot, TemplatePuzzle, GameTemplate, Background, Hotspot, Puzzle
+from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
+>>>>>>> Stashed changes
 from backend.database.database import Room, Story, Clue  
 from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository, StoryRepository, ClueRepository, get_story_repository, get_clue_repository
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, StoryCreate, ClueCreate
@@ -13,6 +21,10 @@ from dotenv import load_dotenv
 from itsdangerous import URLSafeTimedSerializer
 from email.mime.text import MIMEText
 import smtplib
+<<<<<<< Updated upstream
+=======
+import json
+>>>>>>> Stashed changes
 load_dotenv()
 
 EMAIL_SENDER = os.getenv("EMAIL_SENDER")

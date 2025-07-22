@@ -7,7 +7,11 @@ from pydantic import BaseModel, EmailStr
 from backend.application.schemas import RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
+<<<<<<< Updated upstream
 from backend.application.schemas import StoryCreate, StoryOut, ClueCreate, ClueOut
+=======
+from backend.application.schemas import GameTemplateCreate, GameTemplateOut, StoryCreate, StoryOut, ClueCreate, ClueOut
+>>>>>>> Stashed changes
 import os
 import shutil
 import uuid
@@ -15,7 +19,11 @@ from backend.application.schemas import PasswordResetConfirm, PasswordResetReque
 from backend.database.database import Room, Puzzle
 from typing import Optional, List, Dict
 from backend.application.service import send_password_reset_email, verify_reset_token
+<<<<<<< Updated upstream
 from backend.application.service import StoryService, get_story_service, ClueService, get_clue_service
+=======
+from backend.application.service import GameTemplateService, StoryService, get_story_service, ClueService, get_clue_service
+>>>>>>> Stashed changes
 from backend.persistence.repository import save_and_get_url
 
 router = APIRouter()
@@ -122,7 +130,11 @@ def change_password(
 ):
     return service.change_password(db, current_user, password_data)
 
+<<<<<<< Updated upstream
 @router.post("/room", response_model=RoomResponse)
+=======
+@router.post("/rooms", response_model=RoomResponse)
+>>>>>>> Stashed changes
 def create_room(
     room: RoomCreate = Body(...),
     db: Session = Depends(get_db),
@@ -208,7 +220,7 @@ def list_rooms(db: Session = Depends(get_db)):
 
 
 
-@router.put("/room/{room_id}", response_model=RoomResponse)
+@router.put("/rooms/{room_id}", response_model=RoomResponse)
 def update_room(
     room_id: int,
     room_data: RoomUpdate = Body(...),
@@ -225,7 +237,7 @@ def update_room(
     db.refresh(room)
     return room
 
-@router.delete("/room/{room_id}", status_code=status.HTTP_200_OK)
+@router.delete("/rooms/{room_id}", status_code=status.HTTP_200_OK)
 def delete_room(
     room_id: int,
     db: Session = Depends(get_db),
@@ -350,7 +362,30 @@ def upload_background_temp(
     image_url = f"http://localhost:8000/uploads/backgrounds/{unique_filename}"
     return {"image_url": image_url, "file_path": file_path}
 
+<<<<<<< Updated upstream
 @router.post("/room/{room_id}/background")
+=======
+@router.post("/upload/puzzle-image")
+def upload_puzzle_image(
+    file: UploadFile = File(...),
+):
+    """Upload puzzle image and return URL - for game editor use before room creation"""
+    
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(PUZZLE_UPLOAD_FOLDER, unique_filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/puzzles/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
+
+@router.post("/rooms/{room_id}/background")
+>>>>>>> Stashed changes
 def upload_background(
     room_id: int,
     scene_name: str = Form("Scene"),
@@ -427,7 +462,7 @@ def get_hotspots(background_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=f"Background {background_id} not found")
     return db.query(Hotspot).filter(Hotspot.background_id == background_id).all()
 
-@router.get("/room/{room_id}/navigation")
+@router.get("/rooms/{room_id}/navigation")
 def get_room_navigation(room_id: int, db: Session = Depends(get_db)):
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
@@ -571,7 +606,7 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
         "puzzles": [p.to_dict() for p in puzzles]
     }
 
-@router.get("/room/{room_id}/game-data")
+@router.get("/rooms/{room_id}/game-data")
 def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
     """Get complete game data for a room including backgrounds, hotspots, and puzzles"""
     room = db.query(Room).filter(Room.id == room_id).first()
@@ -634,7 +669,53 @@ def reset_password(data: PasswordResetConfirm, db: Session = Depends(get_db), se
     updated_user = service.repo.update_user_password(db, email, data.new_password)
     if not updated_user:
         raise HTTPException(status_code=404, detail="User not found")
+    return {"message": "Password updated successfully."}
 
+    
+
+@router.post("/stories", response_model=StoryOut)
+def create_story(
+    story: StoryCreate,
+    service: StoryService = Depends(get_story_service)
+):
+    return service.create_story(story)
+
+@router.get("/rooms/{room_id}/stories", response_model=List[StoryOut])
+def list_stories(
+    room_id: int,
+    service: StoryService = Depends(get_story_service)
+):
+    return service.get_stories(room_id)
+
+
+@router.post("/clues", response_model=ClueOut)
+def create_clue(
+    clue: ClueCreate,
+    service: ClueService = Depends(get_clue_service)
+):
+    return service.create_clue(clue)
+
+@router.get("/rooms/{room_id}/clues", response_model=List[ClueOut])
+def list_clues(
+    room_id: int,
+    service: ClueService = Depends(get_clue_service)
+):
+    return service.get_clues(room_id)
+
+@router.post("/clues/{clue_id}/media")
+def upload_clue_media(
+    clue_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    
+    media_url = save_and_get_url(file)
+    clue = db.query(Clue).get(clue_id)
+    clue.media_url = media_url
+    db.commit()
+    return {"media_url": media_url}
+
+<<<<<<< Updated upstream
     return {"message": "Password updated successfully."}
 
 @router.post("/stories", response_model=StoryOut)
@@ -678,3 +759,5 @@ def upload_clue_media(
     clue.media_url = media_url
     db.commit()
     return {"media_url": media_url}
+=======
+>>>>>>> Stashed changes

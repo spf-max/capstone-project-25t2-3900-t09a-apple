@@ -69,19 +69,19 @@ class ApiClient {
   }
 
   fetchRoom(roomId) {
-    return this.get(`/room/${roomId}/game-data`);
+    return this.get(`/rooms/${roomId}/game-data`);
   }
 
   createRoom(payload) {
-    return this.post('/room', payload);
+    return this.post('/rooms', payload);
   }
 
   updateRoom(id, payload) {
-    return this.put(`/room/${id}`, payload);
+    return this.put(`/rooms/${id}`, payload);
   }
 
   deleteRoom(id) {
-    return this.delete(`/room/${id}`);
+    return this.delete(`/rooms/${id}`);
   }
 
   updateUserProfile(profileData) {

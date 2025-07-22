@@ -97,6 +97,10 @@ class Hotspot(Base):
 
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])
+<<<<<<< Updated upstream
+=======
+    puzzle = relationship("Puzzle", foreign_keys=[puzzle_id])
+>>>>>>> Stashed changes
     clues = relationship("Clue", back_populates="hotspot", cascade="all, delete-orphan")
 
 class Story(Base):
@@ -119,6 +123,10 @@ class Clue(Base):
     unlock_time  = Column(Integer, nullable=False, default=0)
     room       = relationship("Room", back_populates="clues")
     hotspot    = relationship("Hotspot", back_populates="clues")
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
 
 
 class Puzzle(Base):

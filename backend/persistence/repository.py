@@ -1,5 +1,9 @@
 from sqlalchemy.orm import Session, joinedload
+<<<<<<< Updated upstream
 from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db, Story, Clue  
+=======
+from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db, GameTemplate, Story, Clue  
+>>>>>>> Stashed changes
 from typing import List, Optional
 from fastapi import Depends
 from datetime import datetime
