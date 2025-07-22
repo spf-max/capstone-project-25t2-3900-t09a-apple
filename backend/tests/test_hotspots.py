@@ -18,11 +18,17 @@ def setup_module(module):
     db.execute(text("DELETE FROM hotspots"))
     db.execute(text("DELETE FROM backgrounds"))
     db.execute(text("DELETE FROM rooms"))
-
+    db.execute(text("DELETE FROM users"))
+    # Create a dummy user
     db.execute(text("""
-        INSERT INTO rooms (id, name, description, category, level, is_active)
-        VALUES (1, 'Room One', 'Desc', 'category', 'easy', 1),
-               (2, 'Room Two', 'Desc', 'category', 'medium', 1)
+        INSERT INTO users (id, name, email, password)
+        VALUES (1, 'Test User', 'test@example.com', 'fakehashedpassword')
+    """))
+    
+    db.execute(text("""
+        INSERT INTO rooms (id, name, description, category, level, is_active, creator_id)
+        VALUES (1, 'Room One', 'Desc', 'category', 'easy', 1, 1),
+               (2, 'Room Two', 'Desc', 'category', 'medium', 1, 1)
     """))
 
     db.execute(text("""

@@ -109,12 +109,32 @@ class OptionSchema(BaseModel):
 class OptionCreate(BaseModel):
     text: str
 
+class HotspotBase(BaseModel):
+    background_id: int
+    x: float
+    y: float
+    width: float
+    height: float
+    type: str = "interactive"
+    target_room_id: Optional[int] = None
+    puzzle_id: Optional[int] = None 
+
+class HotspotCreate(HotspotBase):
+    pass
+
+class HotspotOut(HotspotBase):
+    id: int
+
+    class Config:
+        orm_mode = True
+
 # Schema for puzzle
 class PuzzleBase(BaseModel):
     type: str
     question: str
     options: Optional[List[OptionCreate]] = None
     answer: str
+    image_path: Optional[str] = None
 
 class PuzzleCreate(PuzzleBase):
     room_id: int
@@ -124,6 +144,7 @@ class PuzzleUpdate(BaseModel):
     question: Optional[str] = None
     options: Optional[List[OptionCreate]] = None
     answer: Optional[str] = None
+    image_path: Optional[str] = None
 
 # Output schema for puzzle
 class PuzzleOut(PuzzleBase):
@@ -141,6 +162,72 @@ class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str
 
+class TemplatePuzzleCreate(BaseModel):
+    question: str
+    answer: str
+    type: str
+    options: Optional[List[str]] = None
+
+class TemplateHotspotCreate(BaseModel):
+    x: float
+    y: float
+    width: float
+    height: float
+    type: str
+    puzzle: Optional[TemplatePuzzleCreate] = None
+
+class TemplateBackgroundCreate(BaseModel):
+    image_path: str
+    scene_name: str
+    hotspots: List[TemplateHotspotCreate]
+
+class GameTemplateCreate(BaseModel):
+    name: str
+    category: str
+    level: str
+    backgrounds: List[TemplateBackgroundCreate]
+
+class TemplatePuzzleOut(BaseModel):
+    id: int
+    question: str
+    answer: str
+    type: str
+    options: Optional[List[str]]
+
+    class Config:
+        orm_mode = True
+
+class TemplateHotspotOut(BaseModel):
+    id: int
+    x: float
+    y: float
+    width: float
+    height: float
+    type: str
+    puzzle: Optional[TemplatePuzzleOut]
+
+    class Config:
+        orm_mode = True
+
+class TemplateBackgroundOut(BaseModel):
+    id: int
+    image_path: str
+    scene_name: str
+    hotspots: List[TemplateHotspotOut]
+
+    class Config:
+        orm_mode = True
+
+class GameTemplateOut(BaseModel):
+    id: int
+    name: str
+    category: str
+    level: str
+    backgrounds: List[TemplateBackgroundOut]
+
+    class Config:
+        orm_mode = True
+
 class StudentRoomInfo(BaseModel):
     room_id: int
     room_name: str
@@ -155,6 +242,7 @@ class ShareCodeResponse(BaseModel):
     room_code: str
     message: str
     room_id: int
+
 
 class StoryBase(BaseModel):
     room_id:   int
@@ -194,3 +282,5 @@ class ClueOut(ClueBase):
     unlock_time: Optional[datetime]
     class Config:
         from_attributes = True
+
+
