@@ -267,7 +267,7 @@ class ClueBase(BaseModel):
     text:       str
     media_url:  Optional[str] = None
     display_name: Optional[str] = None
-    unlock_time: Optional[datetime] = None
+    unlock_time: Optional[int] = None
 
 class ClueCreate(ClueBase):
     pass
@@ -279,7 +279,7 @@ class ClueOut(ClueBase):
     text: str
     media_url: Optional[str]
     display_name: Optional[str]
-    unlock_time: Optional[datetime]
+    unlock_time: Optional[int]
     class Config:
         from_attributes = True
 
