@@ -1,15 +1,8 @@
 from sqlalchemy.orm import Session, joinedload
-from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db, Story, Clue  
 from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db, GameTemplate
 from typing import List, Optional
 from fastapi import Depends
 from datetime import datetime
-from backend.application.schemas import StoryCreate, ClueCreate
-import uuid, shutil
-from pathlib import Path
-from fastapi import UploadFile
-UPLOAD_FOLDER = Path(__file__).parent.parent / "uploads" / "clues"
-UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 class UserRepository:
     def __init__(self, db: Session):
@@ -212,46 +205,3 @@ class TaskRepository:
         if not title or not title.strip():
             raise ValueError("Title can't be nothing")
         return self.db_layer.create_task(title=title, completed=completed)
-
-class StoryRepository:
-    def __init__(self, db: Session):
-        self.db = db
-
-    def create(self, story_data: StoryCreate) -> Story:
-        obj = Story(**story_data.dict())
-        self.db.add(obj); self.db.commit(); self.db.refresh(obj)
-        return obj
-
-    def list_by_room(self, room_id: int) -> List[Story]:
-        return self.db.query(Story).filter(Story.room_id == room_id).all()
-    
-def get_story_repository(db: Session = Depends(get_db)) -> StoryRepository:
-    return StoryRepository(db)
-
-class ClueRepository:
-    def __init__(self, db: Session):
-        self.db = db
-
-    def create(self, clue_data: ClueCreate) -> Clue:
-        obj = Clue(**clue_data.dict())
-        self.db.add(obj); self.db.commit(); self.db.refresh(obj)
-        return obj
-
-    def list_by_room(self, room_id: int) -> List[Clue]:
-        return self.db.query(Clue).filter(Clue.room_id == room_id).all()
-
-def get_clue_repository(db: Session = Depends(get_db)) -> ClueRepository:
-    return ClueRepository(db)
-
-def save_and_get_url(file: UploadFile) -> str:
-    """
-    Stores the client's uploaded UploadFile to disk and returns an access URL under the /uploads path.
-    """
-    ext = Path(file.filename).suffix or ""
-    filename = f"{uuid.uuid4().hex}{ext}"
-    dest = UPLOAD_FOLDER / filename
-
-    with open(dest, "wb") as buf:
-        shutil.copyfileobj(file.file, buf)
-
-    return f"/uploads/clues/{filename}"

@@ -117,7 +117,9 @@ class HotspotBase(BaseModel):
     height: float
     type: str = "interactive"
     target_room_id: Optional[int] = None
-    puzzle_id: Optional[int] = None 
+    puzzle_id: Optional[int] = None
+    clue_id: Optional[int] = None
+    interaction_id: Optional[int] = None
 
 class HotspotCreate(HotspotBase):
     pass
@@ -154,6 +156,50 @@ class PuzzleOut(PuzzleBase):
 
     class Config:
         from_attributes = True
+
+# Schema for clue
+class ClueBase(BaseModel):
+    title: str
+    clue_text: str
+    image_url: Optional[str] = None
+    unlock_time: int
+
+class ClueCreate(ClueBase):
+    room_id: int
+
+class ClueUpdate(BaseModel):
+    title: Optional[str] = None
+    clue_text: Optional[str] = None
+    image_url: Optional[str] = None
+    unlock_time: Optional[int] = None
+
+class ClueOut(ClueBase):
+    id: int
+    room_id: int
+
+    class Config:
+        orm_mode = True                
+
+# Schema for interaction
+class InteractionBase(BaseModel):
+    title: str
+    interaction_text: str
+    image_url: Optional[str] = None
+
+class InteractionCreate(InteractionBase):
+    room_id: int
+
+class InteractionUpdate(BaseModel):
+    title: Optional[str] = None
+    interaction_text: Optional[str] = None
+    image_url: Optional[str] = None
+
+class InteractionOut(InteractionBase):
+    id: int
+    room_id: int
+
+    class Config:
+        orm_mode = True        
 
 class PasswordResetRequest(BaseModel):
     email: EmailStr
@@ -242,45 +288,3 @@ class ShareCodeResponse(BaseModel):
     room_code: str
     message: str
     room_id: int
-
-
-class StoryBase(BaseModel):
-    room_id:   int
-    content:   str
-    media_url: Optional[str] = None
-    display_name: Optional[str] = None
-
-class StoryCreate(StoryBase):
-    pass
-
-class StoryOut(StoryBase):
-    id: int
-    room_id: int
-    content: str
-    display_name: Optional[str] = None
-    class Config:
-        from_attributes = True
-
-class ClueBase(BaseModel):
-    room_id:    int
-    hotspot_id: Optional[int] = None
-    text:       str
-    media_url:  Optional[str] = None
-    display_name: Optional[str] = None
-    unlock_time: Optional[int] = None
-
-class ClueCreate(ClueBase):
-    pass
-
-class ClueOut(ClueBase):
-    id: int
-    room_id: int
-    hotspot_id: Optional[int]
-    text: str
-    media_url: Optional[str]
-    display_name: Optional[str]
-    unlock_time: Optional[int]
-    class Config:
-        from_attributes = True
-
-

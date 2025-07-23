@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, ForeignKey, JSON, Float
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, ForeignKey, JSON, Float, Text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session, relationship
 from typing import Optional
@@ -50,11 +50,11 @@ class Room(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     puzzles = relationship("Puzzle", back_populates="room", cascade="all, delete-orphan")
+    clues = relationship("Clue", back_populates="room", cascade="all, delete-orphan")
+    interactions = relationship("Interaction", back_populates="room", cascade="all, delete-orphan")
     creator = relationship("User", back_populates="created_rooms")
     participants = relationship("RoomParticipation", back_populates="room", cascade="all, delete-orphan")
     backgrounds = relationship("Background", back_populates="room", cascade="all, delete-orphan")
-    stories = relationship("Story", back_populates="room", cascade="all, delete-orphan")
-    clues   = relationship("Clue",  back_populates="room", cascade="all, delete-orphan")
     @staticmethod
     def generate_room_code():
         # generate room code
@@ -96,38 +96,14 @@ class Hotspot(Base):
     target_room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
     type = Column(String, nullable=False, default="interactive")
     puzzle_id = Column(Integer, ForeignKey("puzzles.id"), nullable=True)
+    clue_id = Column(Integer, ForeignKey("clues.id"), nullable=True)
+    interaction_id = Column(Integer, ForeignKey("interactions.id"), nullable=True)
     # Escape hotspot specific fields
     required_puzzles = Column(Integer, nullable=True)
     escape_message = Column(String, nullable=True)
 
     background = relationship("Background", back_populates="hotspots")
     target_room = relationship("Room", foreign_keys=[target_room_id])
-    clues = relationship("Clue", back_populates="hotspot", cascade="all, delete-orphan")
-
-class Story(Base):
-    __tablename__ = "stories"
-    id        = Column(Integer, primary_key=True, index=True)
-    room_id   = Column(Integer, ForeignKey("rooms.id"), nullable=False)
-    content   = Column(String, nullable=False)   
-    media_url = Column(String, nullable=True)    
-    display_name = Column(String, nullable=True)
-
-    room      = relationship("Room", back_populates="stories")
-
-class Clue(Base):
-    __tablename__ = "clues"
-    id         = Column(Integer, primary_key=True, index=True)
-    room_id    = Column(Integer, ForeignKey("rooms.id"), nullable=False)
-    hotspot_id = Column(Integer, ForeignKey("hotspots.id"), nullable=True)
-    text       = Column(String, nullable=False)  
-    media_url  = Column(String, nullable=True)   
-    unlock_time  = Column(Integer, nullable=True)
-    display_name = Column(String, nullable=True)
-
-    room       = relationship("Room", back_populates="clues")
-    hotspot    = relationship("Hotspot", back_populates="clues")
-
-
 
 class Puzzle(Base):
     __tablename__ = "puzzles"
@@ -160,6 +136,49 @@ class Puzzle(Base):
             opt_id = str(uuid.uuid4())
             new_options.append({"id": opt_id, **opt})
         return new_options
+
+class Clue(Base):
+    __tablename__ = "clues"
+
+    id = Column(Integer, primary_key=True, index=True)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    title = Column(String, nullable=False)
+    clue_text = Column(Text, nullable=False)
+    image_url = Column(String, nullable=True)
+    unlock_time = Column(Integer, default=0)
+
+    room = relationship("Room", back_populates="clues")
+
+    def to_def(self): 
+        return {
+            "id": self.id,
+            "room_id": self.room_id,
+            "title": self.title,
+            "clue_text": self.clue_text,
+            "image_url": self.image_url,
+            "unlock_time": self.unlock_time        
+        }
+
+
+class Interaction(Base):
+    __tablename__ = "interactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
+    title = Column(String, nullable=False)
+    interaction_text = Column(Text, nullable=False)
+    image_url = Column(String, nullable=True)
+
+    room = relationship("Room", back_populates="interactions")
+
+    def to_def(self):
+        return {
+            "id": self.id,
+            "room_id": self.room_id,
+            "title": self.title,
+            "interaction_text": self.interaction_text,
+            "image_url": self.image_url
+        }        
 
 class Task(Base):
     __tablename__ = "tasks"
