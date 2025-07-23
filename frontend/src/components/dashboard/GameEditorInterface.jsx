@@ -94,11 +94,11 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   const containerRef = useRef(null);
 
   const hotspotTypes = [
-    { type: 'navigation', label: 'Navigation', color: '#8b5cf6', icon: '→', description: 'Move between scenes' },
-    { type: 'puzzle', label: 'Puzzle', color: '#10b981', icon: '🧩', description: 'Add puzzles only' },
+    { type: 'navigation', label: 'Navigation', color: 'f65c5cd1', icon: '→', description: 'Move between scenes' },
+    { type: 'puzzle', label: 'Puzzle', color: '#b9b910', icon: '🧩', description: 'Add puzzles only' },
     { type: 'clue', label: 'Clue', color: '#f59e0b', icon: '💡', description: 'Add clues only' },
     { type: 'interactive', label: 'Interactive', color: '#667eea', icon: '🔍', description: 'General interactions' },
-    { type: 'escape', label: 'Escape', color: '#ffd700', icon: '🚪', description: 'Final exit point' }
+    { type: 'escape', label: 'Escape', color: '#10b981', icon: '🚪', description: 'Final exit point' }
   ];
 
   const getCurrentHotspots = () => hotspotsByBg[currentBgIndex] || [];
@@ -824,11 +824,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
 
   const getHotspotColor = (type) => {
     const colorMap = {
-      'navigation': '#8b5cf6',
-      'puzzle': '#10b981',
+      'navigation': '#f65c5cd1',
+      'puzzle': '#b9b910',
       'clue': '#f59e0b',
       'interactive': '#667eea',
-      'escape': '#ffd700'
+      'escape': '#10b981'
     };
     return colorMap[type] || '#9ca3af';
   };
