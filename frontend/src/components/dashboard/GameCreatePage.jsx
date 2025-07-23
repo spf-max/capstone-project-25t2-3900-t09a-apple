@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Save } from 'lucide-react';
 import styled from 'styled-components';
+import { ToastContainer, toast } from 'react-toastify';
 
 const Container = styled.div``;
 
@@ -195,7 +196,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
     title: '',
     category: '',
     level: '',
-    timeLimit: '',
+    time_limit: '',
     description: '',
   });
 
@@ -216,8 +217,8 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
   };
   const handleSave = () => {
     if (!formData.title || !formData.category || !formData.level ||
-      !formData.timeLimit || !formData.description) {
-      alert('Please fill in all fields');
+      !formData.time_limit || !formData.description) {
+        toast.error('Please fill in all fields');
       return;
     }
 
@@ -227,7 +228,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       description: formData.description,
       category: formData.category,
       level: formData.level,
-      time_limit: parseInt(formData.timeLimit),
+      time_limit: parseInt(formData.time_limit),
       template: selectedTemplate ? selectedTemplate.id : 'custom'
     };
     console.log("▶️ send payload:", gameData);
@@ -237,6 +238,18 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
 
   return (
     <Container>
+      <ToastContainer
+        position="top-right"
+        autoClose={5000}
+        hideProgressBar={false}
+        closeOnClick
+        pauseOnHover
+        draggable
+        theme="light"
+        style={{
+          zIndex: 10000,
+        }}
+      />
       <TitleContainer>
         <BackToTemplateButton onClick={onBack}>
           <ArrowLeft size={20} />
@@ -287,8 +300,8 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
                 <FormInput
                   type="number"
                   placeholder="30"
-                  value={formData.timeLimit}
-                  onChange={(e) => handleInputChange('timeLimit', e.target.value)}
+                  value={formData.time_limit}
+                  onChange={(e) => handleInputChange('time_limit', e.target.value)}
                 />
               </FormGroup>
             </FormGrid>

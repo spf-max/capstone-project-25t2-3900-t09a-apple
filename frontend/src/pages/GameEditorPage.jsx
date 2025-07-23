@@ -307,6 +307,7 @@ const GameEditorPage = () => {
         is_active: true,
         category: completeGameData.category || 'Mystery',
         level: completeGameData.level || 'Beginner',
+        time_limit: gameData.time_limit,
         backgrounds: cleanBackgrounds,
         background_names: cleanBackgroundNames,
         hotspots_by_bg: cleanHotspotsByBg
