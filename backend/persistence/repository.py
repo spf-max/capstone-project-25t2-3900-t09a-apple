@@ -5,6 +5,12 @@ from typing import List, Optional
 from fastapi import Depends
 from datetime import datetime
 from backend.application.schemas import StoryCreate, ClueCreate
+import uuid, shutil
+from pathlib import Path
+from fastapi import UploadFile
+UPLOAD_FOLDER = Path(__file__).parent.parent / "uploads" / "clues"
+UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+
 class UserRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -236,3 +242,16 @@ class ClueRepository:
 
 def get_clue_repository(db: Session = Depends(get_db)) -> ClueRepository:
     return ClueRepository(db)
+
+def save_and_get_url(file: UploadFile) -> str:
+    """
+    Stores the client's uploaded UploadFile to disk and returns an access URL under the /uploads path.
+    """
+    ext = Path(file.filename).suffix or ""
+    filename = f"{uuid.uuid4().hex}{ext}"
+    dest = UPLOAD_FOLDER / filename
+
+    with open(dest, "wb") as buf:
+        shutil.copyfileobj(file.file, buf)
+
+    return f"/uploads/clues/{filename}"
