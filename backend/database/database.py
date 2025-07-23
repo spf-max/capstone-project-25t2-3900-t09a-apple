@@ -126,7 +126,7 @@ class Clue(Base):
 
     room       = relationship("Room", back_populates="clues")
     hotspot    = relationship("Hotspot", back_populates="clues")
-    puzzle = relationship("Puzzle", foreign_keys=[puzzle_id])
+    #puzzle = relationship("Puzzle", foreign_keys=[puzzle_id])
 
 
 

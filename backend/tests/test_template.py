@@ -38,7 +38,8 @@ def test_create_game_template_and_load():
         "name": "Math Room",
         "description": "Math level 6",
         "category": "Math",
-        "level": "6"
+        "level": "6",
+        "time_limit": 60
     }
     room_resp = client.post("/api/room", json=room_payload, headers=headers)
     assert room_resp.status_code == 200

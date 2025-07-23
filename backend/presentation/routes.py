@@ -19,6 +19,8 @@ from typing import Optional, List, Dict
 from backend.application.service import send_password_reset_email, verify_reset_token
 from backend.application.service import StoryService, get_story_service, ClueService, get_clue_service
 from backend.application.service import GameTemplateService
+from backend.persistence.repository import save_and_get_url
+from backend.database.database import Clue
 
 
 router = APIRouter()
