@@ -149,7 +149,7 @@ class Clue(Base):
 
     room = relationship("Room", back_populates="clues")
 
-    def to_def(self): 
+    def to_dict(self): 
         return {
             "id": self.id,
             "room_id": self.room_id,
@@ -171,7 +171,7 @@ class Interaction(Base):
 
     room = relationship("Room", back_populates="interactions")
 
-    def to_def(self):
+    def to_dict(self):
         return {
             "id": self.id,
             "room_id": self.room_id,
