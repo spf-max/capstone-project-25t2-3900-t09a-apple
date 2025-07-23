@@ -48,13 +48,11 @@ def test_create_clue():
     room_id = 1
     response = client.post("/api/clues", json={
         "room_id": room_id,
-        "title": "clue1",
         "clue_text": "This is a clue",
         "unlock_time": 1
     })
     assert response.status_code == 200
     data = response.json()
-    assert data["title"] == "clue1"
     assert data["clue_text"] == "This is a clue"
     assert data["unlock_time"] == 1
     assert data["room_id"] == room_id
@@ -62,7 +60,6 @@ def test_create_clue():
 def test_get_clue():
     response = client.post("/api/clues", json={
         "room_id": 1,
-        "title": "clue2",
         "clue_text": "This is clue 2",
         "unlock_time": 2
     })
@@ -73,13 +70,11 @@ def test_get_clue():
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == clue_id
-    assert data["title"] == "clue2"
     assert data["clue_text"] == "This is clue 2"
 
 def test_update_clue():
     response = client.post("/api/clues", json={
         "room_id": 1,
-        "title": "clue3",
         "clue_text": "This is clue 3",
         "unlock_time": 5
     })
@@ -87,18 +82,17 @@ def test_update_clue():
     clue_id = response.json()["id"]
 
     response = client.put(f"/api/clues/{clue_id}", json={
-        "title": "new clue3",
-        "clue_text": "This is new clue 3"
+        "clue_text": "This is new clue 3",
+        "unlock_time": 2
     })
     assert response.status_code == 200
     data = response.json()
-    assert data["title"] == "new clue3"
+    assert data["unlock_time"] == 2
     assert data["clue_text"] == "This is new clue 3"
 
 def test_delete_clue():
     response = client.post("/api/clues", json={
         "room_id": 1,
-        "title": "clue4",
         "clue_text": "This is clue 4",
         "unlock_time": 5
     })

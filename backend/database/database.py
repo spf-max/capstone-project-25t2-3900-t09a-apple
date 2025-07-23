@@ -121,7 +121,6 @@ class Puzzle(Base):
     def to_dict(self):
         return {
             "id": self.id,
-            "title": self.title,
             "type": self.type,
             "question": self.question,
             "answer": self.answer,
@@ -140,9 +139,8 @@ class Puzzle(Base):
 class Clue(Base):
     __tablename__ = "clues"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
-    title = Column(String, nullable=False)
     clue_text = Column(Text, nullable=False)
     image_url = Column(String, nullable=True)
     unlock_time = Column(Integer, default=0)
@@ -153,7 +151,6 @@ class Clue(Base):
         return {
             "id": self.id,
             "room_id": self.room_id,
-            "title": self.title,
             "clue_text": self.clue_text,
             "image_url": self.image_url,
             "unlock_time": self.unlock_time        
@@ -163,7 +160,7 @@ class Clue(Base):
 class Interaction(Base):
     __tablename__ = "interactions"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
     title = Column(String, nullable=False)
     interaction_text = Column(Text, nullable=False)

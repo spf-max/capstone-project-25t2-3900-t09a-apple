@@ -167,6 +167,38 @@ class ApiClient {
   createHotspots(hotspots) {
     return this.post('/hotspots/batch', hotspots);
   }
+
+  createClue(clueData) {
+    return this.post('/clues', clueData);
+  }
+  
+  updateClue(clueId, clueData) {
+    return this.put(`/clues/${clueId}`, clueData);
+  }
+  
+  deleteClue(clueId) {
+    return this.delete(`/clues/${clueId}`);
+  }
+
+  getClue(clueId) {
+    return this.get(`/clues/${clueId}`);
+  }
+  
+  createInteraction(interactionData) {
+    return this.post('/interactions', interactionData);
+  }
+
+  getInteraction(interactionId) {
+    return this.get(`/interactions/${interactionId}`);
+  }
+  
+  updateInteraction(interactionId, interactionData) {
+    return this.put(`/interactions/${interactionId}`, interactionData);
+  }
+  
+  deleteInteraction(interactionId) {
+    return this.delete(`/interactions/${interactionId}`);
+  }  
 }
 
 export default new ApiClient();

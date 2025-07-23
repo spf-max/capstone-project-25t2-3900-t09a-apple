@@ -159,7 +159,6 @@ class PuzzleOut(PuzzleBase):
 
 # Schema for clue
 class ClueBase(BaseModel):
-    title: str
     clue_text: str
     image_url: Optional[str] = None
     unlock_time: int
@@ -168,7 +167,6 @@ class ClueCreate(ClueBase):
     room_id: int
 
 class ClueUpdate(BaseModel):
-    title: Optional[str] = None
     clue_text: Optional[str] = None
     image_url: Optional[str] = None
     unlock_time: Optional[int] = None

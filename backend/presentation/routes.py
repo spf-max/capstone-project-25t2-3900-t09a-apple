@@ -813,6 +813,8 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
                     "target_room_id": h.target_room_id,
                     "type": h.type,
                     "puzzle_id": h.puzzle_id,
+                    "clue_id": h.clue_id,
+                    "interaction_id": h.interaction_id,
                     "required_puzzles": h.required_puzzles,
                     "escape_message": h.escape_message
                 }
