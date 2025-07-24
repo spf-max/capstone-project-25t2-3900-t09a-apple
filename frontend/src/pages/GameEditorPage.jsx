@@ -125,6 +125,13 @@ const GameEditorPage = () => {
                 return convertedPuzzle;
               }) : [];
 
+              const convertedClues = roomData.clues ? roomData.clues.map(clue => ({
+                id: clue.id.toString(),
+                clue_text: clue.clue_text,
+                image_url: clue.image_url || '',
+                unlock_time: clue.unlock_time || 0
+              })) : [];
+
               // Distribute puzzles to existing hotspots or create new ones
               if (convertedPuzzles.length > 0) {
                 // Find all existing puzzle-type hotspots
@@ -189,6 +196,75 @@ const GameEditorPage = () => {
                       targetScene: '',
                       puzzles: [puzzle],
                       clues: [],
+                      interactionDescription: ''
+                    };
+                    
+                    hotspotsByBg[firstSceneKey].push(hotspot);
+                  });
+                }
+              }
+
+              if (convertedClues.length > 0) {
+                // Find all existing clue-type hotspots
+                let clueHotspots = [];
+                for (const [sceneKey, hotspots] of Object.entries(hotspotsByBg)) {
+                  const sceneClueHotspots = hotspots.filter(h => h.type === 'clue');
+                  clueHotspots = clueHotspots.concat(sceneClueHotspots.map(h => ({ ...h, sceneKey })));
+                }
+                
+                if (clueHotspots.length > 0) {
+                  convertedClues.forEach((clue, index) => {
+                    if (index < clueHotspots.length) {
+                      // Assign to existing hotspot
+                      const targetHotspot = clueHotspots[index];
+                      const sceneHotspots = hotspotsByBg[targetHotspot.sceneKey];
+                      const hotspotIndex = sceneHotspots.findIndex(h => h.id === targetHotspot.id);
+                      
+                      if (hotspotIndex !== -1) {
+                        sceneHotspots[hotspotIndex].clues = [clue];
+                      }
+                    } else {
+                      // Create new hotspot for extra clues
+                      const firstSceneKey = '0';
+                      if (!hotspotsByBg[firstSceneKey]) {
+                        hotspotsByBg[firstSceneKey] = [];
+                      }
+                      
+                      const newHotspot = {
+                        id: `hotspot_clue_${clue.id}_${Date.now()}`,
+                        x: 250 + (index * 120),
+                        y: 100 + (index * 50),
+                        width: 100,
+                        height: 100,
+                        type: 'clue',
+                        tooltip: `Clue: ${clue.clue_text.substring(0, 30)}...`,
+                        targetScene: '',
+                        puzzles: [],
+                        clues: [clue],
+                        interactionDescription: ''
+                      };
+                      
+                      hotspotsByBg[firstSceneKey].push(newHotspot);
+                    }
+                  });
+                } else if (backgrounds.length > 0) {
+                  const firstSceneKey = '0';
+                  if (!hotspotsByBg[firstSceneKey]) {
+                    hotspotsByBg[firstSceneKey] = [];
+                  }
+                  
+                  convertedClues.forEach((clue, index) => {
+                    const hotspot = {
+                      id: `hotspot_clue_${clue.id}_${Date.now()}_${index}`,
+                      x: 250 + (index * 120),
+                      y: 100 + (index * 50),
+                      width: 100,
+                      height: 100,
+                      type: 'clue',
+                      tooltip: `Clue: ${clue.clue_text.substring(0, 30)}...`,
+                      targetScene: '',
+                      puzzles: [],
+                      clues: [clue],
                       interactionDescription: ''
                     };
                     
@@ -318,125 +394,153 @@ const GameEditorPage = () => {
         throw new Error('Missing required fields: name, category, or level');
       }
 
-
       let resultRoom;
       if (isEditMode) {
         // Update existing room
         resultRoom = await api.updateRoom(completeGameData.roomId, payload);
         
-        // Use the roomId from completeGameData for puzzle creation
+        // Use the roomId from completeGameData for puzzle and clue creation
         resultRoom = { ...resultRoom, id: completeGameData.roomId };
       } else {
         // Create new room
         resultRoom = await api.createRoom(payload);
       }
       
-      // After room creation/update, create puzzles and hotspots for both modes
-      
+      // After room creation/update, create puzzles, clues and hotspots for both modes
       if (resultRoom && resultRoom.id) {
         try {
           // Create all puzzles first and store their IDs
           const puzzleIdMapping = {}; // temporary puzzle ID -> actual puzzle ID
           
-          // Collect all puzzles from all hotspots
-          // IMPORTANT: Use original hotspots data, not cleaned version (which excludes puzzles)
+          // Create all clues and store their IDs
+          const clueIdMapping = {};
+          
+          // Collect all puzzles and clues from all hotspots
           for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
             for (const hotspot of hotspots || []) {
+              // Handle puzzles
               if (hotspot.puzzles && hotspot.puzzles.length > 0) {
-              for (const puzzle of hotspot.puzzles) {
-                // Validate puzzle data before processing
-                
-                // Skip puzzles with missing critical data
-                if (!puzzle.question || !puzzle.question.trim()) {
-                  continue;
-                }
-                
-                if (!puzzle.answer || !puzzle.answer.trim()) {
-                  continue;
-                }
-                
-                // Map frontend types to backend types
-                let backendType = puzzle.type;
-                if (puzzle.type === 'text input') backendType = 'text';
-                else if (puzzle.type === 'multiple choice') backendType = 'multiple_choice';
-                else if (puzzle.type === 'true or false') backendType = 'true_false';
+                for (const puzzle of hotspot.puzzles) {
+                  // Validate puzzle data before processing
+                  
+                  // Skip puzzles with missing critical data
+                  if (!puzzle.question || !puzzle.question.trim()) {
+                    continue;
+                  }
+                  
+                  if (!puzzle.answer || !puzzle.answer.trim()) {
+                    continue;
+                  }
+                  
+                  // Map frontend types to backend types
+                  let backendType = puzzle.type;
+                  if (puzzle.type === 'text input') backendType = 'text';
+                  else if (puzzle.type === 'multiple choice') backendType = 'multiple_choice';
+                  else if (puzzle.type === 'true or false') backendType = 'true_false';
 
-                // Format options for backend
-                let formattedOptions = null;
-                if (backendType === 'multiple_choice' || backendType === 'true_false') {
-                  if (backendType === 'true_false') {
-                    formattedOptions = [{ text: 'true', value: 'true' }, { text: 'false', value: 'false' }];
-                  } else if (puzzle.options && Array.isArray(puzzle.options)) {
-                    // Check if options are already in object format or string format
-                    if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'object' && puzzle.options[0].text) {
-                      // Already in object format from GameEditorInterface
-                      formattedOptions = puzzle.options;
-                    } else {
-                      // Convert string array to object array
-                      formattedOptions = puzzle.options
-                        .filter(opt => opt && opt.trim() !== '')
-                        .map(opt => ({ text: opt, value: opt }));
+                  // Format options for backend
+                  let formattedOptions = null;
+                  if (backendType === 'multiple_choice' || backendType === 'true_false') {
+                    if (backendType === 'true_false') {
+                      formattedOptions = [{ text: 'true', value: 'true' }, { text: 'false', value: 'false' }];
+                    } else if (puzzle.options && Array.isArray(puzzle.options)) {
+                      // Check if options are already in object format or string format
+                      if (puzzle.options.length > 0 && typeof puzzle.options[0] === 'object' && puzzle.options[0].text) {
+                        // Already in object format from GameEditorInterface
+                        formattedOptions = puzzle.options;
+                      } else {
+                        // Convert string array to object array
+                        formattedOptions = puzzle.options
+                          .filter(opt => opt && opt.trim() !== '')
+                          .map(opt => ({ text: opt, value: opt }));
+                      }
                     }
                   }
+
+                  const puzzleData = {
+                    room_id: resultRoom.id,
+                    type: backendType,
+                    question: puzzle.question || '',
+                    answer: puzzle.answer || '',
+                    options: formattedOptions
+                  };
+
+                  const createdPuzzle = await api.createPuzzle(puzzleData);
+                  puzzleIdMapping[puzzle.id] = createdPuzzle.id;
                 }
+              }
 
-                const puzzleData = {
-                  room_id: resultRoom.id,
-                  type: backendType,
-                  question: puzzle.question || '',
-                  answer: puzzle.answer || '',
-                  options: formattedOptions
-                };
+              // Handle clues
+              if (hotspot.clues && hotspot.clues.length > 0) {
+                for (const clue of hotspot.clues) {
+                  // Validate clue data before processing
+                  if (!clue.clue_text || !clue.clue_text.trim()) {
+                    continue;
+                  }
 
+                  const clueData = {
+                    room_id: resultRoom.id,
+                    clue_text: clue.clue_text,
+                    image_url: clue.image_url || null,
+                    unlock_time: clue.unlock_time || 0
+                  };
 
-                const createdPuzzle = await api.createPuzzle(puzzleData);
-                puzzleIdMapping[puzzle.id] = createdPuzzle.id;
+                  const createdClue = await api.createClue(clueData);
+                  clueIdMapping[clue.id] = createdClue.id;
+                }
               }
             }
           }
-        }
-        
 
-        // Now create hotspots with correct puzzle IDs
-        const hotspotsToCreate = [];
-        
-        // Use the backgroundIdMapping from the loaded data, or fallback for create mode
-        const realBackgroundIdMapping = completeGameData.backgroundIdMapping || {};
-        
-        for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
-          for (const hotspot of hotspots || []) {
-            // Find the puzzle ID if this hotspot has puzzles
-            let puzzleId = null;
-            if (hotspot.puzzles && hotspot.puzzles.length > 0) {
-              // For simplicity, link to the first puzzle
-              const firstPuzzle = hotspot.puzzles[0];
-              puzzleId = puzzleIdMapping[firstPuzzle.id] || null;
+          // Now create hotspots with correct puzzle and clue IDs
+          const hotspotsToCreate = [];
+          
+          // Use the backgroundIdMapping from the loaded data, or fallback for create mode
+          const realBackgroundIdMapping = completeGameData.backgroundIdMapping || {};
+          
+          for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
+            for (const hotspot of hotspots || []) {
+              // Find the puzzle ID if this hotspot has puzzles
+              let puzzleId = null;
+              if (hotspot.puzzles && hotspot.puzzles.length > 0) {
+                // For simplicity, link to the first puzzle
+                const firstPuzzle = hotspot.puzzles[0];
+                puzzleId = puzzleIdMapping[firstPuzzle.id] || null;
+              }
+
+              // Find the clue ID if this hotspot has clues
+              let clueId = null;
+              if (hotspot.clues && hotspot.clues.length > 0) {
+                // For simplicity, link to the first clue
+                const firstClue = hotspot.clues[0];
+                clueId = clueIdMapping[firstClue.id] || null;
+              }
+
+              // Use real background ID from mapping, or fallback to bgIndex + 1 for create mode
+              const realBackgroundId = realBackgroundIdMapping[bgIndex] || (parseInt(bgIndex) + 1);
+
+              const hotspotData = {
+                background_id: realBackgroundId,
+                x: Math.round(hotspot.x),
+                y: Math.round(hotspot.y),
+                width: Math.round(hotspot.width),
+                height: Math.round(hotspot.height),
+                type: hotspot.type || 'interactive',
+                target_room_id: hotspot.targetScene ? parseInt(hotspot.targetScene) + 1 : null,
+                puzzle_id: puzzleId,
+                clue_id: clueId
+              };
+
+              hotspotsToCreate.push(hotspotData);
             }
-
-            // Use real background ID from mapping, or fallback to bgIndex + 1 for create mode
-            const realBackgroundId = realBackgroundIdMapping[bgIndex] || (parseInt(bgIndex) + 1);
-
-            const hotspotData = {
-              background_id: realBackgroundId,
-              x: Math.round(hotspot.x),
-              y: Math.round(hotspot.y),
-              width: Math.round(hotspot.width),
-              height: Math.round(hotspot.height),
-              type: hotspot.type || 'interactive',
-              target_room_id: hotspot.targetScene ? parseInt(hotspot.targetScene) + 1 : null,
-              puzzle_id: puzzleId
-            };
-
-            hotspotsToCreate.push(hotspotData);
           }
-        }
 
-        if (hotspotsToCreate.length > 0) {
-          await api.createHotspots(hotspotsToCreate);
-        }
-        } catch (puzzleError) {
-          console.error('Failed to create puzzles/hotspots:', puzzleError);
-          // Continue with room creation success even if puzzles fail
+          if (hotspotsToCreate.length > 0) {
+            await api.createHotspots(hotspotsToCreate);
+          }
+        } catch (puzzleClueError) {
+          console.error('Failed to create puzzles/clues/hotspots:', puzzleClueError);
+          // Continue with room creation success even if puzzles/clues fail
         }
       }
       

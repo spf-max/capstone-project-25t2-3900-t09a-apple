@@ -797,8 +797,9 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const addClue = () => {
     setClues([...clues, {
       id: `clue_${Date.now()}`,
-      text: '',
-      unlockAfter: 0
+      title: '',
+      clue_text: '',
+      unlock_time: 0
     }]);
   };
 
@@ -995,11 +996,20 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       return preparedPuzzle;
     });
 
+    const preparedClues = clues.map(clue => ({
+      id: clue.id,
+      room_id: gameData.roomId,
+      title: clue.title || '',
+      clue_text: clue.clue_text || '',
+      unlock_time: clue.unlock_time || 0,
+      image_url: clue.image?.url || null
+    }));
+
     const updatedHotspot = {
       ...hotspot,
       tooltip,
       puzzles: preparedPuzzles,
-      clues,
+      clues: preparedClues,
       interactionDescription,
       interactionImage
     };
@@ -1287,7 +1297,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <label>Clue Text</label>
                     <TextEditor
                       value={clue.text}
-                      onChange={(value) => updateClue(clue.id, 'text', value)}
+                      onChange={(value) => updateClue(clue.id, 'clue_text', value)}
                       placeholder="Enter clue text..."
                       height="120px"
                       toolbar="default"
@@ -1297,7 +1307,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <label>Unlock After (minutes)</label>
                     <input
                       type="number"
-                      value={clue.unlockAfter}
+                      value={clue.unlock_time || 0}
                       onChange={e => updateClue(clue.id, 'unlockAfter', parseInt(e.target.value) || 0)}
                       min="0"
                     />
