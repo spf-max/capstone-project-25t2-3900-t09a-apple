@@ -347,8 +347,12 @@ def join_room_with_code(
 
 UPLOAD_FOLDER = "backend/uploads/backgrounds"
 PUZZLE_UPLOAD_FOLDER = "backend/uploads/puzzles"
+CLUE_UPLOAD_FOLDER = "backend/uploads/clues"
+INTERACTION_UPLOAD_FOLDER = "backend/uploads/interactions"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(PUZZLE_UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(CLUE_UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(INTERACTION_UPLOAD_FOLDER, exist_ok=True)
 
 @router.post("/upload/background")
 def upload_background_temp(
@@ -386,6 +390,44 @@ def upload_puzzle_image(
     
     # Return the URL that can be accessed via static files
     image_url = f"http://localhost:8000/uploads/puzzles/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
+
+@router.post("/upload/clue-image")
+def upload_clue_image(
+    file: UploadFile = File(...),
+):
+    """Upload clue image and return URL - for game editor use before room creation"""
+    
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(CLUE_UPLOAD_FOLDER, unique_filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/clues/{unique_filename}"
+    return {"image_url": image_url, "file_path": file_path}
+
+@router.post("/upload/interaction-image")
+def upload_interaction_image(
+    file: UploadFile = File(...),
+):
+    """Upload interaction image and return URL - for game editor use before room creation"""
+    
+    # Generate unique filename
+    file_extension = os.path.splitext(file.filename)[1] if file.filename else '.jpg'
+    unique_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(INTERACTION_UPLOAD_FOLDER, unique_filename)
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Return the URL that can be accessed via static files
+    image_url = f"http://localhost:8000/uploads/interactions/{unique_filename}"
     return {"image_url": image_url, "file_path": file_path}
 
 @router.post("/room/{room_id}/background")

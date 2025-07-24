@@ -761,6 +761,16 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const [requiredPuzzles, setRequiredPuzzles] = useState(hotspot.requiredPuzzles || 0);
   const [escapeMessage, setEscapeMessage] = useState(hotspot.escapeMessage || 'Congratulations! You have escaped!');
 
+  useEffect(() => {
+    if (hotspot.type === 'clue') {
+      const updatedClues = (hotspot.clues || []).map(clue => ({
+        ...clue,
+        image: clue.image_url ? { url: clue.image_url, file: null, name: '' } : null
+      }));
+      setClues(updatedClues);
+    }
+  }, [hotspot]);
+
   // Determine which tabs should be available based on hotspot type
   const getAvailableTabs = () => {
     const tabs = [{ id: 'basic', label: 'Basic Info' }];
@@ -797,9 +807,9 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const addClue = () => {
     setClues([...clues, {
       id: `clue_${Date.now()}`,
-      title: '',
       clue_text: '',
-      unlock_time: 0
+      unlock_time: 0,
+      image: null
     }]);
   };
 
@@ -913,12 +923,41 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
           serverImageUrl = result.image_url;
         }
       }
-      
-      // For other types or if upload fails, use blob URL as fallback
+
+      if (currentImageType === 'clue') {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await fetch('http://localhost:8000/api/upload/clue-image', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          serverImageUrl = result.image_url;
+        }
+      }
+
+      if (currentImageType === 'interaction') {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await fetch('http://localhost:8000/api/upload/interaction-image', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          serverImageUrl = result.image_url;
+        }
+      }
+
       const imageUrl = serverImageUrl || URL.createObjectURL(file);
       const imageData = {
-        file: file,
-        url: imageUrl,
+        file: null,
+        url: serverImageUrl || imageUrl,
         name: file.name
       };
 
@@ -938,7 +977,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       // Fallback to blob URL
       const imageUrl = URL.createObjectURL(file);
       const imageData = {
-        file: file,
+        file: null,
         url: imageUrl,
         name: file.name
       };
@@ -1296,7 +1335,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                   <div className="form-group">
                     <label>Clue Text</label>
                     <TextEditor
-                      value={clue.text}
+                      value={clue.clue_text}
                       onChange={(value) => updateClue(clue.id, 'clue_text', value)}
                       placeholder="Enter clue text..."
                       height="120px"
@@ -1308,7 +1347,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <input
                       type="number"
                       value={clue.unlock_time || 0}
-                      onChange={e => updateClue(clue.id, 'unlockAfter', parseInt(e.target.value) || 0)}
+                      onChange={e => updateClue(clue.id, 'unlock_time', parseInt(e.target.value) || 0)}
                       min="0"
                     />
                   </div>
