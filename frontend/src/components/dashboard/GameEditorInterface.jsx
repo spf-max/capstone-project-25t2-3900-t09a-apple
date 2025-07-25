@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import './GameEditorInterface.css';
 import ImageUploadModal from '../modals/ImageUploadModal';
 import TextEditor from '../../utils/TextEditor';
+import api from '../../utils/api';
 
 const ImageContainer = styled.div`
   margin-top: 10px;
@@ -64,12 +65,12 @@ const ImageUploadButton = styled.button`
 `;
 
 const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
-  
+
   const [backgrounds, setBackgrounds] = useState(gameData?.backgrounds || []);
   const [backgroundNames, setBackgroundNames] = useState(gameData?.backgroundNames || {});
   const [currentBgIndex, setCurrentBgIndex] = useState(0);
   const [hotspotsByBg, setHotspotsByBg] = useState(gameData?.hotspotsByBg || {});
-  
+
   // Use ref to ensure we always call the latest version of onComplete
   const onCompleteRef = useRef(onComplete);
   useEffect(() => {
@@ -106,11 +107,11 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   const handleUploadBackground = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    
+
     // Show loading state
     const newIndex = backgrounds.length;
     const fileName = file.name.replace(/\.[^/.]+$/, ""); // Remove file extension
-    
+
     // Create temporary entry with loading state
     setBackgrounds(prev => [...prev, 'uploading...']);
     setBackgroundNames(prev => ({
@@ -118,35 +119,35 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       [newIndex]: fileName || `Scene ${newIndex + 1}`
     }));
     setCurrentBgIndex(newIndex);
-    
+
     try {
       // Upload file to server
       const formData = new FormData();
       formData.append('file', file);
-      
+
       const response = await fetch('http://localhost:8000/api/upload/background', {
         method: 'POST',
         body: formData,
       });
-      
+
       if (!response.ok) {
         throw new Error('Upload failed');
       }
-      
+
       const result = await response.json();
       const imageUrl = result.image_url;
-      
+
       // Update with actual server URL
       setBackgrounds(prev => {
         const updated = [...prev];
         updated[newIndex] = imageUrl;
         return updated;
       });
-      
+
     } catch (error) {
       console.error('Failed to upload background:', error);
       alert('Failed to upload background image. Please try again.');
-      
+
       // Remove the failed upload
       setBackgrounds(prev => prev.slice(0, -1));
       setBackgroundNames(prev => {
@@ -154,7 +155,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         delete updated[newIndex];
         return updated;
       });
-      
+
       // Reset to previous background index
       setCurrentBgIndex(Math.max(0, newIndex - 1));
     }
@@ -300,7 +301,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         escape: 'Exit Door',
         interactive: 'Interact with object'
       };
-      
+
       const newHotspot = {
         id: `hotspot_${Date.now()}`,
         x: currentRect.x,
@@ -346,6 +347,8 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
 
   const handleHotspotDoubleClick = (hotspot, e) => {
     e.stopPropagation();
+    e.preventDefault();
+    setSelectedHotspot(hotspot.id);
     if (hotspot.type === 'puzzle' || hotspot.type === 'clue' || hotspot.type === 'interactive' ||
       hotspot.type === 'navigation' || hotspot.type === 'escape') {
       setEditingHotspot(hotspot);
@@ -353,15 +356,25 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
     }
   };
 
-  const deleteSelectedHotspot = useCallback(() => {
+  const deleteSelectedHotspot = useCallback(async () => {
     if (!selectedHotspot) return;
 
+    const hotspot = (hotspotsByBg[currentBgIndex] || []).find(h => h.id === selectedHotspot);
+
+    if (hotspot && /^\d+$/.test(hotspot.id.toString())) {
+      try {
+        await api.deleteHotspot(hotspot.id);
+        console.log(`Hotspot ${hotspot.id} deleted from backend.`);
+      } catch (error) {
+        console.error('Failed to delete hotspot from backend:', error);
+      }
+    }
     setHotspotsByBg(prev => ({
       ...prev,
       [currentBgIndex]: prev[currentBgIndex]?.filter(h => h.id !== selectedHotspot) || []
     }));
     setSelectedHotspot(null);
-  }, [selectedHotspot, currentBgIndex]);
+  }, [selectedHotspot, currentBgIndex, hotspotsByBg]);
 
   const saveHotspotConfig = (updatedHotspot) => {
     setHotspotsByBg(prev => ({
@@ -375,20 +388,20 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   };
 
   const handleComplete = () => {
-    
+
     const completeData = {
       ...gameData,
       backgrounds,
       backgroundNames,
       hotspotsByBg
     };
-    
-    
+
+
     if (typeof onComplete !== 'function') {
       alert('Error: onComplete callback is not properly defined. Cannot save the game.');
       return;
     }
-    
+
     try {
       // Use the ref to ensure we call the latest version
       if (onCompleteRef.current) {
@@ -634,6 +647,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
           {backgrounds[currentBgIndex] ? (
             <div
               className="image-container"
+              onClick={() => setSelectedHotspot(null)}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
@@ -753,7 +767,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
     image: hotspot.interaction?.image_url
       ? { url: hotspot.interaction.image_url, file: null, name: '' }
       : null
-  });  
+  });
   const [currentImageType, setCurrentImageType] = useState(null);
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentClueId, setCurrentClueId] = useState(null);
@@ -921,13 +935,13 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
     }
     setShowImageModal(true);
   };
-  
+
   const handleImageUploaded = async (file) => {
     try {
       let serverImageUrl = null;
       const formData = new FormData();
       formData.append('file', file);
-  
+
       if (currentImageType === 'puzzle') {
         const response = await fetch('http://localhost:8000/api/upload/puzzle-image', { method: 'POST', body: formData });
         if (response.ok) {
@@ -935,7 +949,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
           serverImageUrl = result.image_url;
         }
       }
-  
+
       if (currentImageType === 'clue') {
         const response = await fetch('http://localhost:8000/api/upload/clue-image', { method: 'POST', body: formData });
         if (response.ok) {
@@ -943,7 +957,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
           serverImageUrl = result.image_url;
         }
       }
-  
+
       if (currentImageType === 'interaction') {
         const response = await fetch('http://localhost:8000/api/upload/interaction-image', { method: 'POST', body: formData });
         if (response.ok) {
@@ -951,10 +965,10 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
           serverImageUrl = result.image_url;
         }
       }
-  
+
       const imageUrl = serverImageUrl || URL.createObjectURL(file);
       const imageData = { file: null, url: serverImageUrl || imageUrl, name: file.name };
-  
+
       if (currentImageType === 'interaction') {
         setInteraction(prev => ({
           ...prev,
@@ -965,7 +979,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       } else if (currentImageType === 'puzzle' && currentPuzzleId) {
         updatePuzzle(currentPuzzleId, 'image', imageData);
       }
-  
+
       setCurrentImageType(null);
       setCurrentClueId(null);
       setCurrentPuzzleId(null);
@@ -973,7 +987,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       console.error('Error uploading image:', error);
     }
   };
-  
+
   const removeClueImage = (clueId) => {
     const clue = clues.find(c => c.id === clueId);
     if (clue && clue.image && clue.image.url) {
@@ -1009,7 +1023,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         options: puzzle.options || [], // Keep as string array
         image_path: puzzle.image?.url || null
       };
-      
+
       return preparedPuzzle;
     });
 
@@ -1276,7 +1290,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                       />
                     </div>
                   )}
-                  
+
                   {/* Puzzle Image Upload */}
                   <div className="form-group">
                     <label>Puzzle Image (Optional)</label>
@@ -1425,11 +1439,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         onHide={() => setShowImageModal(false)}
         onUpload={handleImageUploaded}
         title={
-          currentImageType === 'interaction' ? "Upload Interaction Image" : 
-          currentImageType === 'puzzle' ? "Upload Puzzle Image" : 
-          "Upload Clue Image"
+          currentImageType === 'interaction' ? "Upload Interaction Image" :
+            currentImageType === 'puzzle' ? "Upload Puzzle Image" :
+              "Upload Clue Image"
         }
-        style={{ zIndex: 2000 }} 
+        style={{ zIndex: 2000 }}
       />
     </div>
   );

@@ -168,6 +168,18 @@ class ApiClient {
     return this.post('/hotspots/batch', hotspots);
   }
 
+  updateHotspot(hotspotId, hotspotData) {
+    return this.put(`/hotspots/${hotspotId}`, hotspotData);
+  }
+
+  createHotspot(hotspotData) {
+    return this.post('/hotspots', hotspotData);
+  }
+  
+  deleteHotspot(hotspotId) {
+    return this.delete(`/hotspots/${hotspotId}`);
+  }
+
   createClue(clueData) {
     return this.post('/clues', clueData);
   }
