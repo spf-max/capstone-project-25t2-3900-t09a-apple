@@ -87,7 +87,7 @@ const GameEditorPage = () => {
                       // Add default values for other hotspot properties
                       puzzles: [],
                       clues: [],
-                      interactionDescription: ''
+                      interaction: hotspot.interaction || { title: '', interaction_text: '', image_url: null }
                     };
                   });
                 } else {
@@ -414,6 +414,7 @@ const GameEditorPage = () => {
           
           // Create all clues and store their IDs
           const clueIdMapping = {};
+          const interactionIdMapping = {};
           
           // Collect all puzzles and clues from all hotspots
           for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
@@ -489,6 +490,19 @@ const GameEditorPage = () => {
                   clueIdMapping[clue.id] = createdClue.id;
                 }
               }
+
+              // Handle interactions
+              if (hotspot.interaction && hotspot.interaction.title && hotspot.interaction.interaction_text) {
+                const interactionData = {
+                  room_id: resultRoom.id,
+                  title: hotspot.interaction.title,
+                  interaction_text: hotspot.interaction.interaction_text,
+                  image_url: hotspot.interaction.image_url || null
+                };
+              
+                const createdInteraction = await api.createInteraction(interactionData);
+                interactionIdMapping[hotspot.id] = createdInteraction.id;
+              }
             }
           }
 
@@ -528,7 +542,8 @@ const GameEditorPage = () => {
                 type: hotspot.type || 'interactive',
                 target_room_id: hotspot.targetScene ? parseInt(hotspot.targetScene) + 1 : null,
                 puzzle_id: puzzleId,
-                clue_id: clueId
+                clue_id: clueId,
+                interaction_id: interactionIdMapping[hotspot.id]
               };
 
               hotspotsToCreate.push(hotspotData);

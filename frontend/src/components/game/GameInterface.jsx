@@ -602,20 +602,19 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   };
 
   // Handle general interactions
-  const handleInteraction = (hotspot) => {
-    // Show interaction modal based on hotspot ID
-    const interactionContent = getInteractionContent(hotspot.id);
-    setInteraction({
-      title: interactionContent.title,
-      content: interactionContent.content,
-      image: interactionContent.image
-    });
-    setShowInteractionModal(true);
-
-    // Small progress bonus for interactions (2%)
-    setGameProgress(prev => Math.min(100, prev + 2));
+  const handleInteraction = async(hotspot) => {
+    if (hotspot.interaction) {
+      setInteraction({
+        title: hotspot.interaction.title,
+        content: hotspot.interaction.interaction_text,
+        image: hotspot.interaction.image_url
+      });
+      setShowInteractionModal(true);
+    } else {
+      addFloatingText("No interaction content");
+    }
   };
-
+  
   // Add floating text effect
   const addFloatingText = (text, type) => {
     const effectId = Date.now();
