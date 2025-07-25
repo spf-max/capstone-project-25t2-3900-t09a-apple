@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, joinedload
 from backend.database.database import get_db
 from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
-from backend.application.schemas import ClueCreate, ClueOut, ClueUpdate, InteractionCreate, InteractionOut, InteractionUpdate, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
+from backend.application.schemas import ClueCreate, ClueOut, ClueUpdate, HotspotUpdate, InteractionCreate, InteractionOut, InteractionUpdate, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import HotspotBase, HotspotCreate, HotspotOut
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
@@ -198,6 +198,10 @@ def create_room(
                         height=hotspot_data.get('height', 10),
                         target_room_id=target_room_id,
                         type=hotspot_data.get('type', 'interactive'),
+                        tooltip=hotspot_data.get('tooltip'),
+                        puzzle_id=hotspot_data.get('puzzle_id'),
+                        clue_id=hotspot_data.get('clue_id'),
+                        interaction_id=hotspot_data.get('interaction_id'),
                         required_puzzles=hotspot_data.get('requiredPuzzles') if hotspot_data.get('type') == 'escape' else None,
                         escape_message=hotspot_data.get('escapeMessage') if hotspot_data.get('type') == 'escape' else None
                     )
@@ -488,7 +492,7 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
      # Validate target_room_id if provided
     for h in hotspots:
         if h.target_room_id is not None:
-            exists = db.query(Room).filter(Room.id == h.target_room_id).first()
+            exists = db.query(Background).filter(Background.id == h.target_room_id).first()
             if not exists:
                 raise HTTPException(
                     status_code=400,
@@ -500,6 +504,29 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
     db.add_all(hotspot_objs)
     db.commit()
     return {"detail": "Batch created", "count": len(hotspot_objs)}
+
+@router.put("/hotspots/{hotspot_id}", response_model=HotspotOut)
+def update_hotspot(hotspot_id: int, hotspot_data: HotspotUpdate, db: Session = Depends(get_db)):
+    hotspot = db.query(Hotspot).filter(Hotspot.id == hotspot_id).first()
+    if not hotspot:
+        raise HTTPException(status_code=404, detail="Hotspot not found")
+
+    for key, value in hotspot_data.dict(exclude_unset=True).items():
+        setattr(hotspot, key, value)
+
+    db.commit()
+    db.refresh(hotspot)
+    return hotspot
+
+@router.delete("/hotspots/{hotspot_id}")
+def delete_hotspot(hotspot_id: int, db: Session = Depends(get_db)):
+    hotspot = db.query(Hotspot).filter(Hotspot.id == hotspot_id).first()
+    if not hotspot:
+        raise HTTPException(status_code=404, detail="Hotspot not found")
+
+    db.delete(hotspot)
+    db.commit()
+    return {"detail": f"Hotspot {hotspot_id} deleted"}
 
 @router.get("/background/{background_id}/hotspots")
 def get_hotspots(background_id: int, db: Session = Depends(get_db)):
@@ -793,12 +820,14 @@ def get_preview_data(preview_id: int, db: Session = Depends(get_db)):
             "image_path": bg.image_path,
             "hotspots": [
                 {
+                    "id": h.id,
                     "x": h.x, 
                     "y": h.y, 
                     "width": h.width, 
                     "height": h.height, 
                     "target_room_id": h.target_room_id,
                     "type": h.type,
+                    "tooltip": h.tooltip,
                     "puzzle_id": h.puzzle_id,
                     "clue_id": h.clue_id,
                     "interaction_id": h.interaction_id,
@@ -848,12 +877,14 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
             "image_path": f"http://localhost:8000/uploads/{bg.image_path.replace('backend/uploads/', '')}",
             "hotspots": [
                 {
+                    "id": h.id,
                     "x": h.x, 
                     "y": h.y, 
                     "width": h.width, 
                     "height": h.height, 
                     "target_room_id": h.target_room_id,
                     "type": h.type,
+                    "tooltip": h.tooltip,
                     "puzzle_id": h.puzzle_id,
                     "clue_id": h.clue_id,
                     "interaction_id": h.interaction_id,

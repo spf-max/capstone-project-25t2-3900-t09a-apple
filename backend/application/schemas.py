@@ -44,7 +44,7 @@ class RoomUpdate(BaseModel):
     description: Optional[str]
     category: Optional[str]
     level: Optional[str]
-    is_active: Optional[bool]
+    is_active: Optional[bool] = True
 
     class Config:
         from_attributes = True
@@ -116,6 +116,7 @@ class HotspotBase(BaseModel):
     width: float
     height: float
     type: str = "interactive"
+    tooltip: Optional[str] = None
     target_room_id: Optional[int] = None
     puzzle_id: Optional[int] = None
     clue_id: Optional[int] = None
@@ -124,11 +125,38 @@ class HotspotBase(BaseModel):
 class HotspotCreate(HotspotBase):
     pass
 
-class HotspotOut(HotspotBase):
+class HotspotUpdate(BaseModel):
+    x: Optional[float]
+    y: Optional[float]
+    width: Optional[float]
+    height: Optional[float]
+    type: Optional[str]
+    tooltip: Optional[str] = None
+    puzzle_id: Optional[int]
+    clue_id: Optional[int]
+    interaction_id: Optional[int]
+    required_puzzles: Optional[int] = None
+    escape_message: Optional[str] = None
+
+class HotspotOut(BaseModel):
     id: int
+    background_id: int
+    x: float
+    y: float
+    width: float
+    height: float
+    type: str
+    tooltip: Optional[str] = None
+    target_room_id: Optional[int] = None
+    puzzle_id: Optional[int] = None
+    clue_id: Optional[int] = None
+    interaction_id: Optional[int] = None
+    required_puzzles: Optional[int] = None
+    escape_message: Optional[str] = ""
 
     class Config:
         orm_mode = True
+
 
 # Schema for puzzle
 class PuzzleBase(BaseModel):

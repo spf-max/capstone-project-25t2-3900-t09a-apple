@@ -82,7 +82,7 @@ class Background(Base):
     scene_name = Column(String, nullable=True)
 
     room = relationship("Room", back_populates="backgrounds")
-    hotspots = relationship("Hotspot", back_populates="background", cascade="all, delete-orphan")
+    hotspots = relationship("Hotspot", back_populates="background", foreign_keys="[Hotspot.background_id]")
 
 class Hotspot(Base):
     __tablename__ = "hotspots"
@@ -93,8 +93,9 @@ class Hotspot(Base):
     y = Column(Float, nullable=False)
     width = Column(Float, nullable=False)
     height = Column(Float, nullable=False)
-    target_room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
+    target_room_id = Column(Integer, ForeignKey("backgrounds.id"), nullable=True)
     type = Column(String, nullable=False, default="interactive")
+    tooltip = Column(String, nullable=True)
     puzzle_id = Column(Integer, ForeignKey("puzzles.id"), nullable=True)
     clue_id = Column(Integer, ForeignKey("clues.id"), nullable=True)
     interaction_id = Column(Integer, ForeignKey("interactions.id"), nullable=True)
@@ -102,8 +103,8 @@ class Hotspot(Base):
     required_puzzles = Column(Integer, nullable=True)
     escape_message = Column(String, nullable=True)
 
-    background = relationship("Background", back_populates="hotspots")
-    target_room = relationship("Room", foreign_keys=[target_room_id])
+    background = relationship("Background", back_populates="hotspots", foreign_keys=[background_id])
+    target_background = relationship("Background", foreign_keys=[target_room_id])
 
 class Puzzle(Base):
     __tablename__ = "puzzles"
