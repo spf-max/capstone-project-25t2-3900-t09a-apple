@@ -182,7 +182,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                   if (matchedPuzzle.type === 'text') frontendType = 'text input';
                   else if (matchedPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
                   else if (matchedPuzzle.type === 'true_false') frontendType = 'true or false';
-                  puzzleData = [{ ...matchedPuzzle, type: frontendType }];
+                  puzzleData = [{ 
+                    ...matchedPuzzle, 
+                    type: frontendType,
+                    image: matchedPuzzle.image_path || matchedPuzzle.image_url || matchedPuzzle.image
+                  }];
                 }
               } else if (!hasTarget && puzzleIndex < puzzles.length) {
                 // Convert backend puzzle type to frontend type for correct modal display
@@ -194,7 +198,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
                 const convertedPuzzle = {
                   ...originalPuzzle,
-                  type: frontendType
+                  type: frontendType,
+                  image: originalPuzzle.image_path || originalPuzzle.image_url || originalPuzzle.image
                 };
 
                 puzzleData = [convertedPuzzle];
@@ -345,7 +350,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
-    console.log('🔥 Hotspot clicked:', { type: hotspot.type, action: hotspot.action, targetScene: hotspot.targetScene, hotspot });
     
     // Set click position from event
     const clickX = event?.clientX || 400;
@@ -370,7 +374,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     switch (hotspot.action) {
       case 'navigate':
       // Use targetScene for preview data, target for sample data  
-      console.log('🔄 Navigation case triggered, calling handleNavigation with:', hotspot.targetScene);
       handleNavigation(hotspot.targetScene);
         break;
       case 'puzzle':
@@ -407,7 +410,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle scene navigation
   const handleNavigation = (targetScene) => {
-    console.log('🚢 Navigation clicked:', { targetScene, session, gameScenes: Object.keys(gameScenes) });
     
     let sceneId;
     if (session?.isPreview && !session?.isDashboardPreview) {
@@ -416,11 +418,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     } else {
       sceneId = targetScene;
     }
-    
-    console.log('🎯 Computed sceneId:', sceneId, 'Available scenes:', Object.keys(gameScenes));
   
     if (gameScenes[sceneId]) {
-      console.log('✅ Scene found, navigating to:', sceneId);
       setIsTransitioning(true);
       setIsLoading(true);
       setTimeout(() => {
@@ -448,6 +447,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       if (hotspot.puzzles && hotspot.puzzles.length > 0) {
         // Use the first puzzle from the hotspot
         const puzzle = hotspot.puzzles[0];
+        
         // Convert backend type to frontend type format
         let frontendType = puzzle.type;
         if (puzzle.type === 'text') frontendType = 'text input';
@@ -474,7 +474,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         puzzleData = {
           ...puzzle,
           type: frontendType,
-          image: puzzle.image_path,
+          image: puzzle.image_path || puzzle.image_url || puzzle.image,
           options: fixedOptions
         };
       } else {
@@ -499,6 +499,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           puzzleData = {
             ...puzzleData,
             type: frontendType,
+            image: puzzleData.image_path || puzzleData.image_url || puzzleData.image,
             options: fixedOptions
           };
         } catch (apiError) {

@@ -242,7 +242,8 @@ const GameEditorPage = () => {
                 type: backendType,
                 question: puzzle.question,
                 answer: puzzle.answer,
-                options: formattedOptions
+                options: formattedOptions,
+                image_path: puzzle.image?.url || puzzle.image_path || puzzle.image_url || null
               });
               puzzleIdMapping[puzzle.id] = createdPuzzle.id;
             }
