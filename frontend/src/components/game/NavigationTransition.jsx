@@ -87,15 +87,24 @@ export const SceneTransition = ({
   );
 };
 
-// Loading transition component
-export const LoadingTransition = ({ isLoading, children }) => {
+export const LoadingTransition = ({ 
+  isLoading, 
+  children, 
+  loadingText = 'Unlocking the next mystery...'
+}) => {
   return (
     <div className={`loading-transition ${isLoading ? 'loading' : 'loaded'}`}>
       {isLoading && (
-        <div className="loading-overlay">
-          <div className="loading-content">
-            <div className="loading-spinner-advanced"></div>
-            <p>Loading next scene...</p>
+        <div className="loading-overlay orwellian-overlay">
+          <div className="orwellian-loader-container">
+            <div className="orwellian-loader-eye">
+              <div className="orwellian-loader-pupil"></div>
+              <div className="orwellian-loader-eyelid"></div>
+            </div>
+            <div className="orwellian-loader-spotlight"></div>
+            <div className="orwellian-loader-text">{loadingText.toUpperCase()}</div>
+            <div className="orwellian-loader-scan-lines"></div>
+            <div className="orwellian-loader-tv-effect"></div>
           </div>
         </div>
       )}

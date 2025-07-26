@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react';
 import GameInterface from './GameInterface';
 import api from '../../utils/api';
 import './Game.css';
+import { PacmanLoader } from "react-spinners";
 
 const Game = () => {
   const [session, setSession] = useState(null);
@@ -19,7 +20,7 @@ const Game = () => {
       const roomId = urlParams.get('room');
       const studentName = urlParams.get('name');
       const isPreview = urlParams.get('preview') === 'true';
-      
+
       try {
         if (isPreview && roomId) {
           // Dashboard preview mode - fetch actual game data
@@ -60,7 +61,7 @@ const Game = () => {
             scenes: gameData.scenes,
             puzzles: gameData.puzzles
           });
-          
+
           const sessionData = {
             roomCode: gameData.room_code || roomId,
             studentName: decodeURIComponent(studentName),
@@ -79,7 +80,7 @@ const Game = () => {
         setIsLoading(false);
       }
     };
-    
+
     fetchGameData();
   }, []);
 
@@ -97,19 +98,20 @@ const Game = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        background: '#0f0f0f',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
       }}>
-        <div style={{ textAlign: 'center', color: 'white' }}>
-          <div className="game-loading-spinner" style={{
-            width: '40px',
-            height: '40px',
-            border: '4px solid rgba(255, 255, 255, 0.3)',
-            borderTop: '4px solid white',
-            borderRadius: '50%',
-            margin: '0 auto 16px'
-          }}></div>
-          <p>Loading game...</p>
+        <div style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <PacmanLoader color="#AD1212" size={40} />
+          </div>
+          <p style={{ marginTop: '25px', color: '#FFFFFF', fontSize: '25px' }}>Getting things ready for you</p>
         </div>
       </div>
     );
@@ -158,7 +160,7 @@ const Game = () => {
   // Show game interface
   return (
     <div style={{ height: '100vh' }}>
-      <GameInterface 
+      <GameInterface
         session={session}
         onLeaveRoom={handleLeaveGame}
       />
