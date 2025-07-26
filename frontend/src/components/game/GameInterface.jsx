@@ -750,14 +750,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Get time limit from game data
   useEffect(() => {
 
-    if (session?.gameData?.timeLimit) {
-      setTimeLimit(session.gameData.timeLimit);
+    if (session?.gameData?.time_limit) {
+      setTimeLimit(session.gameData.time_limit);
     } else if (session?.isDashboardPreview) {
       // For dashboard preview, try to get from pendingGameData
       const pendingData = localStorage.getItem('pendingGameData');
       if (pendingData) {
         const gameData = JSON.parse(pendingData);
-        setTimeLimit(gameData.timeLimit || 30);
+        setTimeLimit(gameData.time_limit || 30);
       } else {
         setTimeLimit(30);
       }
