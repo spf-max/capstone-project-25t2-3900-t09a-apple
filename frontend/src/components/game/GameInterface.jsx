@@ -229,8 +229,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 targetScene: targetScene,
                 puzzles: puzzleData,
                 clue_id: h.clue_id,
-                requiredPuzzles: h.required_puzzles,
-                escapeMessage: h.escape_message,
+                required_puzzles: h.required_puzzles,
+                escape_message: h.escape_message,
                 interaction: interactionData
               };
               return hotspotResult;
@@ -548,8 +548,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     // Find escape hotspot to get required puzzle count
     for (const scene of scenes) {
       const escapeHotspot = scene.hotspots?.find(h => h.type === 'escape');
-      if (escapeHotspot && escapeHotspot.requiredPuzzles) {
-        totalRequiredPuzzles = escapeHotspot.requiredPuzzles;
+      if (escapeHotspot && escapeHotspot.required_puzzles) {
+        totalRequiredPuzzles = escapeHotspot.required_puzzles;
         break;
       }
     }
@@ -679,25 +679,25 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Handle escape attempt
   const handleEscape = (hotspot) => {
     // Get required puzzles count from hotspot configuration
-    const requiredPuzzles = hotspot.requiredPuzzles || 4; // Default to all 4 puzzles in the game
+    const required_puzzles = hotspot.required_puzzles || 4; // Default to all 4 puzzles in the game
     const solvedCount = solvedPuzzles.length;
-    const escapeMessage = hotspot.escapeMessage || 'Congratulations! You have escaped!';
+    const escape_message = hotspot.escape_message || 'Congratulations! You have escaped!';
 
-    if (solvedCount >= requiredPuzzles) {
+    if (solvedCount >= required_puzzles) {
       // Store escape data for the modal
       setCurrentEscapeData({
-        message: escapeMessage,
-        requiredPuzzles: requiredPuzzles,
+        message: escape_message,
+        required_puzzles: required_puzzles,
         solvedCount: solvedCount
       });
       setShowEscapeModal(true);
     } else {
       // Not enough puzzles solved
-      const remaining = requiredPuzzles - solvedCount;
+      const remaining = required_puzzles - solvedCount;
       setModalContent({
         type: 'escape_denied',
         title: '🚪 Exit Locked',
-        content: `The exit requires you to solve ${requiredPuzzles} puzzle${requiredPuzzles > 1 ? 's' : ''} to unlock.\n\nProgress: ${solvedCount}/${requiredPuzzles} puzzles solved\n\nYou need to solve ${remaining} more puzzle${remaining > 1 ? 's' : ''} to escape.`,
+        content: `The exit requires you to solve ${required_puzzles} puzzle${required_puzzles > 1 ? 's' : ''} to unlock.\n\nProgress: ${solvedCount}/${required_puzzles} puzzles solved\n\nYou need to solve ${remaining} more puzzle${remaining > 1 ? 's' : ''} to escape.`,
         hotspot: hotspot
       });
       setShowModal(true);
@@ -1045,7 +1045,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                   <div className="stat-item">
                     <span className="stat-label">Puzzles Solved:</span>
                     <span className="stat-value">
-                      {currentEscapeData?.solvedCount || solvedPuzzles.length}/{currentEscapeData?.requiredPuzzles || solvedPuzzles.length}
+                      {currentEscapeData?.solvedCount || solvedPuzzles.length}/{currentEscapeData?.required_puzzles || solvedPuzzles.length}
                     </span>
                   </div>
                   <div className="stat-item">
@@ -1054,7 +1054,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                   </div>
                   <div className="stat-item">
                     <span className="stat-label">Progress:</span>
-                    <span className="stat-value">{Math.round((solvedPuzzles.length / (currentEscapeData?.requiredPuzzles || solvedPuzzles.length)) * 100)}%</span>
+                    <span className="stat-value">{Math.round((solvedPuzzles.length / (currentEscapeData?.required_puzzles || solvedPuzzles.length)) * 100)}%</span>
                   </div>
                 </div>
               </div>
