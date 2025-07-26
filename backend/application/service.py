@@ -1,5 +1,8 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from backend.database.database import Room
+from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
+from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
 from backend.persistence.repository import create_game_template, get_templates_by_user, get_template_by_id
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, GameTemplateCreate
 from backend.database.database import Room, TemplateBackground, TemplateHotspot, TemplatePuzzle, GameTemplate, Background, Hotspot, Puzzle
@@ -130,8 +133,8 @@ class RoomService:
     def __init__(self, room_repo: RoomRepository):
         self.room_repo = room_repo
 
-    def create_room(self, name: str, description: str, category: str, level: str, creator_id: int, is_active: bool = True):
-        return self.room_repo.create_room(name, description, category, level, creator_id, is_active)
+    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True):
+        return self.room_repo.create_room(name, description, time_limit, category, level, creator_id, is_active)
 
     def generate_share_code(self, room_id: int, creator_id: int) -> dict:
         room = self.room_repo.db.query(Room).filter(
@@ -379,6 +382,3 @@ class TaskService:
     def create_task(self, task_data: TaskCreate) -> TaskResponse:
         task = self.repo.create_task(task_data)
         return TaskResponse.from_orm(task)
-
-
-

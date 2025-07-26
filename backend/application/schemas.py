@@ -18,6 +18,7 @@ class UserResponse(BaseModel):
 class RoomCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    time_limit: int = 0 
     category: str
     level: str
     is_active: Optional[bool] = True
@@ -26,6 +27,7 @@ class RoomResponse(BaseModel):
     id: int
     name: str
     description: Optional[str]
+    time_limit: int 
     category: str
     level: str
     is_active: bool
@@ -42,7 +44,7 @@ class RoomUpdate(BaseModel):
     description: Optional[str]
     category: Optional[str]
     level: Optional[str]
-    is_active: Optional[bool]
+    is_active: Optional[bool] = True
 
     class Config:
         from_attributes = True
@@ -114,17 +116,49 @@ class HotspotBase(BaseModel):
     width: float
     height: float
     type: str = "interactive"
+    tooltip: Optional[str] = None
     target_room_id: Optional[int] = None
-    puzzle_id: Optional[int] = None 
+    puzzle_id: Optional[int] = None
+    clue_id: Optional[int] = None
+    interaction_id: Optional[int] = None
+    required_puzzles: Optional[int] = None
+    escape_message: Optional[str] = None
 
 class HotspotCreate(HotspotBase):
     pass
 
-class HotspotOut(HotspotBase):
+class HotspotUpdate(BaseModel):
+    x: Optional[float]
+    y: Optional[float]
+    width: Optional[float]
+    height: Optional[float]
+    type: Optional[str]
+    tooltip: Optional[str] = None
+    puzzle_id: Optional[int]
+    clue_id: Optional[int]
+    interaction_id: Optional[int]
+    required_puzzles: Optional[int] = None
+    escape_message: Optional[str] = None
+
+class HotspotOut(BaseModel):
     id: int
+    background_id: int
+    x: float
+    y: float
+    width: float
+    height: float
+    type: str
+    tooltip: Optional[str] = None
+    target_room_id: Optional[int] = None
+    puzzle_id: Optional[int] = None
+    clue_id: Optional[int] = None
+    interaction_id: Optional[int] = None
+    required_puzzles: Optional[int] = None
+    escape_message: Optional[str] = None
 
     class Config:
         orm_mode = True
+
 
 # Schema for puzzle
 class PuzzleBase(BaseModel):
@@ -152,6 +186,48 @@ class PuzzleOut(PuzzleBase):
 
     class Config:
         from_attributes = True
+
+# Schema for clue
+class ClueBase(BaseModel):
+    clue_text: str
+    image_url: Optional[str] = None
+    unlock_time: int
+
+class ClueCreate(ClueBase):
+    room_id: int
+
+class ClueUpdate(BaseModel):
+    clue_text: Optional[str] = None
+    image_url: Optional[str] = None
+    unlock_time: Optional[int] = None
+
+class ClueOut(ClueBase):
+    id: int
+    room_id: int
+
+    class Config:
+        orm_mode = True                
+
+# Schema for interaction
+class InteractionBase(BaseModel):
+    title: str
+    interaction_text: str
+    image_url: Optional[str] = None
+
+class InteractionCreate(InteractionBase):
+    room_id: int
+
+class InteractionUpdate(BaseModel):
+    title: Optional[str] = None
+    interaction_text: Optional[str] = None
+    image_url: Optional[str] = None
+
+class InteractionOut(InteractionBase):
+    id: int
+    room_id: int
+
+    class Config:
+        orm_mode = True        
 
 class PasswordResetRequest(BaseModel):
     email: EmailStr
