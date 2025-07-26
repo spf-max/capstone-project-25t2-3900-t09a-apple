@@ -364,7 +364,6 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
     if (hotspot && /^\d+$/.test(hotspot.id.toString())) {
       try {
         await api.deleteHotspot(hotspot.id);
-        console.log(`Hotspot ${hotspot.id} deleted from backend.`);
       } catch (error) {
         console.error('Failed to delete hotspot from backend:', error);
       }
