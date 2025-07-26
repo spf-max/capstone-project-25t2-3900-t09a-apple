@@ -41,11 +41,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [attemptCount, setAttemptCount] = useState({});
 
   const [showClueModal, setShowClueModal] = useState(false);
-  const [clueContent, setClueContent] = useState({ content: "" });
+  const [clueContent, setClueContent] = useState({ content: "", image: null });
   const [elapsedTime, setElapsedTime] = useState(0);
-  const [clueUnlockTime, setClueUnlockTime] = useState(120);
+  const [clueUnlockTime, setClueUnlockTime] = useState(0);
 
-  const [interaction, setInteraction] = useState({ title: '', content: '' });
+  const [interaction, setInteraction] = useState({ title: '', content: '', image: null });
   const [showInteractionModal, setShowInteractionModal] = useState(false);
 
   // Visual feedback state
@@ -55,17 +55,17 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Control states
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  
+
   // Timer states
-  const [timeLimit, setTimeLimit] = useState(30); // Default 30 minutes
+  const [timeLimit, setTimeLimit] = useState(session.gameData.time_limit);
   const [isGamePaused, setIsGamePaused] = useState(false);
   const [timerWarnings, setTimerWarnings] = useState([]);
   const [isGameEnded, setIsGameEnded] = useState(false);
-  
+
   // Development mode state - disabled
   // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
   // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
-  
+
   // Helper function to assign random hotspot types for visual variety
   const getRandomHotspotType = (index) => {
     const types = ['interactive', 'clue', 'puzzle', 'navigation', 'escape'];
@@ -76,28 +76,28 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const removeDuplicateHotspots = (hotspots) => {
     const deduplicatedHotspots = [];
     const threshold = 5; // 5% tolerance for position differences
-    
+
     hotspots.forEach((hotspot, index) => {
       const isDuplicate = deduplicatedHotspots.some(existing => {
         const xDiff = Math.abs(existing.x - hotspot.x);
         const yDiff = Math.abs(existing.y - hotspot.y);
         const widthDiff = Math.abs(existing.width - hotspot.width);
         const heightDiff = Math.abs(existing.height - hotspot.height);
-        
+
         // Check if positions and sizes are very similar (within threshold)
-        return xDiff <= threshold && 
-               yDiff <= threshold && 
-               widthDiff <= threshold && 
-               heightDiff <= threshold &&
-               existing.type === hotspot.type;
+        return xDiff <= threshold &&
+          yDiff <= threshold &&
+          widthDiff <= threshold &&
+          heightDiff <= threshold &&
+          existing.type === hotspot.type;
       });
-      
+
       if (!isDuplicate) {
         deduplicatedHotspots.push(hotspot);
       } else {
       }
     });
-    
+
     return deduplicatedHotspots;
   };
 
@@ -106,46 +106,46 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     // Check if we have game data from the API (both preview and regular mode)
     if (session?.gameData?.scenes) {
       const { scenes } = session.gameData;
-      
+
       // If we have scenes, convert API scenes to game interface format
       if (scenes.length > 0) {
         const gameScenes = {};
-        
+
         // Create a mapping from background_id to scene index
         const backgroundIdToIndex = {};
         scenes.forEach((scene, index) => {
           backgroundIdToIndex[scene.background_id] = index;
         });
-        
+
         // Get available puzzles from the game data
         const puzzles = session.gameData.puzzles || [];
         let puzzleIndex = 0;
-        
+
         scenes.forEach((scene, index) => {
-          
+
           // Remove duplicate/overlapping hotspots
           const originalHotspots = scene.hotspots || [];
           const deduplicatedHotspots = removeDuplicateHotspots(originalHotspots);
-          
+
           if (originalHotspots.length !== deduplicatedHotspots.length) {
           }
-          
+
           // Use the image path from the API, with fallback for legacy blob URLs
           let imageUrl = scene.image_path;
-          
+
           // Only fallback to default images if the URL is a blob URL (legacy data)
           if (imageUrl.startsWith('blob:')) {
             console.warn('🚨 Legacy blob URL detected, using default:', imageUrl);
             imageUrl = index === 0 ? '/images/escape-room/Lab1.png' : '/images/escape-room/Lab2.png';
           }
-          
+
           gameScenes[index] = {
             id: index.toString(),
             name: scene.scene || `Scene ${index + 1}`,
             image: imageUrl,
             hotspots: deduplicatedHotspots.map((h, hIndex) => {
               const hasTarget = (h.target_room_id !== null && h.target_room_id !== undefined);
-              
+
               // Determine action based on hotspot type
               let action;
               if (h.type === 'escape') {
@@ -159,23 +159,22 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               } else {
                 action = 'interact';
               }
-              
+
               // Map target_room_id to the correct scene index
               let targetScene = undefined;
               if (hasTarget) {
                 // target_room_id now contains the background_id of the target scene
                 const targetIndex = scenes.findIndex(s => s.background_id === h.target_room_id);
-                
+
                 if (targetIndex !== -1) {
                   targetScene = String(targetIndex);
                 } else {
                   console.warn('Target background not found for hotspot:', h.target_room_id, 'Available backgrounds:', scenes.map(s => s.background_id));
                 }
               }
-              
+
               // Assign puzzle to interactive hotspots if available
               let puzzleData = [];
-              // 新增：根据puzzle_id自动分配puzzle
               if (h.puzzle_id && puzzles.length > 0) {
                 const matchedPuzzle = puzzles.find(p => String(p.id) === String(h.puzzle_id));
                 if (matchedPuzzle) {
@@ -192,17 +191,17 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 if (originalPuzzle.type === 'text') frontendType = 'text input';
                 else if (originalPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
                 else if (originalPuzzle.type === 'true_false') frontendType = 'true or false';
-                
+
                 const convertedPuzzle = {
                   ...originalPuzzle,
                   type: frontendType
                 };
-                
+
                 puzzleData = [convertedPuzzle];
                 puzzleIndex++;
               } else {
               }
-              
+
               // Set default tooltip based on type
               let defaultTooltip = 'Click to interact';
               if (h.type === 'escape') {
@@ -214,7 +213,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               } else if (h.type === 'clue') {
                 defaultTooltip = 'Examine clue';
               }
-              
+
+              const interactionData = session.gameData.interactions?.find(i => String(i.id) === String(h.interaction_id)) || null;
               const hotspotResult = {
                 id: `hotspot_${scene.background_id}_${hIndex}`,
                 x: h.x,
@@ -226,26 +226,26 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 action: action,
                 targetScene: targetScene,
                 puzzles: puzzleData,
+                clue_id: h.clue_id,
                 requiredPuzzles: h.required_puzzles,
-                escapeMessage: h.escape_message
+                escapeMessage: h.escape_message,
+                interaction: interactionData
               };
-              
-              
               return hotspotResult;
             }) || []
           };
         });
-        
+
         return gameScenes;
       }
       // If scenes array is empty, fall through to default scenes
     } else if (session?.isPreview && session?.gameData) {
       // Game Editor preview mode - old format
       const { backgrounds, backgroundNames, hotspotsByBg } = session.gameData;
-      
+
       if (backgrounds && backgrounds.length > 0) {
         const scenes = {};
-        
+
         backgrounds.forEach((bgUrl, index) => {
           scenes[index] = {
             id: index.toString(),
@@ -259,7 +259,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       }
       // If no backgrounds, fall through to default scenes
     }
-
     // Default sample scenes for non-preview mode
     return {
       0: {
@@ -317,53 +316,31 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
-
+    
     // Set click position from event
     const clickX = event?.clientX || 400;
     const clickY = event?.clientY || 300;
     setClickPosition({ x: clickX, y: clickY });
-
+  
     // Add visual feedback
-    const effectId = Date.now();
+    const effectId = `${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
     setActiveEffects(prev => [...prev, {
       id: effectId,
       type: 'ripple',
       position: clickPosition,
       color: getHotspotColor(hotspot.type)
     }]);
-
+  
     // Remove effect after animation
     setTimeout(() => {
       setActiveEffects(prev => prev.filter(effect => effect.id !== effectId));
     }, 1000);
-
-    // First check if hotspot has puzzle data, regardless of action
-    if (hotspot.puzzles && hotspot.puzzles.length > 0) {
-      handlePuzzle(hotspot);
-      return;
-    } else {
-      
-      // If this hotspot doesn't have a puzzle, but it's marked as a puzzle type,
-      // check if there are any available puzzles in the current scene
-      if (hotspot.type === 'puzzle') {
-        const currentSceneData = getCurrentScene();
-        
-        const puzzleHotspot = currentSceneData?.hotspots?.find(h => h.puzzles && h.puzzles.length > 0);
-        
-        if (puzzleHotspot) {
-          handlePuzzle(puzzleHotspot);
-          return;
-        } else {
-        }
-      }
-      
-    }
-
+  
+    // Use hotspot.action to determine which modal to show
     switch (hotspot.action) {
       case 'navigate':
-        // Use targetScene for preview data, target for sample data
-        const targetSceneId = hotspot.targetScene || hotspot.target;
-        handleNavigation(targetSceneId);
+      // Use targetScene for preview data, target for sample data  
+      handleNavigation(hotspot.targetScene);
         break;
       case 'puzzle':
         handlePuzzle(hotspot);
@@ -378,14 +355,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         handleEscape(hotspot);
         break;
       default:
-        // If no specific action but it's an interactive hotspot, show interaction
-        if (hotspot.type === 'interactive') {
+      // If no specific action but it's an interactive hotspot, show interaction  
+      if (hotspot.type === 'interactive') {
           handleInteraction(hotspot);
         }
         break;
     }
   };
-
+  
   // Get color for hotspot type
   const getHotspotColor = (type) => {
     const colors = {
@@ -399,43 +376,37 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle scene navigation
   const handleNavigation = (targetScene) => {
-
     let sceneId;
     if (session?.isPreview && !session?.isDashboardPreview) {
-      // Game Editor preview mode - use numeric indices
-      sceneId = typeof targetScene === 'string' ? parseInt(targetScene) : targetScene;
+      sceneId = Number(targetScene);
     } else {
-      // Regular game mode or Dashboard preview mode - use original format
       sceneId = targetScene;
     }
-
-
+  
     if (gameScenes[sceneId]) {
       setIsTransitioning(true);
       setIsLoading(true);
-
-      // Simulate loading time
       setTimeout(() => {
         setCurrentScene(sceneId);
         setIsLoading(false);
         setIsTransitioning(false);
-      }, 1500);
+      }, 1000);
     } else {
       console.error('Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
     }
   };
-
+    
   // Handle puzzle interactions
   const handlePuzzle = async (hotspot) => {
-    
+
     if (solvedPuzzles.includes(hotspot.id)) {
       addFloatingText('✨Solved✨');
       return;
     }
-  
+
     try {
       let puzzleData = null;
-      
+
       // Check if hotspot has embedded puzzle data (from game editor)
       if (hotspot.puzzles && hotspot.puzzles.length > 0) {
         // Use the first puzzle from the hotspot
@@ -462,7 +433,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             }));
           }
         }
-        
+
         puzzleData = {
           ...puzzle,
           type: frontendType,
@@ -487,7 +458,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               value: opt.text // Use text as value for consistency
             }));
           }
-          
+
           puzzleData = {
             ...puzzleData,
             type: frontendType,
@@ -499,13 +470,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           return;
         }
       }
-      
+
       if (!puzzleData) {
         console.error('No puzzle data available');
         addFloatingText("No puzzle available");
         return;
       }
-      
+
       const attempts = attemptCount[hotspot.id] || 0;
 
       setCurrentPuzzle({
@@ -514,10 +485,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         hotspot: hotspot,
         attemptCount: attempts
       });
-  
+
       // Handle different puzzle types and their naming conventions
       const puzzleType = puzzleData.type;
-      
+
       if (puzzleType === 'true_false' || puzzleType === 'true or false') {
         setShowTOFModal(true);
       } else if (puzzleType === 'multiple_choice' || puzzleType === 'multiple choice') {
@@ -539,7 +510,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     // Get escape hotspot from current game scenes to determine required puzzles
     const scenes = Object.values(gameScenes);
     let totalRequiredPuzzles = 4; // default fallback
-    
+
     // Find escape hotspot to get required puzzle count
     for (const scene of scenes) {
       const escapeHotspot = scene.hotspots?.find(h => h.type === 'escape');
@@ -548,7 +519,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         break;
       }
     }
-    
+
     // Calculate progress based on puzzles solved vs required
     const progress = Math.min(100, Math.round((currentSolvedPuzzles.length / totalRequiredPuzzles) * 100));
     setGameProgress(progress);
@@ -562,7 +533,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       if (!solvedPuzzles.includes(result.puzzle.hotspotId)) {
         const newSolvedPuzzles = [...solvedPuzzles, result.puzzle.hotspotId];
         setSolvedPuzzles(newSolvedPuzzles);
-        
+
         // Update progress based on puzzle completion
         updateGameProgress(newSolvedPuzzles);
 
@@ -578,38 +549,74 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle clue discoveries
   const handleClue = (hotspot) => {
-    if (elapsedTime < clueUnlockTime) {
-      addFloatingText(`Clue unlocks in ${Math.ceil((clueUnlockTime - elapsedTime) / 60)} mins`);
+    if (hotspot.clues && hotspot.clues.length > 0) {
+      const clue = hotspot.clues[0];
+      const unlockTimeInSeconds = clue.unlock_time * 60;
+      if (elapsedTime < unlockTimeInSeconds) {
+        const remaining = unlockTimeInSeconds - elapsedTime;
+        const display = remaining >= 60
+          ? `${Math.ceil(remaining / 60)} mins`
+          : `${remaining} seconds`;
+        addFloatingText(`Clue unlocks in ${display}`);
+        return;
+      }
+      setClueContent({
+        content: clue.clue_text || clue.content || 'No clue text available',
+        image: clue.image_url || clue.image || null
+      });
+      setShowClueModal(true);
       return;
     }
-    // Show clue modal based on hotspot ID
-    const clueContent = getClueContent(hotspot.id);
-    setClueContent(clueContent);
-    setShowClueModal(true);
-
-    // Only add to discoveredClues if this is actually a clue-type hotspot
-    if (hotspot.type === 'clue' && !discoveredClues.includes(hotspot.id)) {
-      setDiscoveredClues(prev => [...prev, hotspot.id]);
-      // Clues give a small bonus to progress (5%) but don't affect main puzzle-based progress
-      setGameProgress(prev => Math.min(100, prev + 5));
+  
+    const clues = session?.gameData?.clues || [];
+    try {
+      if (!hotspot.clue_id) {
+        addFloatingText("No clue linked to this hotspot");
+        return;
+      }
+  
+      const clue = clues.find(c => c.id === hotspot.clue_id);
+      if (!clue) {
+        addFloatingText("Clue not found");
+        return;
+      }
+  
+      const unlockTimeInSeconds = clue.unlock_time * 60;
+      if (elapsedTime < unlockTimeInSeconds) {
+        const remaining = unlockTimeInSeconds - elapsedTime;
+        const display = remaining >= 60
+          ? `${Math.ceil(remaining / 60)} mins`
+          : `${remaining} seconds`;
+        addFloatingText(`Clue unlocks in ${display}`);
+        return;
+      }
+  
+      setClueContent({
+        content: clue.clue_text || 'No clue text available',
+        image: clue.image_url || null
+      });
+      setShowClueModal(true);
+    } catch (error) {
+      console.error("Failed to load clue:", error);
+      addFloatingText("Failed to load clue");
     }
   };
-
+  
+  
   // Handle general interactions
-  const handleInteraction = (hotspot) => {
-    // Show interaction modal based on hotspot ID
-    const interactionContent = getInteractionContent(hotspot.id);
-    setInteraction({
-      title: interactionContent.title,
-      content: interactionContent.content,
-      image: interactionContent.image
-    });
-    setShowInteractionModal(true);
-
-    // Small progress bonus for interactions (2%)
-    setGameProgress(prev => Math.min(100, prev + 2));
+  const handleInteraction = async(hotspot) => {
+    if (hotspot.interaction) {
+      setInteraction({
+        title: hotspot.interaction.title,
+        content: hotspot.interaction.interaction_text,
+        image: hotspot.interaction.image_url
+      });
+      setShowInteractionModal(true);
+    } else {
+      addFloatingText("No interaction content");
+    }
   };
-
+  
   // Add floating text effect
   const addFloatingText = (text, type) => {
     const effectId = Date.now();
@@ -641,7 +648,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     const requiredPuzzles = hotspot.requiredPuzzles || 4; // Default to all 4 puzzles in the game
     const solvedCount = solvedPuzzles.length;
     const escapeMessage = hotspot.escapeMessage || 'Congratulations! You have escaped!';
-    
+
     if (solvedCount >= requiredPuzzles) {
       // Store escape data for the modal
       setCurrentEscapeData({
@@ -715,7 +722,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handleTimeUp = () => {
     setIsGameEnded(true);
     setIsGamePaused(true);
-    
+
     // Show time up modal
     setModalContent({
       type: 'timeUp',
@@ -732,7 +739,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       message,
       type
     };
-    
+
     setTimerWarnings(prev => [...prev, warning]);
   };
 
@@ -742,15 +749,15 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Get time limit from game data
   useEffect(() => {
-    
-    if (session?.gameData?.timeLimit) {
-      setTimeLimit(session.gameData.timeLimit);
+
+    if (session?.gameData?.time_limit) {
+      setTimeLimit(session.gameData.time_limit);
     } else if (session?.isDashboardPreview) {
       // For dashboard preview, try to get from pendingGameData
       const pendingData = localStorage.getItem('pendingGameData');
       if (pendingData) {
         const gameData = JSON.parse(pendingData);
-        setTimeLimit(gameData.timeLimit || 30);
+        setTimeLimit(gameData.time_limit || 30);
       } else {
         setTimeLimit(30);
       }
@@ -759,58 +766,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       setTimeLimit(30);
     }
   }, [session]);
-    
-  // Get clue content based on hotspot ID
-  const getClueContent = (hotspotId) => {
-    const clues = {
-      // Lab1 clues
-      hotspot_1751508460183: {
-        content: 'A tall bookshelf filled with old scientific journals and research papers. As you examine the books, you notice a particular journal is slightly pulled out.\n\nOpening it, you find a handwritten note:\n\n"The old coffer holds secrets from 1953 - the year this laboratory was founded."\n"The modern lock responds to the current time - check the clock for hints."\n\nSome numbers are circled: 1, 9, 5, 3',
-        image: clueImage
-      },
-      // Lab2 clues
-      hotspot_1751509210962: {
-        content: 'A detailed poster showing the laboratory\'s research timeline and achievements:\n\n"PROJECT GENESIS - TIMELINE"\n1953: Laboratory establishment\n1967: First breakthrough\n1982: Major discovery\n2001: Final protocol\n\nAt the bottom: "Security codes based on milestone years. Advanced lock: 1982, Document safe: 2001"'
-      },
-      hotspot_1751509222410: {
-        content: 'A thick research manual titled "Laboratory Security Protocols". Flipping through the pages, you find important information:\n\n"Emergency procedures require all security systems to be disengaged before escape protocols can be activated."\n\n"Biometric locks respond to milestone year codes."\n"Document safes use reverse chronological sequences."\n\nA bookmark points to: "Escape route activation: ALL LOCKS MUST BE OPENED"'
-      }
-    };
-
-    return clues[hotspotId] || {
-      content: 'There\'s some interesting information here, but careful observation is needed to understand its meaning.'
-    };
-  };
-
-  // Get interaction content based on hotspot ID
-  const getInteractionContent = (hotspotId) => {
-    const interactions = {
-      // Lab1 interactions
-      hotspot_1751508537995: {
-        title: '🩸 Blood Stains',
-        content: 'Dark red stains on the floor, now dried and old. They seem to tell a story of some past incident in this laboratory.\n\nExamining them closer, you notice they lead toward the coffer area. Whatever happened here might be connected to the secrets hidden in this room.\n\nThe stains appear to be several years old, possibly from the same time period as the laboratory\'s founding.',
-        image: clueImage
-      },
-      hotspot_1751508569646: {
-        title: '🕐 Laboratory Clock',
-        content: 'An old mechanical clock mounted on the wall. The time shows 12:47.\n\nInterestingly, the clock seems to have stopped at this exact time. There are some scratches around the clock face, and you notice the numbers 1, 2, 4, 7 are slightly more worn than the others.\n\nA small note attached reads: "Time stands still at the moment of discovery."'
-      },
-      hotspot_1751508586437: {
-        title: '⚗️ Experimental Instruments',
-        content: 'A collection of vintage scientific instruments including beakers, test tubes, and measuring devices. Most appear to be from the 1950s era.\n\nThe instruments are well-maintained despite their age. Some have residue from old experiments, suggesting they were used for important research.\n\nA small tag reads: "Property of Dr. Watson - Est. 1953"'
-      },
-      // Lab2 interactions
-      hotspot_1751509285379: {
-        title: '💻 Main Laboratory Computer',
-        content: 'The central computer system for the entire laboratory. Multiple monitors display various systems:\n\nSecurity Status: ACTIVE\nEscape Protocol: LOCKED\nSystems Online: 4/6\n\nA warning message flashes: "All security locks must be disengaged before emergency protocols can be activated."\n\nThe system shows that 2 security locks are still engaged.'
-      }
-    };
-
-    return interactions[hotspotId] || {
-      title: '🔍 Item Inspection',
-      content: 'Carefully examined this item and found some interesting details, but more information is needed to fully understand it.'
-    };
-  };
 
   // Get current scene data
   const getCurrentScene = () => gameScenes[currentScene];
@@ -819,14 +774,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const updateHotspots = (sceneHotspots) => {
     return sceneHotspots.map(hotspot => ({
       ...hotspot,
-      discovered: hotspot.type === 'puzzle' 
+      discovered: hotspot.type === 'puzzle'
         ? solvedPuzzles.includes(hotspot.id)  // For puzzles, check if solved
         : discoveredClues.includes(hotspot.id)  // For clues, check if discovered
     }));
   };
 
   const scene = getCurrentScene();
-  
+
   // Add defensive check for undefined scene
   if (!scene) {
     return (
@@ -851,7 +806,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       </div>
     );
   }
-  
+
   return (
     <GameViewport
       aspectRatio="16:9"
@@ -892,7 +847,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             <div className="clues-counter">
               <span>{discoveredClues.length} clues found</span>
             </div>
-            
+
             <GameTimer
               timeLimitMinutes={timeLimit}
               onTimeUp={handleTimeUp}
@@ -1092,7 +1047,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       )}
 
       {/* Development Tools - Disabled */}
-      
+
       {/* Timer Warnings */}
       {timerWarnings.map(warning => (
         <TimerWarning

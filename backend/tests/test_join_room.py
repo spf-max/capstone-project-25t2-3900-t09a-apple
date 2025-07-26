@@ -30,7 +30,8 @@ def test_join_room_success():
             "name": "Test Room",
             "description": "Test Description",
             "category": "Math",
-            "level": "Easy"
+            "level": "Easy",
+            "time_limit": 60
         }
     )
     assert response.status_code == 200
@@ -109,7 +110,8 @@ def test_join_room_already_joined():
             "name": "Test Room 2",
             "description": "Test Description",
             "category": "Science",
-            "level": "Medium"
+            "level": "Medium",
+            "time_limit": 60
         }
     )
     assert response.status_code == 200
@@ -156,6 +158,7 @@ def test_join_room_inactive_room():
             "description": "Test Description",
             "category": "History",
             "level": "Hard",
+            "time_limit": 60,
             "is_active": False
         }
     )
@@ -194,7 +197,8 @@ def test_generate_share_code():
             "name": "Share Test Room",
             "description": "Test Description",
             "category": "Math",
-            "level": "Easy"
+            "level": "Easy",
+            "time_limit": 60
         }
     )
     assert response.status_code == 200
@@ -227,7 +231,8 @@ def test_get_share_code():
             "name": "Get Code Test Room",
             "description": "Test Description",
             "category": "Science",
-            "level": "Medium"
+            "level": "Medium",
+            "time_limit": 60
         }
     )
     assert response.status_code == 200
@@ -272,7 +277,8 @@ def test_unauthorized_share_code():
             "name": "Private Room",
             "description": "Test Description",
             "category": "Math",
-            "level": "Easy"
+            "level": "Easy",
+            "time_limit": 60
         }
     )
     room_id = response.json()["id"]

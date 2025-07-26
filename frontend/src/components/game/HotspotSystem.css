@@ -139,11 +139,11 @@
 }
 
 .hotspot.puzzle .hotspot-dot {
-  background: #10b981;
+  background: #b9b910;
 }
 
 .hotspot.navigation .hotspot-dot {
-  background: #8b5cf6;
+  background: #f65c5cd1;
   position: relative;
   display: flex;
   align-items: center;
@@ -171,14 +171,13 @@
 }
 
 .hotspot.escape .hotspot-dot {
-  background: #ffd700;
+  background: #10b981;
   border-color: #fff;
-  box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
   animation: escapeGlow 2s ease-in-out infinite alternate;
 }
 
 .hotspot.escape .hotspot-pulse {
-  background: rgba(255, 215, 0, 0.4);
+  background: rgba(0, 255, 34, 0.137);
   animation: escapeGlow 2s ease-in-out infinite alternate;
 }
 

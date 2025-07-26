@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import './GameEditorInterface.css';
 import ImageUploadModal from '../modals/ImageUploadModal';
 import TextEditor from '../../utils/TextEditor';
+import api from '../../utils/api';
 
 const ImageContainer = styled.div`
   margin-top: 10px;
@@ -64,12 +65,12 @@ const ImageUploadButton = styled.button`
 `;
 
 const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
-  
+
   const [backgrounds, setBackgrounds] = useState(gameData?.backgrounds || []);
   const [backgroundNames, setBackgroundNames] = useState(gameData?.backgroundNames || {});
   const [currentBgIndex, setCurrentBgIndex] = useState(0);
   const [hotspotsByBg, setHotspotsByBg] = useState(gameData?.hotspotsByBg || {});
-  
+
   // Use ref to ensure we always call the latest version of onComplete
   const onCompleteRef = useRef(onComplete);
   useEffect(() => {
@@ -94,11 +95,11 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   const containerRef = useRef(null);
 
   const hotspotTypes = [
-    { type: 'navigation', label: 'Navigation', color: '#8b5cf6', icon: '→', description: 'Move between scenes' },
-    { type: 'puzzle', label: 'Puzzle', color: '#10b981', icon: '🧩', description: 'Add puzzles only' },
+    { type: 'navigation', label: 'Navigation', color: 'f65c5cd1', icon: '→', description: 'Move between scenes' },
+    { type: 'puzzle', label: 'Puzzle', color: '#b9b910', icon: '🧩', description: 'Add puzzles only' },
     { type: 'clue', label: 'Clue', color: '#f59e0b', icon: '💡', description: 'Add clues only' },
     { type: 'interactive', label: 'Interactive', color: '#667eea', icon: '🔍', description: 'General interactions' },
-    { type: 'escape', label: 'Escape', color: '#ffd700', icon: '🚪', description: 'Final exit point' }
+    { type: 'escape', label: 'Escape', color: '#10b981', icon: '🚪', description: 'Final exit point' }
   ];
 
   const getCurrentHotspots = () => hotspotsByBg[currentBgIndex] || [];
@@ -106,11 +107,11 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   const handleUploadBackground = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    
+
     // Show loading state
     const newIndex = backgrounds.length;
     const fileName = file.name.replace(/\.[^/.]+$/, ""); // Remove file extension
-    
+
     // Create temporary entry with loading state
     setBackgrounds(prev => [...prev, 'uploading...']);
     setBackgroundNames(prev => ({
@@ -118,35 +119,35 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       [newIndex]: fileName || `Scene ${newIndex + 1}`
     }));
     setCurrentBgIndex(newIndex);
-    
+
     try {
       // Upload file to server
       const formData = new FormData();
       formData.append('file', file);
-      
+
       const response = await fetch('http://localhost:8000/api/upload/background', {
         method: 'POST',
         body: formData,
       });
-      
+
       if (!response.ok) {
         throw new Error('Upload failed');
       }
-      
+
       const result = await response.json();
       const imageUrl = result.image_url;
-      
+
       // Update with actual server URL
       setBackgrounds(prev => {
         const updated = [...prev];
         updated[newIndex] = imageUrl;
         return updated;
       });
-      
+
     } catch (error) {
       console.error('Failed to upload background:', error);
       alert('Failed to upload background image. Please try again.');
-      
+
       // Remove the failed upload
       setBackgrounds(prev => prev.slice(0, -1));
       setBackgroundNames(prev => {
@@ -154,7 +155,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         delete updated[newIndex];
         return updated;
       });
-      
+
       // Reset to previous background index
       setCurrentBgIndex(Math.max(0, newIndex - 1));
     }
@@ -300,7 +301,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
         escape: 'Exit Door',
         interactive: 'Interact with object'
       };
-      
+
       const newHotspot = {
         id: `hotspot_${Date.now()}`,
         x: currentRect.x,
@@ -346,6 +347,8 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
 
   const handleHotspotDoubleClick = (hotspot, e) => {
     e.stopPropagation();
+    e.preventDefault();
+    setSelectedHotspot(hotspot.id);
     if (hotspot.type === 'puzzle' || hotspot.type === 'clue' || hotspot.type === 'interactive' ||
       hotspot.type === 'navigation' || hotspot.type === 'escape') {
       setEditingHotspot(hotspot);
@@ -353,15 +356,25 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
     }
   };
 
-  const deleteSelectedHotspot = useCallback(() => {
+  const deleteSelectedHotspot = useCallback(async () => {
     if (!selectedHotspot) return;
 
+    const hotspot = (hotspotsByBg[currentBgIndex] || []).find(h => h.id === selectedHotspot);
+
+    if (hotspot && /^\d+$/.test(hotspot.id.toString())) {
+      try {
+        await api.deleteHotspot(hotspot.id);
+        console.log(`Hotspot ${hotspot.id} deleted from backend.`);
+      } catch (error) {
+        console.error('Failed to delete hotspot from backend:', error);
+      }
+    }
     setHotspotsByBg(prev => ({
       ...prev,
       [currentBgIndex]: prev[currentBgIndex]?.filter(h => h.id !== selectedHotspot) || []
     }));
     setSelectedHotspot(null);
-  }, [selectedHotspot, currentBgIndex]);
+  }, [selectedHotspot, currentBgIndex, hotspotsByBg]);
 
   const saveHotspotConfig = (updatedHotspot) => {
     setHotspotsByBg(prev => ({
@@ -375,20 +388,20 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   };
 
   const handleComplete = () => {
-    
+
     const completeData = {
       ...gameData,
       backgrounds,
       backgroundNames,
       hotspotsByBg
     };
-    
-    
+
+
     if (typeof onComplete !== 'function') {
       alert('Error: onComplete callback is not properly defined. Cannot save the game.');
       return;
     }
-    
+
     try {
       // Use the ref to ensure we call the latest version
       if (onCompleteRef.current) {
@@ -634,6 +647,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
           {backgrounds[currentBgIndex] ? (
             <div
               className="image-container"
+              onClick={() => setSelectedHotspot(null)}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
@@ -747,11 +761,17 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const [tooltip, setTooltip] = useState(hotspot.tooltip || '');
   const [puzzles, setPuzzles] = useState(hotspot.puzzles || []);
   const [clues, setClues] = useState(hotspot.clues || []);
-  const [interactionDescription, setInteractionDescription] = useState(hotspot.interactionDescription || '');
-  const [interactionImage, setInteractionImage] = useState(hotspot.interactionImage || null);
+  const [interaction, setInteraction] = useState({
+    title: hotspot.interaction?.title || '',
+    interaction_text: hotspot.interaction?.interaction_text || '',
+    image: hotspot.interaction?.image_url
+      ? { url: hotspot.interaction.image_url, file: null, name: '' }
+      : null
+  });
   const [currentImageType, setCurrentImageType] = useState(null);
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentClueId, setCurrentClueId] = useState(null);
+  const [currentInteractionId, setCurrentInteractionId] = useState(null);
   const [currentPuzzleId, setCurrentPuzzleId] = useState(null);
 
   // Navigation-specific settings
@@ -760,6 +780,24 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   // Escape-specific settings
   const [requiredPuzzles, setRequiredPuzzles] = useState(hotspot.requiredPuzzles || 0);
   const [escapeMessage, setEscapeMessage] = useState(hotspot.escapeMessage || 'Congratulations! You have escaped!');
+
+  useEffect(() => {
+    if (hotspot.type === 'clue') {
+      const updatedClues = (hotspot.clues || []).map(clue => ({
+        ...clue,
+        image: clue.image_url ? { url: clue.image_url, file: null, name: '' } : null
+      }));
+      setClues(updatedClues);
+    } else if (hotspot.type === 'interaction') {
+      setInteraction({
+        title: hotspot.interaction?.title || '',
+        interaction_text: hotspot.interaction?.interaction_text || '',
+        image: hotspot.interaction?.image_url
+          ? { url: hotspot.interaction.image_url, file: null, name: '' }
+          : null
+      });
+    }
+  }, [hotspot]);
 
   // Determine which tabs should be available based on hotspot type
   const getAvailableTabs = () => {
@@ -797,8 +835,9 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const addClue = () => {
     setClues([...clues, {
       id: `clue_${Date.now()}`,
-      text: '',
-      unlockAfter: 0
+      clue_text: '',
+      unlock_time: 0,
+      image: null
     }]);
   };
 
@@ -814,6 +853,10 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
     ));
   };
 
+  const updateInteraction = (field, value) => {
+    setInteraction(prev => ({ ...prev, [field]: value }));
+  };
+
   const removePuzzle = (id) => {
     setPuzzles(puzzles.filter(p => p.id !== id));
   };
@@ -824,11 +867,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
 
   const getHotspotColor = (type) => {
     const colorMap = {
-      'navigation': '#8b5cf6',
-      'puzzle': '#10b981',
+      'navigation': '#f65c5cd1',
+      'puzzle': '#b9b910',
       'clue': '#f59e0b',
       'interactive': '#667eea',
-      'escape': '#ffd700'
+      'escape': '#10b981'
     };
     return colorMap[type] || '#9ca3af';
   };
@@ -896,33 +939,41 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const handleImageUploaded = async (file) => {
     try {
       let serverImageUrl = null;
-      
-      // Upload puzzle images to server
+      const formData = new FormData();
+      formData.append('file', file);
+
       if (currentImageType === 'puzzle') {
-        const formData = new FormData();
-        formData.append('file', file);
-        
-        const response = await fetch('http://localhost:8000/api/upload/puzzle-image', {
-          method: 'POST',
-          body: formData,
-        });
-        
+        const response = await fetch('http://localhost:8000/api/upload/puzzle-image', { method: 'POST', body: formData });
         if (response.ok) {
           const result = await response.json();
           serverImageUrl = result.image_url;
         }
       }
-      
-      // For other types or if upload fails, use blob URL as fallback
-      const imageUrl = serverImageUrl || URL.createObjectURL(file);
-      const imageData = {
-        file: file,
-        url: imageUrl,
-        name: file.name
-      };
+
+      if (currentImageType === 'clue') {
+        const response = await fetch('http://localhost:8000/api/upload/clue-image', { method: 'POST', body: formData });
+        if (response.ok) {
+          const result = await response.json();
+          serverImageUrl = result.image_url;
+        }
+      }
 
       if (currentImageType === 'interaction') {
-        setInteractionImage(imageData);
+        const response = await fetch('http://localhost:8000/api/upload/interaction-image', { method: 'POST', body: formData });
+        if (response.ok) {
+          const result = await response.json();
+          serverImageUrl = result.image_url;
+        }
+      }
+
+      const imageUrl = serverImageUrl || URL.createObjectURL(file);
+      const imageData = { file: null, url: serverImageUrl || imageUrl, name: file.name };
+
+      if (currentImageType === 'interaction') {
+        setInteraction(prev => ({
+          ...prev,
+          image: imageData
+        }));
       } else if (currentImageType === 'clue' && currentClueId) {
         updateClue(currentClueId, 'image', imageData);
       } else if (currentImageType === 'puzzle' && currentPuzzleId) {
@@ -934,29 +985,10 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       setCurrentPuzzleId(null);
     } catch (error) {
       console.error('Error uploading image:', error);
-      // Fallback to blob URL
-      const imageUrl = URL.createObjectURL(file);
-      const imageData = {
-        file: file,
-        url: imageUrl,
-        name: file.name
-      };
-
-      if (currentImageType === 'interaction') {
-        setInteractionImage(imageData);
-      } else if (currentImageType === 'clue' && currentClueId) {
-        updateClue(currentClueId, 'image', imageData);
-      } else if (currentImageType === 'puzzle' && currentPuzzleId) {
-        updatePuzzle(currentPuzzleId, 'image', imageData);
-      }
-
-      setCurrentImageType(null);
-      setCurrentClueId(null);
-      setCurrentPuzzleId(null);
     }
   };
 
-  const removeImage = (clueId) => {
+  const removeClueImage = (clueId) => {
     const clue = clues.find(c => c.id === clueId);
     if (clue && clue.image && clue.image.url) {
       URL.revokeObjectURL(clue.image.url);
@@ -965,10 +997,10 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   };
 
   const removeInteractionImage = () => {
-    if (interactionImage && interactionImage.url) {
-      URL.revokeObjectURL(interactionImage.url);
+    if (interaction.image && interaction.image.url) {
+      URL.revokeObjectURL(interaction.image.url);
     }
-    setInteractionImage(null);
+    setInteraction(prev => ({ ...prev, image: null }));
   };
 
   const removePuzzleImage = (puzzleId) => {
@@ -991,17 +1023,33 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         options: puzzle.options || [], // Keep as string array
         image_path: puzzle.image?.url || null
       };
-      
+
       return preparedPuzzle;
     });
+
+    const preparedClues = clues.map(clue => ({
+      id: clue.id,
+      room_id: gameData.roomId,
+      title: clue.title || '',
+      clue_text: clue.clue_text || '',
+      unlock_time: clue.unlock_time || 0,
+      image_url: clue.image?.url || null
+    }));
+
+    const preparedInteraction = {
+      id: interaction.id,
+      room_id: gameData.roomId,
+      title: interaction.title,
+      interaction_text: interaction.interaction_text,
+      image_url: interaction.image?.url || null
+    };
 
     const updatedHotspot = {
       ...hotspot,
       tooltip,
       puzzles: preparedPuzzles,
-      clues,
-      interactionDescription,
-      interactionImage
+      clues: preparedClues,
+      interaction: preparedInteraction
     };
 
     // Add type-specific properties
@@ -1242,7 +1290,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                       />
                     </div>
                   )}
-                  
+
                   {/* Puzzle Image Upload */}
                   <div className="form-group">
                     <label>Puzzle Image (Optional)</label>
@@ -1286,8 +1334,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                   <div className="form-group">
                     <label>Clue Text</label>
                     <TextEditor
-                      value={clue.text}
-                      onChange={(value) => updateClue(clue.id, 'text', value)}
+                      value={clue.clue_text}
+                      onChange={(value) => updateClue(clue.id, 'clue_text', value)}
                       placeholder="Enter clue text..."
                       height="120px"
                       toolbar="default"
@@ -1297,8 +1345,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <label>Unlock After (minutes)</label>
                     <input
                       type="number"
-                      value={clue.unlockAfter}
-                      onChange={e => updateClue(clue.id, 'unlockAfter', parseInt(e.target.value) || 0)}
+                      value={clue.unlock_time || 0}
+                      onChange={e => updateClue(clue.id, 'unlock_time', parseInt(e.target.value) || 0)}
                       min="0"
                     />
                   </div>
@@ -1308,7 +1356,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                       {clue.image ? (
                         <ThumbnailContainer>
                           <ThumbnailImage src={clue.image.url} alt="Clue" />
-                          <ThumbnailRemove onClick={() => removeImage(clue.id)}>
+                          <ThumbnailRemove onClick={() => removeClueImage(clue.id)}>
                             <X size={12} />
                           </ThumbnailRemove>
                         </ThumbnailContainer>
@@ -1335,8 +1383,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                 <label>Interaction Title</label>
                 <input
                   type="text"
-                  value={tooltip}
-                  onChange={e => setTooltip(e.target.value)}
+                  value={interaction.title}
+                  onChange={e => updateInteraction('title', e.target.value)}
                   placeholder="Enter a descriptive title (e.g., 'Old Laboratory Equipment')..."
                 />
               </div>
@@ -1344,8 +1392,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="form-group">
                 <label>Interaction Description</label>
                 <TextEditor
-                  value={interactionDescription}
-                  onChange={setInteractionDescription}
+                  value={interaction.interaction_text}
+                  onChange={value => updateInteraction('interaction_text', value)}
                   placeholder="Describe what the player observes or experiences when interacting with this object."
                   height="200px"
                   toolbar="default"
@@ -1358,9 +1406,9 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="form-group">
                 <label>Interaction Image (Optional)</label>
                 <ImageContainer>
-                  {interactionImage ? (
+                  {interaction.image ? (
                     <ThumbnailContainer>
-                      <ThumbnailImage src={interactionImage.url} alt="Interaction" />
+                      <ThumbnailImage src={interaction.image.url} alt="Interaction" />
                       <ThumbnailRemove onClick={removeInteractionImage}>
                         <X size={12} />
                       </ThumbnailRemove>
@@ -1391,11 +1439,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
         onHide={() => setShowImageModal(false)}
         onUpload={handleImageUploaded}
         title={
-          currentImageType === 'interaction' ? "Upload Interaction Image" : 
-          currentImageType === 'puzzle' ? "Upload Puzzle Image" : 
-          "Upload Clue Image"
+          currentImageType === 'interaction' ? "Upload Interaction Image" :
+            currentImageType === 'puzzle' ? "Upload Puzzle Image" :
+              "Upload Clue Image"
         }
-        style={{ zIndex: 2000 }} 
+        style={{ zIndex: 2000 }}
       />
     </div>
   );

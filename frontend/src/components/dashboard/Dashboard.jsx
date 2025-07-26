@@ -92,6 +92,8 @@ const Dashboard = ({ setCurrentView }) => {
         category: r.category || 'N/A',
         level: r.level || 'Easy',
         status: r.is_active ? 'Active' : 'Closed',
+        time_limit:   r.time_limit,
+        description: r.description,
         isActive: r.is_active,
         created: r.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10)
       })));
@@ -154,7 +156,7 @@ const Dashboard = ({ setCurrentView }) => {
     // Store the game data temporarily in localStorage for the new tab
     const gameEditorData = {
       ...gameData,
-      timeLimit: gameData.timeLimit && gameData.timeLimit !== '' ? parseInt(gameData.timeLimit) : 30,
+      time_limit: gameData.time_limit,
       timestamp: Date.now()
     };
     
@@ -180,7 +182,9 @@ const Dashboard = ({ setCurrentView }) => {
             level: gameData.level,
             status: createdGame.is_active ? 'Active' : 'Closed',
             isActive: createdGame.is_active,
-            created: new Date().toISOString().slice(0, 10)
+            created: new Date().toISOString().slice(0, 10),
+            time_limit:   createdGame.time_limit,
+            description: createdGame.description
           }
         ]);
         

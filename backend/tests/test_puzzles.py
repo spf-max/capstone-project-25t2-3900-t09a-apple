@@ -29,7 +29,8 @@ def create_test_room():
         "name": "Test Room",
         "description": "Room for puzzle tests",
         "category": "Math",
-        "level": "Easy"
+        "level": "Easy",
+        "time_limit": 60
     }, headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200, response.text
     return response.json()["id"]

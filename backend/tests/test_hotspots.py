@@ -33,7 +33,9 @@ def setup_module(module):
 
     db.execute(text("""
         INSERT INTO backgrounds (id, room_id, image_path, scene_name)
-        VALUES (1, 1, 'uploads/backgrounds/bg1.jpg', 'Scene A')
+        VALUES (1, 1, 'uploads/backgrounds/bg1.jpg', 'Scene A'),
+               (2, 1, 'uploads/backgrounds/1.png', 'Scene A')     
+                    
     """))
     db.commit()
     db.close()
