@@ -247,11 +247,40 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         const scenes = {};
 
         backgrounds.forEach((bgUrl, index) => {
+          // Process hotspots to ensure they have proper action properties
+          const processedHotspots = (hotspotsByBg?.[index] || []).map(hotspot => {
+            // If hotspot already has an action, use it; otherwise derive from type
+            if (!hotspot.action) {
+              hotspot.action = hotspot.type === 'navigation' ? 'navigate' :
+                hotspot.type === 'puzzle' ? 'puzzle' :
+                  hotspot.type === 'clue' ? 'clue' :
+                    hotspot.type === 'escape' ? 'escape' :
+                      hotspot.type === 'interactive' ? 'interact' : 'interact';
+            }
+            
+            // Fix invalid targetScene values for navigation hotspots
+            if (hotspot.type === 'navigation' && hotspot.targetScene !== undefined) {
+              const targetIndex = Number(hotspot.targetScene);
+              // If targetScene is out of bounds, reset it to a valid scene or disable the hotspot
+              if (targetIndex >= backgrounds.length || targetIndex < 0) {
+                console.warn(`🚨 Invalid targetScene ${hotspot.targetScene} for navigation hotspot. Available scenes: 0-${backgrounds.length - 1}`);
+                // Set to first available scene or mark as invalid
+                hotspot.targetScene = backgrounds.length > 1 ? (index === 0 ? 1 : 0) : null;
+                if (hotspot.targetScene === null) {
+                  hotspot.action = 'interact'; // Change to interaction if no valid target
+                  hotspot.tooltip = 'Invalid navigation target';
+                }
+              }
+            }
+            
+            return hotspot;
+          });
+
           scenes[index] = {
             id: index.toString(),
             name: backgroundNames?.[index] || `Scene ${index + 1}`,
             image: bgUrl,
-            hotspots: hotspotsByBg?.[index] || []
+            hotspots: processedHotspots
           };
         });
         
@@ -316,6 +345,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
+    console.log('🔥 Hotspot clicked:', { type: hotspot.type, action: hotspot.action, targetScene: hotspot.targetScene, hotspot });
     
     // Set click position from event
     const clickX = event?.clientX || 400;
@@ -340,6 +370,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     switch (hotspot.action) {
       case 'navigate':
       // Use targetScene for preview data, target for sample data  
+      console.log('🔄 Navigation case triggered, calling handleNavigation with:', hotspot.targetScene);
       handleNavigation(hotspot.targetScene);
         break;
       case 'puzzle':
@@ -376,14 +407,20 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle scene navigation
   const handleNavigation = (targetScene) => {
+    console.log('🚢 Navigation clicked:', { targetScene, session, gameScenes: Object.keys(gameScenes) });
+    
     let sceneId;
     if (session?.isPreview && !session?.isDashboardPreview) {
+      // For preview mode, targetScene should already be 0-based index
       sceneId = Number(targetScene);
     } else {
       sceneId = targetScene;
     }
+    
+    console.log('🎯 Computed sceneId:', sceneId, 'Available scenes:', Object.keys(gameScenes));
   
     if (gameScenes[sceneId]) {
+      console.log('✅ Scene found, navigating to:', sceneId);
       setIsTransitioning(true);
       setIsLoading(true);
       setTimeout(() => {
@@ -392,7 +429,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         setIsTransitioning(false);
       }, 1000);
     } else {
-      console.error('Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
+      console.error('❌ Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
     }
   };
     

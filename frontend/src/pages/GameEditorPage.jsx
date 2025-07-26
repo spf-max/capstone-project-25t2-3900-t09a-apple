@@ -68,6 +68,15 @@ const GameEditorPage = () => {
                   const clue = roomData.clues?.find(c => c.id === hotspot.clue_id);
                   const interaction = roomData.interactions?.find(i => i.id === hotspot.interaction_id);
 
+                  // Convert target_room_id back to scene index for editor
+                  let targetSceneIndex = '';
+                  if (hotspot.target_room_id && hotspot.type === 'navigation') {
+                    const targetScene = roomData.scenes.find(s => s.background_id === hotspot.target_room_id);
+                    if (targetScene) {
+                      targetSceneIndex = roomData.scenes.indexOf(targetScene).toString();
+                    }
+                  }
+
                   return {
                     id: hotspot.id,
                     x: hotspot.x,
@@ -76,7 +85,7 @@ const GameEditorPage = () => {
                     height: hotspot.height,
                     type: hotspot.type,
                     tooltip: hotspot.tooltip || '',
-                    targetScene: hotspot.target_room_id || '',
+                    targetScene: targetSceneIndex,
                     puzzles: puzzle ? [puzzle] : [],
                     clues: clue ? [clue] : [],
                     interaction: interaction || null,
