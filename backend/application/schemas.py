@@ -121,6 +121,8 @@ class HotspotBase(BaseModel):
     puzzle_id: Optional[int] = None
     clue_id: Optional[int] = None
     interaction_id: Optional[int] = None
+    required_puzzles: Optional[int] = None
+    escape_message: Optional[str] = None
 
 class HotspotCreate(HotspotBase):
     pass

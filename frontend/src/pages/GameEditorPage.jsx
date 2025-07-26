@@ -79,7 +79,9 @@ const GameEditorPage = () => {
                     targetScene: hotspot.target_room_id || '',
                     puzzles: puzzle ? [puzzle] : [],
                     clues: clue ? [clue] : [],
-                    interaction: interaction || null
+                    interaction: interaction || null,
+                    required_puzzles: hotspot.requiredPuzzles || null,
+                    escape_message: hotspot.escapeMessage || null
                   };
                 });
               });
