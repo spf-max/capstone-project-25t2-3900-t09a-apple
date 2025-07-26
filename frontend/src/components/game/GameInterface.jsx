@@ -135,7 +135,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
           // Only fallback to default images if the URL is a blob URL (legacy data)
           if (imageUrl.startsWith('blob:')) {
-            console.warn('🚨 Legacy blob URL detected, using default:', imageUrl);
             imageUrl = index === 0 ? '/images/escape-room/Lab1.png' : '/images/escape-room/Lab2.png';
           }
 
@@ -168,8 +167,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
                 if (targetIndex !== -1) {
                   targetScene = String(targetIndex);
-                } else {
-                  console.warn('Target background not found for hotspot:', h.target_room_id, 'Available backgrounds:', scenes.map(s => s.background_id));
                 }
               }
 
@@ -268,7 +265,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               const targetIndex = Number(hotspot.targetScene);
               // If targetScene is out of bounds, reset it to a valid scene or disable the hotspot
               if (targetIndex >= backgrounds.length || targetIndex < 0) {
-                console.warn(`🚨 Invalid targetScene ${hotspot.targetScene} for navigation hotspot. Available scenes: 0-${backgrounds.length - 1}`);
                 // Set to first available scene or mark as invalid
                 hotspot.targetScene = backgrounds.length > 1 ? (index === 0 ? 1 : 0) : null;
                 if (hotspot.targetScene === null) {
