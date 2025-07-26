@@ -68,6 +68,15 @@ const GameEditorPage = () => {
                   const clue = roomData.clues?.find(c => c.id === hotspot.clue_id);
                   const interaction = roomData.interactions?.find(i => i.id === hotspot.interaction_id);
 
+                  // Convert target_room_id back to scene index for editor
+                  let targetSceneIndex = '';
+                  if (hotspot.target_room_id && hotspot.type === 'navigation') {
+                    const targetScene = roomData.scenes.find(s => s.background_id === hotspot.target_room_id);
+                    if (targetScene) {
+                      targetSceneIndex = roomData.scenes.indexOf(targetScene).toString();
+                    }
+                  }
+
                   return {
                     id: hotspot.id,
                     x: hotspot.x,
@@ -76,12 +85,12 @@ const GameEditorPage = () => {
                     height: hotspot.height,
                     type: hotspot.type,
                     tooltip: hotspot.tooltip || '',
-                    targetScene: hotspot.target_room_id || '',
+                    targetScene: targetSceneIndex,
                     puzzles: puzzle ? [puzzle] : [],
                     clues: clue ? [clue] : [],
                     interaction: interaction || null,
-                    required_puzzles: hotspot.requiredPuzzles || null,
-                    escape_message: hotspot.escapeMessage || null
+                    required_puzzles: hotspot.required_puzzles ?? null,
+                    escape_message: hotspot.escape_message ?? null
                   };
                 });
               });
@@ -233,7 +242,8 @@ const GameEditorPage = () => {
                 type: backendType,
                 question: puzzle.question,
                 answer: puzzle.answer,
-                options: formattedOptions
+                options: formattedOptions,
+                image_path: puzzle.image?.url || puzzle.image_path || puzzle.image_url || null
               });
               puzzleIdMapping[puzzle.id] = createdPuzzle.id;
             }
@@ -293,8 +303,8 @@ const GameEditorPage = () => {
             puzzle_id: firstPuzzle ? puzzleIdMapping[firstPuzzle.id] : null,
             clue_id: firstClue ? clueIdMapping[firstClue.id] : null,
             interaction_id: interactionIdMapping[hotspot.id] || null,
-            required_puzzles: hotspot.requiredPuzzles || null,
-            escape_message: hotspot.escapeMessage || null
+            required_puzzles: hotspot.required_puzzles || null,
+            escape_message: hotspot.escape_message || null
           };
 
           if (typeof hotspot.id === 'number') {

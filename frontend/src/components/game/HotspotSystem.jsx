@@ -17,7 +17,6 @@ const HotspotSystem = ({
 
   // Handle image load
   const handleImageLoad = () => {
-    console.log('✅ Image loaded successfully:', imageUrl);
     setImageLoaded(true);
     if (imageRef.current) {
       setImageDimensions({

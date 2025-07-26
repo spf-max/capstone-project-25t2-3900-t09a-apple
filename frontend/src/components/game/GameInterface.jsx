@@ -135,7 +135,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
           // Only fallback to default images if the URL is a blob URL (legacy data)
           if (imageUrl.startsWith('blob:')) {
-            console.warn('🚨 Legacy blob URL detected, using default:', imageUrl);
             imageUrl = index === 0 ? '/images/escape-room/Lab1.png' : '/images/escape-room/Lab2.png';
           }
 
@@ -168,8 +167,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
                 if (targetIndex !== -1) {
                   targetScene = String(targetIndex);
-                } else {
-                  console.warn('Target background not found for hotspot:', h.target_room_id, 'Available backgrounds:', scenes.map(s => s.background_id));
                 }
               }
 
@@ -182,7 +179,11 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                   if (matchedPuzzle.type === 'text') frontendType = 'text input';
                   else if (matchedPuzzle.type === 'multiple_choice') frontendType = 'multiple choice';
                   else if (matchedPuzzle.type === 'true_false') frontendType = 'true or false';
-                  puzzleData = [{ ...matchedPuzzle, type: frontendType }];
+                  puzzleData = [{ 
+                    ...matchedPuzzle, 
+                    type: frontendType,
+                    image: matchedPuzzle.image_path || matchedPuzzle.image_url || matchedPuzzle.image
+                  }];
                 }
               } else if (!hasTarget && puzzleIndex < puzzles.length) {
                 // Convert backend puzzle type to frontend type for correct modal display
@@ -194,7 +195,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
                 const convertedPuzzle = {
                   ...originalPuzzle,
-                  type: frontendType
+                  type: frontendType,
+                  image: originalPuzzle.image_path || originalPuzzle.image_url || originalPuzzle.image
                 };
 
                 puzzleData = [convertedPuzzle];
@@ -247,11 +249,39 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         const scenes = {};
 
         backgrounds.forEach((bgUrl, index) => {
+          // Process hotspots to ensure they have proper action properties
+          const processedHotspots = (hotspotsByBg?.[index] || []).map(hotspot => {
+            // If hotspot already has an action, use it; otherwise derive from type
+            if (!hotspot.action) {
+              hotspot.action = hotspot.type === 'navigation' ? 'navigate' :
+                hotspot.type === 'puzzle' ? 'puzzle' :
+                  hotspot.type === 'clue' ? 'clue' :
+                    hotspot.type === 'escape' ? 'escape' :
+                      hotspot.type === 'interactive' ? 'interact' : 'interact';
+            }
+            
+            // Fix invalid targetScene values for navigation hotspots
+            if (hotspot.type === 'navigation' && hotspot.targetScene !== undefined) {
+              const targetIndex = Number(hotspot.targetScene);
+              // If targetScene is out of bounds, reset it to a valid scene or disable the hotspot
+              if (targetIndex >= backgrounds.length || targetIndex < 0) {
+                // Set to first available scene or mark as invalid
+                hotspot.targetScene = backgrounds.length > 1 ? (index === 0 ? 1 : 0) : null;
+                if (hotspot.targetScene === null) {
+                  hotspot.action = 'interact'; // Change to interaction if no valid target
+                  hotspot.tooltip = 'Invalid navigation target';
+                }
+              }
+            }
+            
+            return hotspot;
+          });
+
           scenes[index] = {
             id: index.toString(),
             name: backgroundNames?.[index] || `Scene ${index + 1}`,
             image: bgUrl,
-            hotspots: hotspotsByBg?.[index] || []
+            hotspots: processedHotspots
           };
         });
         
@@ -376,8 +406,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   // Handle scene navigation
   const handleNavigation = (targetScene) => {
+    
     let sceneId;
     if (session?.isPreview && !session?.isDashboardPreview) {
+      // For preview mode, targetScene should already be 0-based index
       sceneId = Number(targetScene);
     } else {
       sceneId = targetScene;
@@ -392,7 +424,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         setIsTransitioning(false);
       }, 1000);
     } else {
-      console.error('Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
+      console.error('❌ Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
     }
   };
     
@@ -411,6 +443,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
       if (hotspot.puzzles && hotspot.puzzles.length > 0) {
         // Use the first puzzle from the hotspot
         const puzzle = hotspot.puzzles[0];
+        
         // Convert backend type to frontend type format
         let frontendType = puzzle.type;
         if (puzzle.type === 'text') frontendType = 'text input';
@@ -437,7 +470,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         puzzleData = {
           ...puzzle,
           type: frontendType,
-          image: puzzle.image_path,
+          image: puzzle.image_path || puzzle.image_url || puzzle.image,
           options: fixedOptions
         };
       } else {
@@ -462,6 +495,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           puzzleData = {
             ...puzzleData,
             type: frontendType,
+            image: puzzleData.image_path || puzzleData.image_url || puzzleData.image,
             options: fixedOptions
           };
         } catch (apiError) {
