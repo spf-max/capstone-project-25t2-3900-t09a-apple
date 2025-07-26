@@ -89,8 +89,9 @@ pytest --cov=backend
 
 ## API Documentation
 If using FastAPI, interactive API documentation is available at:
-
-[text](http://localhost:8000/docs)
+```bash
+http://localhost:8000/docs
+```
 
 Otherwise, refer to `backend/presentation/routes.py` for detailed endpoint definitions.
 
