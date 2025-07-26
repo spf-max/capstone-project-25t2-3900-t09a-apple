@@ -323,8 +323,8 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       if (drawingType === 'navigation') {
         newHotspot.targetScene = '';
       } else if (drawingType === 'escape') {
-        newHotspot.requiredPuzzles = 0;
-        newHotspot.escapeMessage = 'Congratulations! You have escaped!';
+        newHotspot.required_puzzles = 0;
+        newHotspot.escape_message = 'Congratulations! You have escaped!';
       }
 
       setHotspotsByBg(prev => ({
@@ -777,8 +777,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const [targetScene, setTargetScene] = useState(hotspot.targetScene || '');
 
   // Escape-specific settings
-  const [requiredPuzzles, setRequiredPuzzles] = useState(hotspot.requiredPuzzles || 0);
-  const [escapeMessage, setEscapeMessage] = useState(hotspot.escapeMessage || 'Congratulations! You have escaped!');
+  const [required_puzzles, setRequiredPuzzles] = useState(hotspot.required_puzzles || 0);
+  const [escape_message, setEscapeMessage] = useState(hotspot.escape_message || 'Congratulations! You have escaped!');
 
   useEffect(() => {
     if (hotspot.type === 'clue') {
@@ -1055,8 +1055,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
     if (hotspot.type === 'navigation') {
       updatedHotspot.targetScene = targetScene;
     } else if (hotspot.type === 'escape') {
-      updatedHotspot.requiredPuzzles = requiredPuzzles;
-      updatedHotspot.escapeMessage = escapeMessage;
+      updatedHotspot.required_puzzles = required_puzzles;
+      updatedHotspot.escape_message = escape_message;
     }
 
     onSave(updatedHotspot);
@@ -1143,20 +1143,20 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                 <label>Required Puzzles to Complete</label>
                 <input
                   type="number"
-                  value={requiredPuzzles}
+                  value={required_puzzles}
                   onChange={e => setRequiredPuzzles(parseInt(e.target.value) || 1)}
                   min="1"
                   max={getTotalPuzzlesInGame()}
                 />
                 <small className="field-hint">
-                  Players must solve at least {requiredPuzzles} puzzle(s) before they can escape.
+                  Players must solve at least {required_puzzles} puzzle(s) before they can escape.
                   Total puzzles in game: {getTotalPuzzlesInGame()}
                 </small>
               </div>
               <div className="form-group">
                 <label>Success Message</label>
                 <textarea
-                  value={escapeMessage}
+                  value={escape_message}
                   onChange={e => setEscapeMessage(e.target.value)}
                   placeholder="Enter the message players see when they successfully escape..."
                   rows={3}

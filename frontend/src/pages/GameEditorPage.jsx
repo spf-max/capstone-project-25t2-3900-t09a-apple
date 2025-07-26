@@ -89,8 +89,8 @@ const GameEditorPage = () => {
                     puzzles: puzzle ? [puzzle] : [],
                     clues: clue ? [clue] : [],
                     interaction: interaction || null,
-                    required_puzzles: hotspot.requiredPuzzles || null,
-                    escape_message: hotspot.escapeMessage || null
+                    required_puzzles: hotspot.required_puzzles ?? null,
+                    escape_message: hotspot.escape_message ?? null
                   };
                 });
               });
@@ -303,8 +303,8 @@ const GameEditorPage = () => {
             puzzle_id: firstPuzzle ? puzzleIdMapping[firstPuzzle.id] : null,
             clue_id: firstClue ? clueIdMapping[firstClue.id] : null,
             interaction_id: interactionIdMapping[hotspot.id] || null,
-            required_puzzles: hotspot.requiredPuzzles || null,
-            escape_message: hotspot.escapeMessage || null
+            required_puzzles: hotspot.required_puzzles || null,
+            escape_message: hotspot.escape_message || null
           };
 
           if (typeof hotspot.id === 'number') {

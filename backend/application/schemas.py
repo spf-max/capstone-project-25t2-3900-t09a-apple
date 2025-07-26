@@ -154,7 +154,7 @@ class HotspotOut(BaseModel):
     clue_id: Optional[int] = None
     interaction_id: Optional[int] = None
     required_puzzles: Optional[int] = None
-    escape_message: Optional[str] = ""
+    escape_message: Optional[str] = None
 
     class Config:
         orm_mode = True
