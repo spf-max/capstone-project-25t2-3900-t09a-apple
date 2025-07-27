@@ -200,18 +200,19 @@ export default function EditGamePage({ room, onBack, onSave }) {
     title: '',
     category: '',
     level: '',
-    timeLimit: '',
+    time_limit: '',
     description: '',
   });
 
   useEffect(() => {
     if (room) {
+      const rawTime = room.time_limit ?? null;
       setFormData({
         title: room.title,
         category: room.category,
         level: room.level,
-        timeLimit: room.timeLimit || '',
-        description: room.description || '',
+        time_limit: rawTime != null ? rawTime.toString() : '',
+        description: room.description ?? '', 
       });
     }
   }, [room]);
@@ -221,18 +222,20 @@ export default function EditGamePage({ room, onBack, onSave }) {
   };
 
   const handleSave = async () => {
-    const { title, category, level, timeLimit, description } = formData;
-    if (!title || !category || !level || !timeLimit || !description) {
+    const { title, category, level, time_limit, description } = formData;
+    if (!title || !category || !level || !time_limit || !description) {
       alert('Please fill in all fields');
       return;
     }
     try {
       const updated = await api.updateRoom(room.id, {
         name: title,
-        description,
-        is_active: room.isActive,
-        category,
-        level,
+        description: description,
+        time_limit: parseInt(time_limit, 10),
+        is_active: room.is_active,
+        category: category,
+        level: level,
+        is_active: true
       });
       onSave({
         id: updated.id.toString(),
@@ -240,10 +243,10 @@ export default function EditGamePage({ room, onBack, onSave }) {
         category: updated.category,
         level: updated.level,
         status: updated.is_active ? 'Active' : 'Closed',
-        isActive: updated.is_active,
+        is_active: updated.is_active,
         created: updated.created_at?.slice(0, 10) || room.created,
-        timeLimit,
-        description,
+        time_limit: updated.time_limit, 
+        description: updated.description
       });
     } catch (err) {
       alert(`Update failed: ${err.message}`);
@@ -251,7 +254,7 @@ export default function EditGamePage({ room, onBack, onSave }) {
   };
 
   const handleOpenSceneEditor = () => {
-    const { title, category, level, timeLimit, description } = formData;
+    const { title, category, level, time_limit, description } = formData;
     
     // Create game editor data with current form values
     const gameEditorData = {
@@ -259,7 +262,7 @@ export default function EditGamePage({ room, onBack, onSave }) {
       description: description,
       category: category,
       level: level,
-      timeLimit: parseInt(timeLimit) || 30,
+      time_limit: parseInt(time_limit) || 30,
       roomId: room.id,
       isEdit: true,
       timestamp: Date.now()
@@ -284,9 +287,9 @@ export default function EditGamePage({ room, onBack, onSave }) {
           category: gameEditorData.category,
           level: gameEditorData.level,
           status: updatedGame.is_active ? 'Active' : 'Closed',
-          isActive: updatedGame.is_active,
+          is_active: updatedGame.is_active,
           created: updatedGame.created_at?.slice(0, 10) || room.created,
-          timeLimit: gameEditorData.timeLimit,
+          time_limit: gameEditorData.time_limit,
           description: gameEditorData.description,
         });
         
@@ -360,8 +363,8 @@ export default function EditGamePage({ room, onBack, onSave }) {
             <FormLabel>Time Limit (minutes)</FormLabel>
             <FormInput
               type="number"
-              value={formData.timeLimit}
-              onChange={e => handleInputChange('timeLimit', e.target.value)}
+              value={formData.time_limit}
+              onChange={e => handleInputChange('time_limit', e.target.value)}
             />
           </FormGroup>
         </FormGrid>

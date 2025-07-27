@@ -124,7 +124,7 @@ const GameTemplateSelector = ({ onBack, onSelectTemplate }) => {
             preset: {
                 category: 'chemistry',
                 level: 'Medium',
-                timeLimit: '45',
+                time_limit: '45',
                 description: 'This is template1.'
             }
         },
@@ -136,7 +136,7 @@ const GameTemplateSelector = ({ onBack, onSelectTemplate }) => {
             preset: {
                 category: 'statistics',
                 level: 'Hard',
-                timeLimit: '60',
+                time_limit: '60',
                 description: 'This is template2.'
             }
         },
@@ -148,7 +148,7 @@ const GameTemplateSelector = ({ onBack, onSelectTemplate }) => {
             preset: {
                 category: '',
                 level: '',
-                timeLimit: '',
+                time_limit: '',
                 description: ''
             }
         }

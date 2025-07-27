@@ -9,20 +9,20 @@ const GameEditorPage = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const initializeEditor = () => {
+    const initializeEditor = async () => {
       try {
         // Try to get data from URL parameters first
         const urlParams = new URLSearchParams(window.location.search);
         const dataParam = urlParams.get('data');
         const editParam = urlParams.get('edit');
-        
+
         let initialData = null;
-        
+
         if (dataParam) {
           // Data from URL parameter
           initialData = JSON.parse(decodeURIComponent(dataParam));
         } else if (editParam) {
-          // Editing mode - try to get from editing localStorage
+           // Editing mode - try to get from editing localStorage
           const storedData = localStorage.getItem('editingGameData');
           if (storedData) {
             initialData = JSON.parse(storedData);
@@ -34,7 +34,7 @@ const GameEditorPage = () => {
             initialData = JSON.parse(storedData);
           }
         }
-        
+
         if (!initialData) {
           setError('No game data found. Please start from the dashboard.');
           setLoading(false);
@@ -43,35 +43,94 @@ const GameEditorPage = () => {
 
         // If editing mode, we need to load existing game data
         if (editParam && initialData.isEdit) {
-          // TODO: Load existing room data from API
-          // For now, we'll use the basic data and let user add backgrounds/hotspots
-          console.log('Edit mode for room:', editParam);
-          // In a real implementation, you would:
-          // const roomData = await api.fetchRoom(editParam);
-          // And merge it with initialData
+          try {
+            const roomData = await api.fetchRoom(editParam);
+
+            // Transform room data to editor format
+            if (roomData.scenes && roomData.scenes.length > 0) {
+              const backgrounds = [];
+              const backgroundNames = {};
+              const hotspotsByBg = {};
+              const backgroundIdMapping = {}; // bgIndex -> real background_id
+
+              roomData.scenes.forEach((scene, index) => {
+                // Store background image URLs
+                backgrounds.push(scene.image_path);
+
+                // Store scene names
+                backgroundNames[index.toString()] = scene.scene || `Scene ${index + 1}`;
+
+                // Store background ID mapping
+                backgroundIdMapping[index.toString()] = scene.background_id;
+
+                hotspotsByBg[index.toString()] = (scene.hotspots || []).map(hotspot => {
+                  const puzzle = roomData.puzzles?.find(p => p.id === hotspot.puzzle_id);
+                  const clue = roomData.clues?.find(c => c.id === hotspot.clue_id);
+                  const interaction = roomData.interactions?.find(i => i.id === hotspot.interaction_id);
+
+                  // Convert target_room_id back to scene index for editor
+                  let targetSceneIndex = '';
+                  if (hotspot.target_room_id && hotspot.type === 'navigation') {
+                    const targetScene = roomData.scenes.find(s => s.background_id === hotspot.target_room_id);
+                    if (targetScene) {
+                      targetSceneIndex = roomData.scenes.indexOf(targetScene).toString();
+                    }
+                  }
+
+                  return {
+                    id: hotspot.id,
+                    x: hotspot.x,
+                    y: hotspot.y,
+                    width: hotspot.width,
+                    height: hotspot.height,
+                    type: hotspot.type,
+                    tooltip: hotspot.tooltip || '',
+                    targetScene: targetSceneIndex,
+                    puzzles: puzzle ? [puzzle] : [],
+                    clues: clue ? [clue] : [],
+                    interaction: interaction || null,
+                    required_puzzles: hotspot.required_puzzles ?? null,
+                    escape_message: hotspot.escape_message ?? null
+                  };
+                });
+              });
+
+              initialData = {
+                ...initialData,
+                backgrounds,
+                backgroundNames,
+                hotspotsByBg,
+                backgroundIdMapping
+              };
+
+            }
+          } catch (error) {
+            console.error('Failed to load existing room data:', error);
+            // Continue with basic data - user can still edit
+          }
         }
-        
+
         // Validate data is recent (within 1 hour)
         const now = Date.now();
         const dataAge = now - (initialData.timestamp || 0);
         const oneHour = 60 * 60 * 1000;
-        
+
         if (dataAge > oneHour) {
           setError('Game data has expired. Please start from the dashboard.');
           setLoading(false);
           return;
         }
-        
+
         setGameData(initialData);
         setLoading(false);
-        
+
       } catch (err) {
         console.error('Failed to initialize game editor:', err);
         setError('Failed to load game data. Please try again.');
         setLoading(false);
       }
     };
-    
+
     initializeEditor();
   }, []);
 
@@ -83,7 +142,7 @@ const GameEditorPage = () => {
         timestamp: Date.now()
       }, window.location.origin);
     }
-    
+
     // Close the window or navigate back
     if (window.opener) {
       window.close();
@@ -96,30 +155,183 @@ const GameEditorPage = () => {
     try {
       // Check if this is edit mode
       const isEditMode = completeGameData.isEdit && completeGameData.roomId;
+
+      // Check authentication first
+      const token = localStorage.getItem('token');
       
+      if (!token) {
+        throw new Error('Not authenticated. Please log in again.');
+      }
+
       // Prepare the payload
       const payload = {
-        name: completeGameData.title,
-        description: completeGameData.description,
+        name: completeGameData.title || 'Untitled Game',
+        description: completeGameData.description || '',
         is_active: true,
-        category: completeGameData.category,
-        level: completeGameData.level,
-        time_limit: completeGameData.timeLimit,
-        backgrounds: completeGameData.backgrounds || [],
-        background_names: completeGameData.backgroundNames || {},
-        hotspots_by_bg: completeGameData.hotspotsByBg || {}
+        category: completeGameData.category || 'Mystery',
+        level: completeGameData.level || 'Beginner',
+        time_limit: gameData.time_limit,
+        backgrounds: (completeGameData.backgrounds || []).filter(bg =>
+          bg && typeof bg === 'string' && bg !== 'uploading...'
+        ),
+        background_names: completeGameData.backgroundNames || {}
       };
 
       let resultRoom;
       if (isEditMode) {
         // Update existing room
         resultRoom = await api.updateRoom(completeGameData.roomId, payload);
+        
+        // Use the roomId from completeGameData for puzzle and clue creation
+        resultRoom = { ...resultRoom, id: completeGameData.roomId };
       } else {
-        // Create new room
         resultRoom = await api.createRoom(payload);
+
+        const roomData = await api.fetchRoom(resultRoom.id);
+        const backgroundIdMapping = {};
+        roomData.scenes.forEach((scene, index) => {
+          backgroundIdMapping[index.toString()] = scene.background_id;
+        });
+        completeGameData.backgroundIdMapping = backgroundIdMapping;
       }
-      
-      // Send success message to parent window
+
+      // Fetch the created/updated room data to get the correct background_id mapping
+      const roomData = await api.fetchRoom(resultRoom.id);
+      const backgroundIdMapping = {};
+      const sceneIdMapping = {};
+
+      roomData.scenes.forEach((scene, index) => {
+        backgroundIdMapping[index.toString()] = scene.background_id;
+        sceneIdMapping[index.toString()] = scene.id;
+      });
+
+      completeGameData.backgroundIdMapping = backgroundIdMapping;
+
+      // create puzzles/clues/interactions
+      const puzzleIdMapping = {};
+      const clueIdMapping = {};
+      const interactionIdMapping = {};
+
+      // Collect all puzzles and clues from all hotspots
+      for (const hotspots of Object.values(completeGameData.hotspotsByBg || {})) {
+        for (const hotspot of hotspots || []) {
+          // Handle puzzles
+          if (hotspot.puzzles?.length > 0) {
+            for (const puzzle of hotspot.puzzles) {
+              if (!puzzle.question?.trim() || !puzzle.answer?.trim()) continue;
+
+              const backendType = puzzle.type === 'text input'
+                ? 'text'
+                : puzzle.type === 'multiple choice'
+                  ? 'multiple_choice'
+                  : puzzle.type === 'true or false'
+                    ? 'true_false'
+                    : puzzle.type;
+
+              const formattedOptions =
+                backendType === 'multiple_choice'
+                  ? puzzle.options?.map(opt =>
+                    typeof opt === 'object' ? opt : { text: opt, value: opt }
+                  ) || []
+                  : backendType === 'true_false'
+                    ? [{ text: 'true', value: 'true' }, { text: 'false', value: 'false' }]
+                    : null;
+
+              const createdPuzzle = await api.createPuzzle({
+                room_id: resultRoom.id,
+                type: backendType,
+                question: puzzle.question,
+                answer: puzzle.answer,
+                options: formattedOptions,
+                image_path: puzzle.image?.url || puzzle.image_path || puzzle.image_url || null
+              });
+              puzzleIdMapping[puzzle.id] = createdPuzzle.id;
+            }
+          }
+
+          // Handle Clues
+          if (hotspot.clues?.length > 0) {
+            for (const clue of hotspot.clues) {
+              if (!clue.clue_text?.trim()) continue;
+              const createdClue = await api.createClue({
+                room_id: resultRoom.id,
+                clue_text: clue.clue_text,
+                image_url: clue.image_url || null,
+                unlock_time: clue.unlock_time || 0
+              });
+              clueIdMapping[clue.id] = createdClue.id;
+            }
+          }
+
+          // Handle interaction
+          if (hotspot.interaction?.title && hotspot.interaction.interaction_text) {
+            const createdInteraction = await api.createInteraction({
+              room_id: resultRoom.id,
+              title: hotspot.interaction.title,
+              interaction_text: hotspot.interaction.interaction_text,
+              image_url: hotspot.interaction.image_url || null
+            });
+            interactionIdMapping[hotspot.id] = createdInteraction.id;
+          }
+        }
+      }
+
+      // Distinguish the new hotspots
+      const newHotspots = [];
+      const existingHotspots = [];
+
+      for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
+        const realBackgroundId = backgroundIdMapping[bgIndex];
+        for (const hotspot of hotspots || []) {
+          const firstPuzzle = hotspot.puzzles?.[0];
+          const firstClue = hotspot.clues?.[0];
+
+          let targetRoomId = null;
+          if (hotspot.type === 'navigation' && hotspot.targetScene !== '') {
+            targetRoomId = completeGameData.backgroundIdMapping?.[hotspot.targetScene.toString()] || null;
+          }
+
+          const data = {
+            background_id: realBackgroundId,
+            x: hotspot.x,
+            y: hotspot.y,
+            width: hotspot.width,
+            height: hotspot.height,
+            type: hotspot.type,
+            tooltip: hotspot.tooltip || '',
+            target_room_id: targetRoomId,
+            puzzle_id: firstPuzzle ? puzzleIdMapping[firstPuzzle.id] : null,
+            clue_id: firstClue ? clueIdMapping[firstClue.id] : null,
+            interaction_id: interactionIdMapping[hotspot.id] || null,
+            required_puzzles: hotspot.required_puzzles || null,
+            escape_message: hotspot.escape_message || null
+          };
+
+          if (typeof hotspot.id === 'number') {
+            existingHotspots.push({ id: hotspot.id, data });
+          } else {
+            newHotspots.push(data);
+          }
+        }
+      }
+
+      // create hotspots
+      if (newHotspots.length > 0) {
+        await api.createHotspots(newHotspots);
+      }
+
+      // update hotspots
+      for (const h of existingHotspots) {
+        const dataToUpdate = { ...h.data };
+
+        if (dataToUpdate.type !== 'escape') {
+          delete dataToUpdate.required_puzzles;
+          delete dataToUpdate.escape_message;
+        }
+
+        await api.updateHotspot(h.id, dataToUpdate);
+      }
+
       if (window.opener) {
         window.opener.postMessage({
           type: isEditMode ? 'GAME_UPDATED' : 'GAME_CREATED',
@@ -127,30 +339,17 @@ const GameEditorPage = () => {
           gameData: resultRoom,
           timestamp: Date.now()
         }, window.location.origin);
-        
-        // Close this window
         window.close();
       } else {
         // If no parent window, navigate to dashboard
         window.location.href = '/';
       }
-      
     } catch (err) {
-      console.error('Failed to create game:', err);
-      
-      // Send error message to parent window
-      if (window.opener) {
-        window.opener.postMessage({
-          type: gameData?.isEdit ? 'GAME_UPDATED' : 'GAME_CREATED',
-          success: false,
-          error: err.message,
-          timestamp: Date.now()
-        }, window.location.origin);
-      }
-      
+      console.error('Failed to save game:', err);
       setError(`Failed to ${gameData?.isEdit ? 'update' : 'create'} game: ${err.message}`);
     }
   };
+
 
   // Handle window beforeunload to clean up
   useEffect(() => {
@@ -164,10 +363,7 @@ const GameEditorPage = () => {
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
-    
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, []);
 
   if (loading) {
@@ -257,9 +453,9 @@ const GameEditorPage = () => {
   }
 
   return (
-    <div style={{ 
-      width: '100vw', 
-      height: '100vh', 
+    <div style={{
+      width: '100vw',
+      height: '100vh',
       overflow: 'hidden',
       background: '#f8fafc'
     }}>
@@ -267,6 +463,7 @@ const GameEditorPage = () => {
         gameData={gameData}
         onBack={handleBack}
         onComplete={handleComplete}
+        key={gameData?.timestamp || 'default'}
       />
     </div>
   );

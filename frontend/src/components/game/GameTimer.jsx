@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Clock, AlertTriangle, AlertCircle } from 'lucide-react';
 import './GameTimer.css';
 
@@ -6,32 +6,39 @@ const GameTimer = ({
   timeLimitMinutes = 30, 
   onTimeUp, 
   onWarning, 
+  onTick,
   isPaused = false,
   className = ''
 }) => {
-  const [timeLeft, setTimeLeft] = useState(timeLimitMinutes * 60); // Convert to seconds
+  const [timeLeft, setTimeLeft] = useState(timeLimitMinutes * 60);
   const [hasWarned10, setHasWarned10] = useState(false);
   const [hasWarned5, setHasWarned5] = useState(false);
   const [hasWarned1, setHasWarned1] = useState(false);
 
+  const timerRef = useRef(null);
+
   useEffect(() => {
     if (isPaused) return;
 
-    const timer = setInterval(() => {
+    timerRef.current = setInterval(() => {
       setTimeLeft(prev => {
-        if (prev <= 1) {
-          clearInterval(timer);
+        const newTime = prev - 1;
+        if (newTime <= 0) {
+          clearInterval(timerRef.current);
           onTimeUp && onTimeUp();
           return 0;
         }
-        return prev - 1;
+        return newTime;
       });
     }, 1000);
 
-    return () => clearInterval(timer);
+    return () => clearInterval(timerRef.current);
   }, [isPaused, onTimeUp]);
 
-  // Handle warnings
+  useEffect(() => {
+    onTick && onTick(timeLeft);
+  }, [timeLeft, onTick]);
+
   useEffect(() => {
     const minutes = Math.floor(timeLeft / 60);
     const seconds = timeLeft % 60;
@@ -85,13 +92,9 @@ const GameTimer = ({
   return (
     <div className={`game-timer ${timerStatus} ${className}`}>
       <div className="timer-display">
-        <div className="timer-icon">
-          {getTimerIcon()}
-        </div>
+        <div className="timer-icon">{getTimerIcon()}</div>
         <div className="timer-text">
-          <div className="time-remaining">
-            {formatTime(timeLeft)}
-          </div>
+          <div className="time-remaining">{formatTime(timeLeft)}</div>
         </div>
       </div>
       
@@ -99,17 +102,10 @@ const GameTimer = ({
         <div className="timer-progress-bg" />
         <div 
           className={`timer-progress-bar ${timerStatus}`}
-          style={{ 
-            width: `${Math.max(0, Math.min(100, progressPercentage))}%`,
-            minWidth: progressPercentage > 0 ? '2px' : '0px'
-          }}
+          style={{ width: `${Math.max(0, Math.min(100, progressPercentage))}%` }}
         />
       </div>
-
-      {/* Pulse animation for critical time */}
-      {timerStatus === 'danger' && (
-        <div className="timer-pulse-overlay" />
-      )}
+      {timerStatus === 'danger' && <div className="timer-pulse-overlay" />}
     </div>
   );
 };
