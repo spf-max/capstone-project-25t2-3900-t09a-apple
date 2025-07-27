@@ -31,6 +31,10 @@ class User(Base):
     password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # fields for achievements tracking
+    total_score = Column(Integer, default=0)
+    level = Column(Integer, default=1)
+    
     created_rooms = relationship("Room", back_populates="creator")
     room_participations = relationship("RoomParticipation", back_populates="user")
     templates = relationship("GameTemplate", back_populates="creator", cascade="all, delete-orphan")
@@ -55,6 +59,14 @@ class Room(Base):
     creator = relationship("User", back_populates="created_rooms")
     participants = relationship("RoomParticipation", back_populates="room", cascade="all, delete-orphan")
     backgrounds = relationship("Background", back_populates="room", cascade="all, delete-orphan")
+    
+    # fields for achievements tracking and game summary stats
+    completed_users = Column(Integer, default=0)
+    total_success_rate = Column(Float, default=0.0)
+    total_completion_time = Column(Float, default=0.0)
+    # expected_participants default to 25, to match the approximate number of students in a tutorial class
+    expected_participants = Column(Integer, default=25, nullable=True)
+    
     @staticmethod
     def generate_room_code():
         # generate room code
@@ -70,6 +82,13 @@ class RoomParticipation(Base):
     completed_at = Column(DateTime, nullable=True)
     is_active = Column(Boolean, default=True)
 
+    # fields for achievements tracking
+    total_attempts = Column(Integer, default=0)
+    puzzles_solved = Column(Integer, default=0)
+    success_rate = Column(Float, default=0.0)
+    score = Column(Integer, default=0)
+    has_contributed_to_summary = Column(Boolean, default=False) # prevent double counting
+    
     user = relationship("User", back_populates="room_participations")
     room = relationship("Room", back_populates="participants")
 

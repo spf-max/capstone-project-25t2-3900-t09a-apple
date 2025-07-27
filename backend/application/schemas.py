@@ -81,6 +81,11 @@ class ParticipantInfo(BaseModel):
     last_activity: datetime
     is_active: bool
 
+class ParticipationProgressUpdate(BaseModel):
+    attempts: int
+    puzzles_solved: int
+    is_finished: bool = False
+
 # Input schema for updating user profile
 class UserUpdate(BaseModel):
     name: Optional[str] = None
@@ -91,6 +96,8 @@ class UserOutput(BaseModel):
     id: int
     name: str
     email: EmailStr
+    total_score: Optional[int] = 0
+    level: Optional[int] = 1
 
     class Config:
         from_attributes = True
@@ -316,3 +323,15 @@ class ShareCodeResponse(BaseModel):
     room_code: str
     message: str
     room_id: int
+    
+# Schema for room summary
+class RoomSummaryOut(BaseModel):
+    room_id: int
+    completed_users: int
+    average_success_rate: float
+    expected_participants: Optional[int] = None
+    completion_percentage: Optional[float] = None
+    average_time_spent: Optional[float] = None
+
+    class Config:
+        orm_mode = True
