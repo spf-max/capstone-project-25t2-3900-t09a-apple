@@ -7,16 +7,18 @@ from pydantic import BaseModel, EmailStr
 from backend.application.schemas import ClueCreate, ClueOut, ClueUpdate, HotspotUpdate, InteractionCreate, InteractionOut, InteractionUpdate, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import HotspotBase, HotspotCreate, HotspotOut
-from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
+from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate, OptionCreate
 from backend.application.schemas import GameTemplateCreate, GameTemplateOut
+from backend.application.schemas import ParticipationProgressUpdate, RoomSummaryOut
 import os
 import shutil
 import uuid
 from backend.application.schemas import PasswordResetConfirm, PasswordResetRequest
-from backend.database.database import Room, Puzzle
+from backend.database.database import Room, Puzzle, RoomParticipation
 from typing import Optional, List, Dict
 from backend.application.service import send_password_reset_email, verify_reset_token
 from backend.application.service import GameTemplateService
+from backend.persistence.repository import RoomParticipationRepository
 
 
 router = APIRouter()
@@ -130,7 +132,7 @@ def create_room(
     current_user_id: int = Depends(get_current_user_id),
     service: RoomService = Depends(get_room_service)
 ):
-    print("🔥 Received RoomCreate payload:", room.dict(), flush=True)
+    print("🔥 Received RoomCreate payload:", room.model_dump(), flush=True)
     try:
         # Create the basic room first
         new_room = service.create_room(
@@ -343,7 +345,74 @@ def join_room_with_code(
             "is_active": result["participation"].is_active
         }
     }
+    
+# API endpoint to get a summary of a room's stats
+@router.get("/rooms/{room_id}/summary", response_model=RoomSummaryOut)
+def get_room_summary(
+    room_id: int,
+    db: Session = Depends(get_db),
+):
+    room = db.query(Room).filter_by(id=room_id).first()
 
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+
+    participations = db.query(RoomParticipation).filter(
+        RoomParticipation.room_id == room_id,
+        RoomParticipation.completed_at != None
+    ).all()
+
+    completed_count = len(participations)
+    total_success_rate = sum(p.success_rate or 0 for p in participations)
+    total_time_spent = sum(
+        (p.completed_at - p.joined_at).total_seconds()
+        for p in participations if p.joined_at and p.completed_at
+    )
+
+    avg_success_rate = total_success_rate / completed_count if completed_count > 0 else 0.0
+    avg_time_spent = total_time_spent / completed_count if completed_count > 0 else None
+
+    completion_pct = None
+    if room.expected_participants and room.expected_participants > 0:
+        completion_pct = round((completed_count / room.expected_participants) * 100, 2)
+
+    return RoomSummaryOut(
+        room_id=room.id,
+        completed_users=completed_count,
+        average_success_rate=round(avg_success_rate * 100, 2),
+        expected_participants=room.expected_participants,
+        completion_percentage=completion_pct,
+        average_time_spent=round(avg_time_spent, 2) if avg_time_spent is not None else None
+    )
+
+# API endpoint to update the stats of a student completed a room
+@router.put("/room-participation/{room_id}/progress")
+def update_progess(
+    room_id: int,
+    data: ParticipationProgressUpdate = Body(...),
+    db: Session = Depends(get_db),
+    user_email: str = Depends(get_current_user),
+    service: UserRoomService = Depends(get_user_service)
+):
+    user = service.repo.get_user_by_email(db, user_email)
+    repo = RoomParticipationRepository(db)
+    updated = repo.update_participation_progress(
+        user_id=user.id,
+        room_id=room_id,
+        attempts=data.attempts,
+        puzzles_solved=data.puzzles_solved,
+        is_finished=data.is_finished
+    )
+    
+    return {
+        "message": "Progress updated successfully",
+        "score": updated.score,
+        "success_rate": updated.success_rate,
+        "completed_at": updated.completed_at,
+        "level": updated.user.level,
+        "total_attempts": updated.total_attempts,
+        "puzzles_solved": updated.puzzles_solved
+    }
 
 # ==========================================================
 # BACKGROUND ROUTES
@@ -492,7 +561,7 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
      # Validate target_room_id if provided
     for h in hotspots:
         if h.target_room_id is not None:
-            exists = db.query(Background).filter(Background.id == h.target_room_id).first()
+            exists = db.query(Room).filter(Room.id == h.target_room_id).first()
             if not exists:
                 raise HTTPException(
                     status_code=400,
@@ -500,7 +569,7 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
                 )
     
 
-    hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
+    hotspot_objs = [Hotspot(**h.model_dump()) for h in hotspots]
     db.add_all(hotspot_objs)
     db.commit()
     return {"detail": "Batch created", "count": len(hotspot_objs)}
@@ -580,7 +649,11 @@ def create_puzzle(
 ):
     options_with_ids = None
     if puzzle.options is not None:
-        options_with_ids = Puzzle.assign_options_id([opt.model_dump() for opt in puzzle.options])
+        parsed_options = [
+            opt if isinstance(opt, OptionCreate) else OptionCreate(**opt)
+            for opt in puzzle.options
+        ]
+        options_with_ids = Puzzle.assign_options_id([opt.model_dump() for opt in parsed_options])
 
     puzzle.options = options_with_ids
     validate_puzzle_type(puzzle.type, puzzle.options, puzzle.answer)
@@ -777,8 +850,10 @@ def load_template_as_room(
 # ==========================================================
 @router.post("/preview/{room_id}")
 def create_preview_session(room_id: int, db: Session = Depends(get_db)):
+    print("🔍 Looking for Room ID:", room_id)
     # check room exists
     room = db.query(Room).filter(Room.id == room_id).first()
+    print("💡 Room query result:", room)
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
 
