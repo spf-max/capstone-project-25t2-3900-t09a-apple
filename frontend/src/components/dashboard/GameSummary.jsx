@@ -106,7 +106,7 @@ const GameSummary = ({ room, onBack }) => {
             <span className={`category-badge ${room?.category?.toLowerCase()}`}>
               {room?.category}
             </span>
-            <span className={`level-badge ${room?.level?.toLowerCase()}`}>
+            <span className={`summary-level-badge ${room?.level?.toLowerCase()}`}>
               {room?.level === 'Easy' && '⭐'}
               {room?.level === 'Medium' && '⭐⭐'}
               {room?.level === 'Hard' && '⭐⭐⭐'}

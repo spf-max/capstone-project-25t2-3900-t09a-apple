@@ -33,7 +33,12 @@ export const AuthProvider = ({ children }) => {
         // Try to fetch user profile from backend to get current user data
         const userProfile = await api.getUserProfile();
         setIsAuthenticated(true);
-        setUser({ email: userProfile.email, name: userProfile.name });
+        setUser({ 
+          email: userProfile.email, 
+          name: userProfile.name,
+          level: userProfile.level || 1,
+          total_score: userProfile.total_score || 0
+        });
         
         // Update localStorage with fetched data
         localStorage.setItem('userEmail', userProfile.email);
@@ -51,7 +56,12 @@ export const AuthProvider = ({ children }) => {
         
         if (userEmail && userName) {
           setIsAuthenticated(true);
-          setUser({ email: userEmail, name: userName });
+          setUser({ 
+            email: userEmail, 
+            name: userName,
+            level: 1,  // Default values when API fails
+            total_score: 0
+          });
           
           // Load avatar URL from localStorage
           const savedAvatarUrl = localStorage.getItem(`avatar-url-${userEmail}`);
@@ -77,10 +87,15 @@ export const AuthProvider = ({ children }) => {
     setIsAuthenticated(true);
     
     try {
-      // Fetch user profile to get the user's name
+      // Fetch user profile to get the user's name and achievement data
       const userProfile = await api.getUserProfile();
       
-      setUser({ email: userProfile.email, name: userProfile.name });
+      setUser({ 
+        email: userProfile.email, 
+        name: userProfile.name,
+        level: userProfile.level || 1,
+        total_score: userProfile.total_score || 0
+      });
       
       // Update localStorage with fetched data
       localStorage.setItem('userName', userProfile.name);
@@ -95,7 +110,12 @@ export const AuthProvider = ({ children }) => {
       console.error('Failed to fetch user profile during login:', error);
       // Fallback to localStorage if available
       const savedUserName = localStorage.getItem('userName');
-      setUser({ email, name: savedUserName });
+      setUser({ 
+        email, 
+        name: savedUserName,
+        level: 1,  // Default values when API fails
+        total_score: 0
+      });
       // Load avatar URL for the logged-in user
       const savedAvatarUrl = localStorage.getItem(`avatar-url-${email}`);
       setAvatarUrl(savedAvatarUrl);
@@ -228,6 +248,21 @@ export const AuthProvider = ({ children }) => {
     return newSeed;
   };
 
+  const refreshUserProfile = async () => {
+    try {
+      const userProfile = await api.getUserProfile();
+      setUser(prevUser => ({
+        ...prevUser,
+        level: userProfile.level || 1,
+        total_score: userProfile.total_score || 0
+      }));
+      return userProfile;
+    } catch (error) {
+      console.error('Failed to refresh user profile:', error);
+      throw error;
+    }
+  };
+
   const value = {
     isAuthenticated,
     isLoading,
@@ -241,7 +276,8 @@ export const AuthProvider = ({ children }) => {
     updateUserProfile,
     updateUserPassword,
     updateAvatar,
-    generateNewAvatarSeed
+    generateNewAvatarSeed,
+    refreshUserProfile
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

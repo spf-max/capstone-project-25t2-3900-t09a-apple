@@ -31,19 +31,34 @@ const AchievementPanel = ({ user }) => {
     const currentLevel = user?.level || 1;
     const totalScore = user?.total_score || 0;
     
-    // Calculate XP needed for next level (exponential growth)
-    const baseXP = 1000;
-    const nextLevelXP = baseXP * Math.pow(1.5, currentLevel);
-    const currentLevelXP = currentLevel > 1 ? baseXP * Math.pow(1.5, currentLevel - 1) : 0;
-    
-    const currentXP = totalScore - currentLevelXP;
-    const progressPercentage = Math.min((currentXP / (nextLevelXP - currentLevelXP)) * 100, 100);
+    // Use backend's exact logic for level calculation
+    const getXPProgress = (totalScore) => {
+      let level = 1;
+      let threshold = 1000;
+      let currentLevelScore = totalScore;
+      
+      // Find current level and remaining score (matches backend logic)
+      while (level < 20 && currentLevelScore >= threshold) {
+        currentLevelScore -= threshold;
+        threshold = Math.floor(threshold * 1.5);
+        level++;
+      }
+      
+      return {
+        currentLevel: level,
+        currentXP: currentLevelScore,
+        xpForNextLevel: level < 20 ? threshold : 0,
+        progress: level < 20 ? (currentLevelScore / threshold) * 100 : 100
+      };
+    };
+
+    const progress = getXPProgress(totalScore);
 
     setLevelProgress({
-      currentLevel,
-      currentXP: Math.max(currentXP, 0),
-      nextLevelXP: nextLevelXP - currentLevelXP,
-      progressPercentage
+      currentLevel: progress.currentLevel,
+      currentXP: Math.max(progress.currentXP, 0),
+      nextLevelXP: progress.xpForNextLevel,
+      progressPercentage: Math.max(progress.progress, 0)
     });
   };
 
@@ -144,7 +159,7 @@ const AchievementPanel = ({ user }) => {
 
       <div className="level-section">
         <div className="level-info">
-          <div className="level-badge">
+          <div className="achievement-level-badge">
             <Star size={20} />
             Level {levelProgress.currentLevel}
           </div>

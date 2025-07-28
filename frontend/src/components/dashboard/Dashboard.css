@@ -55,10 +55,19 @@
 /* Clickable level styling */
 .user-level.clickable-level {
   cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #4FA2AF;
+  color: white;
+  font-weight: 500;
+  font-size: 13px;
+  text-align: center;
+  display: inline-block;
+  transition: all 0.2s ease;
 }
 
 .user-level.clickable-level:hover {
-  color: #475569;
+  background: #3d8a96;
 }
 
 /* Achievements view styling */

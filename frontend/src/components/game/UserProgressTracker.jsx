@@ -25,21 +25,35 @@ const UserProgressTracker = ({ user, gameCompletion }) => {
   const calculateLevelProgress = () => {
     if (!user) return { percentage: 0, currentXP: 0, nextLevelXP: 1000 };
     
-    const currentLevel = user.level || 1;
     const totalScore = user.total_score || 0;
     
-    const baseXP = 1000;
-    const nextLevelXP = baseXP * Math.pow(1.5, currentLevel);
-    const currentLevelXP = currentLevel > 1 ? baseXP * Math.pow(1.5, currentLevel - 1) : 0;
-    
-    const currentXP = totalScore - currentLevelXP;
-    const xpForNextLevel = nextLevelXP - currentLevelXP;
-    const percentage = Math.min((currentXP / xpForNextLevel) * 100, 100);
+    // Use backend's exact logic for level calculation
+    const getXPProgress = (totalScore) => {
+      let level = 1;
+      let threshold = 1000;
+      let currentLevelScore = totalScore;
+      
+      // Find current level and remaining score (matches backend logic)
+      while (level < 20 && currentLevelScore >= threshold) {
+        currentLevelScore -= threshold;
+        threshold = Math.floor(threshold * 1.5);
+        level++;
+      }
+      
+      return {
+        currentLevel: level,
+        currentXP: currentLevelScore,
+        xpForNextLevel: level < 20 ? threshold : 0,
+        progress: level < 20 ? (currentLevelScore / threshold) * 100 : 100
+      };
+    };
 
+    const progress = getXPProgress(totalScore);
+    
     return {
-      percentage,
-      currentXP: Math.max(currentXP, 0),
-      nextLevelXP: xpForNextLevel
+      percentage: progress.progress,
+      currentXP: Math.max(progress.currentXP, 0),
+      nextLevelXP: progress.xpForNextLevel
     };
   };
 
@@ -57,7 +71,7 @@ const UserProgressTracker = ({ user, gameCompletion }) => {
           <div className="user-details">
             <span className="user-name">{user.name}</span>
             <div className="level-info">
-              <span className="level-badge">LV {user.level || 1}</span>
+              <span className="progress-level-badge">LV {user.level || 1}</span>
               <span className={`score-display ${scoreAnimation ? 'animate' : ''}`}>
                 {user.total_score || 0} XP
               </span>
