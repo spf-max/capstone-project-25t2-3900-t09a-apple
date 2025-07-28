@@ -67,7 +67,6 @@ const Dashboard = ({ setCurrentView }) => {
   const [openDropdown, setOpenDropdown] = useState(null);
   const [viewingSummary, setViewingSummary] = useState(null);
 
-
   // Join Games form states for student access
   const [joinForm, setJoinForm] = useState({
     studentName: '',
@@ -502,7 +501,13 @@ const Dashboard = ({ setCurrentView }) => {
               >
                 {user?.name || 'Loading...'}
               </h3>
-              <p className="user-level">LV {user?.level || 1}</p>
+              <p 
+                className="user-level clickable-level" 
+                onClick={() => setActiveView('achievements')}
+                title="Click to view achievements and progress"
+              >
+                LV {user?.level || 1}
+              </p>
             </div>
 
             {/* Navigation menu */}
@@ -994,11 +999,23 @@ const Dashboard = ({ setCurrentView }) => {
               />
             )}
 
-            {activeView === 'settings' && (
-              <div className="settings-layout">  
-                <SettingPage setCurrentView={setCurrentView} />
+            {activeView === 'achievements' && (
+              <div className="achievements-view">
+                <div className="achievements-header">
+                  <button 
+                    className="back-button"
+                    onClick={() => setActiveView('active-games')}
+                  >
+                    ← Back to Dashboard
+                  </button>
+                  <h1 className="achievements-title">Achievements & Progress</h1>
+                </div>
                 <AchievementPanel user={user} />
               </div>
+            )}
+
+            {activeView === 'settings' && (
+              <SettingPage setCurrentView={setCurrentView} />
             )}
           </div>
         </div>

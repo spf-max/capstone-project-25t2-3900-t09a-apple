@@ -12,6 +12,7 @@ import TrueOrFalseModal from '../modals/TrueOrFalseModal';
 import TextInputModal from '../modals/InputTextModal';
 import ClueModal from '../modals/ClueModal';
 import InteractionModal from '../modals/InteractionModal';
+import PersonalResults from './PersonalResults';
 
 import clueImage from '../../assets/clue-background/clueBackground2.png'
 import api from '../../utils/api';
@@ -47,6 +48,9 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   const [interaction, setInteraction] = useState({ title: '', content: '', image: null });
   const [showInteractionModal, setShowInteractionModal] = useState(false);
+  
+  // Personal results modal state
+  const [showPersonalResults, setShowPersonalResults] = useState(false);
 
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
@@ -1070,6 +1074,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 Stay and Explore
               </button>
               <button
+                className="modal-btn results-btn"
+                onClick={() => {
+                  setShowPersonalResults(true);
+                }}
+              >
+                📊 View Results
+              </button>
+              <button
                 className="modal-btn primary escape-btn"
                 onClick={handleSuccessfulEscape}
               >
@@ -1128,6 +1140,15 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         onHide={() => setShowInteractionModal(false)}
         interaction={interaction}
       />
+
+      {/* Personal Results Modal */}
+      {showPersonalResults && (
+        <PersonalResults
+          gameData={session.gameData}
+          playerName={session.playerName}
+          onClose={() => setShowPersonalResults(false)}
+        />
+      )}
     </GameViewport>
   );
 };
