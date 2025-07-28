@@ -906,6 +906,7 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
         "room_code": room.room_code,
         "category": room.category,
         "level": room.level,
+        "description": room.description,
         "time_limit": room.time_limit,
         "scenes": scenes,
         "puzzles": [p.to_dict() for p in puzzles],
