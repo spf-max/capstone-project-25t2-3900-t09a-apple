@@ -561,7 +561,7 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
      # Validate target_room_id if provided
     for h in hotspots:
         if h.target_room_id is not None:
-            exists = db.query(Room).filter(Room.id == h.target_room_id).first()
+            exists = db.query(Background).filter(Background.id == h.target_room_id).first()
             if not exists:
                 raise HTTPException(
                     status_code=400,
