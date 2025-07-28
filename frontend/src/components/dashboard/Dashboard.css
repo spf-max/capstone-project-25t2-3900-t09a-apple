@@ -48,8 +48,21 @@
   height: 80px;
   margin: 0 auto 12px;
   border-radius: 50%;
-  overflow: hidden;
-  background-color: #e5e7eb;
+}
+
+/* Settings layout styles */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 24px;
+  height: 100%;
+}
+
+@media (max-width: 1024px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
 }
 
 .user-avatar img {

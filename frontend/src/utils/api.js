@@ -210,7 +210,11 @@ class ApiClient {
   
   deleteInteraction(interactionId) {
     return this.delete(`/interactions/${interactionId}`);
-  }  
+  }
+
+  getRoomSummary(roomId) {
+    return this.get(`/rooms/${roomId}/summary`);
+  }
 }
 
 export default new ApiClient();

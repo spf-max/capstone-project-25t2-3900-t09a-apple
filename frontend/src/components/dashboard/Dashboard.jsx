@@ -26,6 +26,8 @@ import Avatar from 'boring-avatars';
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
 import EditGamePage from './EditGamePage';
+import GameSummary from './GameSummary';
+import AchievementPanel from './AchievementPanel';
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
 import PinModal from '../modals/PinModal';
@@ -63,6 +65,7 @@ const Dashboard = ({ setCurrentView }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [editingRoom, setEditingRoom] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
+  const [viewingSummary, setViewingSummary] = useState(null);
 
 
   // Join Games form states for student access
@@ -270,8 +273,9 @@ const Dashboard = ({ setCurrentView }) => {
 
     switch (action) {
       case 'results':
-        // Handle results action
-        alert(`View results for: ${room.title}`);
+        // Handle results action - show game summary
+        setViewingSummary(room);
+        setActiveView('summary');
         break;
       case 'share':
         // Handle share action - open PIN modal
@@ -498,7 +502,7 @@ const Dashboard = ({ setCurrentView }) => {
               >
                 {user?.name || 'Loading...'}
               </h3>
-              <p className="user-level">LV 1</p>
+              <p className="user-level">LV {user?.level || 1}</p>
             </div>
 
             {/* Navigation menu */}
@@ -980,8 +984,21 @@ const Dashboard = ({ setCurrentView }) => {
 
 
 
+            {activeView === 'summary' && (
+              <GameSummary 
+                room={viewingSummary}
+                onBack={() => {
+                  setActiveView('active-games');
+                  setViewingSummary(null);
+                }}
+              />
+            )}
+
             {activeView === 'settings' && (
-              <SettingPage setCurrentView={setCurrentView} />
+              <div className="settings-layout">  
+                <SettingPage setCurrentView={setCurrentView} />
+                <AchievementPanel user={user} />
+              </div>
             )}
           </div>
         </div>
