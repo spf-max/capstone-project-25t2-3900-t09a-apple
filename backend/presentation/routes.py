@@ -7,7 +7,7 @@ from pydantic import BaseModel, EmailStr
 from backend.application.schemas import ClueCreate, ClueOut, ClueUpdate, HotspotUpdate, InteractionCreate, InteractionOut, InteractionUpdate, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import HotspotBase, HotspotCreate, HotspotOut
-from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate
+from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate, OptionCreate
 from backend.application.schemas import GameTemplateCreate, GameTemplateOut
 from backend.application.schemas import ParticipationProgressUpdate, RoomSummaryOut
 import os
@@ -132,7 +132,7 @@ def create_room(
     current_user_id: int = Depends(get_current_user_id),
     service: RoomService = Depends(get_room_service)
 ):
-    print("🔥 Received RoomCreate payload:", room.dict(), flush=True)
+    print("🔥 Received RoomCreate payload:", room.model_dump(), flush=True)
     try:
         # Create the basic room first
         new_room = service.create_room(
@@ -569,7 +569,7 @@ def create_hotspots(hotspots: List[HotspotCreate], db: Session = Depends(get_db)
                 )
     
 
-    hotspot_objs = [Hotspot(**h.dict()) for h in hotspots]
+    hotspot_objs = [Hotspot(**h.model_dump()) for h in hotspots]
     db.add_all(hotspot_objs)
     db.commit()
     return {"detail": "Batch created", "count": len(hotspot_objs)}
@@ -649,7 +649,11 @@ def create_puzzle(
 ):
     options_with_ids = None
     if puzzle.options is not None:
-        options_with_ids = Puzzle.assign_options_id([opt.model_dump() for opt in puzzle.options])
+        parsed_options = [
+            opt if isinstance(opt, OptionCreate) else OptionCreate(**opt)
+            for opt in puzzle.options
+        ]
+        options_with_ids = Puzzle.assign_options_id([opt.model_dump() for opt in parsed_options])
 
     puzzle.options = options_with_ids
     validate_puzzle_type(puzzle.type, puzzle.options, puzzle.answer)

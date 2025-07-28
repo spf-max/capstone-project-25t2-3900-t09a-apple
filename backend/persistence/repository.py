@@ -3,7 +3,7 @@ from backend.database.database import Task, TaskDatabase, User, Room, RoomPartic
 from backend.database.database import Puzzle, Hotspot, Background
 from typing import List, Optional
 from fastapi import Depends
-from datetime import datetime
+from datetime import datetime, timezone
 
 class UserRepository:
     def __init__(self, db: Session):

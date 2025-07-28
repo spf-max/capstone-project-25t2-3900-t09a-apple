@@ -66,6 +66,15 @@ def setup_room_with_escape(token, educator_email, expected_participants=1):
     room_code = code_res.json()["room_code"]
     return room_id, room_code
 
+def simulate_room_completion(token, room_id, room_code, attempts=5, puzzles_solved=3, is_finished=True):
+    client.post("/api/rooms/join", headers={"Authorization": f"Bearer {token}"}, json={"room_code": room_code})
+    
+    client.put(f"/api/room-participation/{room_id}/progress", json={
+        "attempts": attempts,
+        "puzzles_solved": puzzles_solved,
+        "is_finished": is_finished
+    }, headers={"Authorization": f"Bearer {token}"})
+    
 def test_user_levels_up():
     # Register educator
     client.post("/api/register", json={
@@ -83,26 +92,20 @@ def test_user_levels_up():
     })
     student_token = get_auth_token("player@test.com", "playpass")
 
-    total_score = 0
-
+    room_ids = []
+    room_codes = []
+    
     for i in range(4):  # simulate 4 room completions
         room_id, room_code = setup_room_with_escape(edu_token, "edu@test.com")
+        room_ids.append(room_id)
+        room_codes.append(room_code)
 
-        # Join
-        client.post("/api/rooms/join", headers={"Authorization": f"Bearer {student_token}"}, json={"room_code": room_code})
+    for i in range(4):
+        simulate_room_completion(student_token, room_ids[i], room_codes[i], attempts=5, puzzles_solved=3, is_finished=True)
+        user = client.get("/api/users/profile", headers={"Authorization": f"Bearer {student_token}"}).json()
 
-        # Complete room
-        client.put(f"/api/room-participation/{room_id}/progress", json={
-            "attempts": 5,               # 3/5 = 0.6 success rate
-            "puzzles_solved": 3,
-            "is_finished": True
-        }, headers={"Authorization": f"Bearer {student_token}"})
+        print("🎯 Final score:", user["total_score"])
+        print("🎉 Final level:", user["level"])
 
-    # Fetch student profile
-    user = client.get("/api/users/profile", headers={"Authorization": f"Bearer {student_token}"}).json()
-
-    print("🎯 Final score:", user["total_score"])
-    print("🎉 Final level:", user["level"])
-
-    #assert user["total_score"] >= 1000
-    #assert user["level"] >= 2
+        assert user["total_score"] >= 1000 * i
+        assert user["level"] >= i
