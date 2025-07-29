@@ -398,7 +398,7 @@ class GameTemplateService:
 
         room = Room(
             name=f"{template.name} (Copy)",
-            description=template.description,
+            description = f"Room copied from template {template.id}",
             category=template.category,
             level=template.level,
             time_limit=template.time_limit,

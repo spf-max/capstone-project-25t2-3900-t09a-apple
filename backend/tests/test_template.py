@@ -81,6 +81,7 @@ def test_create_game_template_and_load():
 
     # 4. Create Template
     template_payload = {
+        "room_id": room_id,
         "name": "Math Basics Template",
         "category": "Math",
         "level": "Difficult",
@@ -172,10 +173,94 @@ def test_create_game_template_and_load():
     assert isinstance(room["created_at"], str)
     assert room["room_code"] is None 
     
+def test_delete_game_template():
+    user_id, headers = register_and_login_user()
 
+    # 1. Create Room
+    room_payload = {
+        "name": "Math Room",
+        "description": "Math level 6",
+        "category": "Math",
+        "level": "6",
+        "time_limit": 60
+    }
+    room_resp = client.post("/api/room", json=room_payload, headers=headers)
+    assert room_resp.status_code == 200
+    room_id = room_resp.json()["id"]
 
+    # 2. Add Background
+    with open("backend/tests/assets/1.png", "rb") as f:
+        bg_resp = client.post(
+            f"/api/room/{room_id}/background",
+            headers=headers,
+            data={"scene_name": "Math Scene"},
+            files={"file": ("1.png", f, "image/png")}
+        )
+    assert bg_resp.status_code == 200
+    background_id = bg_resp.json()["background_id"]
+    image_path = bg_resp.json()["image_path"]
+
+    response = client.post("/api/hotspots/batch", json=[
+        {
+            "background_id": background_id,
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.4,
+            "target_room_id": room_id
+        }
+    ])
     
+    # 3. Add Puzzle
+    puzzle_payload = {
+        "room_id": room_id,
+        "type": "multiple_choice",
+        "question": "What is 3 x 4?",
+        "options": [{"text": "7"}, {"text": "12"}, {"text": "9"}],
+        "answer": "12"
+    }
+    puzzle_resp = client.post("/api/puzzles", json=puzzle_payload, headers=headers)
+    assert puzzle_resp.status_code == 200
 
+    # 4. Create Template
+    template_payload = {
+        "room_id": room_id,
+        "name": "Math Basics Template",
+        "category": "Math",
+        "level": "Difficult",
+        "backgrounds": [
+            {
+                "image_path": image_path,
+                "scene_name": "Math Scene",
+                "hotspots": [
+                    {
+                        "x": 0.1,
+                        "y": 0.2,
+                        "width": 0.3,
+                        "height": 0.4,
+                        "type": "puzzle",
+                        "puzzle": {
+                            "question": "What is 3 x 4?",
+                            "answer": "12",
+                            "type": "multiple_choice",
+                            "options": ["7", "12", "9"]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+    template_resp = client.post("/api/game-templates", json=template_payload, headers=headers)
+    assert template_resp.status_code == 200
+    template_id = template_resp.json()["id"]
 
-    
-    
+    # Validate template deletion
+    delete_resp = client.delete(f"/api/game-templates/{template_id}", headers=headers)
+    assert delete_resp.status_code == 200
+    assert delete_resp.json()["message"] == "Game template deleted successfully"
+
+    list_resp = client.get("/api/game-templates", headers=headers)
+    assert list_resp.status_code == 200
+    templates = list_resp.json()
+    assert not any(t["id"] == template_id for t in templates)
+      
