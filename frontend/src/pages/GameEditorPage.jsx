@@ -288,9 +288,7 @@ const GameEditorPage = () => {
 
           let targetRoomId = null;
           if (hotspot.type === 'navigation' && hotspot.targetScene !== '') {
-            targetRoomId = backgroundIdMapping[hotspot.targetScene.toString()] || null;
-            console.log(`[DEBUG] Navigation hotspot - targetScene: ${hotspot.targetScene}, mapped to background: ${targetRoomId}`);
-            console.log(`[DEBUG] Available background mapping:`, backgroundIdMapping);
+            targetRoomId = completeGameData.backgroundIdMapping?.[hotspot.targetScene.toString()] || null;
           }
 
           const data = {
