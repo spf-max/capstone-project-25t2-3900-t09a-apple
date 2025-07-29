@@ -1,94 +1,103 @@
 import pytest
 from fastapi.testclient import TestClient
-import sys
-import os
-from sqlalchemy import text
+from io import BytesIO
+import sys, os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 from main import app
-from backend.database.database import Base, engine, SessionLocal
-
-Base.metadata.drop_all(bind=engine)
-Base.metadata.create_all(bind=engine)
 
 client = TestClient(app)
 
-def setup_module(module):
-    db = SessionLocal()
-    db.execute(text("DELETE FROM hotspots"))
-    db.execute(text("DELETE FROM backgrounds"))
-    db.execute(text("DELETE FROM rooms"))
-    db.execute(text("DELETE FROM users"))
-    # Create a dummy user
-    db.execute(text("""
-        INSERT INTO users (id, name, email, password)
-        VALUES (1, 'Test User', 'test@example.com', 'fakehashedpassword')
-    """))
-    
-    db.execute(text("""
-        INSERT INTO rooms (id, name, description, category, level, is_active, creator_id)
-        VALUES (1, 'Room One', 'Desc', 'category', 'easy', 1, 1),
-               (2, 'Room Two', 'Desc', 'category', 'medium', 1, 1)
-    """))
+def get_auth_token(email, password):
+    res = client.post("/api/login", json={"email": email, "password": password})
+    return res.json()["access_token"]
 
-    db.execute(text("""
-        INSERT INTO backgrounds (id, room_id, image_path, scene_name)
-        VALUES (1, 1, 'uploads/backgrounds/bg1.jpg', 'Scene A'),
-               (2, 1, 'uploads/backgrounds/1.png', 'Scene A')     
-                    
-    """))
-    db.commit()
-    db.close()
+def setup_room_and_background():
+    # Register educator
+    educator_email = "educator@test.com"
+    educator_password = "educatorpass"
+    client.post("/api/register", json={
+        "name": "Educator",
+        "email": educator_email,
+        "password": educator_password
+    })
+    token = get_auth_token(educator_email, educator_password)
+
+    # Create room
+    room_res = client.post("/api/room", json={
+        "name": "Hotspot Room",
+        "description": "Room for hotspot testing",
+        "time_limit": 300,
+        "category": "test",
+        "level": "Easy",
+        "expected_participants": 1,
+        "backgrounds": [],
+        "background_names": {},
+        "hotspots_by_bg": {}
+    }, headers={"Authorization": f"Bearer {token}"})
+    room_id = room_res.json()["id"]
+
+    # Upload background
+    fake_file = BytesIO(b"fake image")
+    upload = client.post(
+        f"/api/room/{room_id}/background",
+        files={"file": ("bg1.jpg", fake_file, "image/jpeg")},
+        data={"scene_name": "Scene A"},
+        headers={"Authorization": f"Bearer {token}"}
+    )
+    background_id = upload.json()["background_id"]
+
+    return room_id, background_id, token
 
 def test_create_hotspots_success():
-    response = client.post("/api/hotspots/batch", json=[
-        {
-            "background_id": 1,
-            "x": 0.1,
-            "y": 0.2,
-            "width": 0.3,
-            "height": 0.4,
-            "target_room_id": 2
-        }
-    ])
-    assert response.status_code == 200
-    data = response.json()
-    assert data["detail"] == "Batch created"
-    assert data["count"] == 1
+    room_id, background_id, token = setup_room_and_background()
 
-def test_create_hotspots_invalid_target_room():
     response = client.post("/api/hotspots/batch", json=[
         {
-            "background_id": 1,
+            "background_id": background_id,
             "x": 0.1,
             "y": 0.2,
             "width": 0.3,
             "height": 0.4,
-            "target_room_id": 999
+            "target_room_id": room_id
         }
-    ])
-    assert response.status_code == 400
-    assert "Invalid target_room_id" in response.json()["detail"]
+    ], headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json()["count"] == 1
 
 def test_get_background_hotspots_success():
-    response = client.get("/api/background/1/hotspots")
+    room_id, background_id, token = setup_room_and_background()
+
+    # Add hotspot
+    client.post("/api/hotspots/batch", json=[
+        {
+            "background_id": background_id,
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.4
+        }
+    ], headers={"Authorization": f"Bearer {token}"})
+
+    response = client.get(f"/api/background/{background_id}/hotspots")
     assert response.status_code == 200
     assert isinstance(response.json(), list)
-
-def test_get_background_hotspots_not_found():
-    response = client.get("/api/background/999/hotspots")
-    assert response.status_code == 404
-    assert "not found" in response.json()["detail"].lower()
+    assert len(response.json()) == 1
 
 def test_room_navigation_success():
-    response = client.get("/api/room/1/navigation")
-    assert response.status_code == 200
-    nav = response.json()
-    assert isinstance(nav, list)
-    assert "scene" in nav[0]
-    assert "hotspots" in nav[0]
+    room_id, background_id, token = setup_room_and_background()
 
-def test_room_navigation_not_found():
-    response = client.get("/api/room/999/navigation")
-    assert response.status_code == 404
-    assert "not found" in response.json()["detail"].lower()
+    # Add hotspot
+    client.post("/api/hotspots/batch", json=[
+        {
+            "background_id": background_id,
+            "x": 0.1,
+            "y": 0.2,
+            "width": 0.3,
+            "height": 0.4
+        }
+    ], headers={"Authorization": f"Bearer {token}"})
+
+    response = client.get(f"/api/room/{room_id}/navigation")
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)

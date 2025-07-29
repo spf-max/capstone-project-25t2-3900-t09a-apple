@@ -17,6 +17,10 @@ Base.metadata.create_all(bind=engine)
 
 client = TestClient(app)
 
+def get_auth_token(email, password):
+    res = client.post("/api/login", json={"email": email, "password": password})
+    return res.json()["access_token"]
+
 def setup_module(module):
     db = SessionLocal()
     db.execute(text("DELETE FROM backgrounds"))
@@ -43,6 +47,29 @@ def setup_module(module):
         f.write(b"dummy image data")
 
 def test_upload_background_success():
+        # Step 1: Register educator
+    client.post("/api/register", json={
+        "name": "Test Educator",
+        "email": "educator@test.com",
+        "password": "testpass"
+    })
+    token = get_auth_token("educator@test.com", "testpass")
+
+    # Step 2: Create a room
+    room_res = client.post("/api/room", json={
+        "name": "Background Upload Room",
+        "description": "Test Room for Background Upload",
+        "time_limit": 300,
+        "category": "Test",
+        "level": "Easy",
+        "expected_participants": 1,
+        "backgrounds": [],
+        "background_names": {},
+        "hotspots_by_bg": {}
+    }, headers={"Authorization": f"Bearer {token}"})
+    assert room_res.status_code == 200
+    room_id = room_res.json()["id"]
+    
     fake_file = BytesIO(b"fake image")
     response = client.post(
         "/api/room/1/background",
@@ -65,10 +92,52 @@ def test_upload_background_invalid_room():
     assert "Room not found" in response.json()["detail"]
 
 def test_delete_background_success():
-    response = client.delete("/api/backgrounds/1")
-    assert response.status_code == 200
-    assert "deleted successfully" in response.json()["detail"].lower()
-    assert not os.path.exists("uploads/backgrounds/to_delete.jpg")
+    # Setup: Create a room first
+    educator_email = "educator@test.com"
+    educator_password = "educatorpass"
+    client.post("/api/register", json={
+        "name": "Edu",
+        "email": educator_email,
+        "password": educator_password
+    })
+    token = get_auth_token(educator_email, educator_password)
+
+    room_res = client.post("/api/room", json={
+        "name": "Room for deletion test",
+        "description": "testing",
+        "time_limit": 300,
+        "category": "test",
+        "level": "Easy",
+        "expected_participants": 1,
+        "backgrounds": [],
+        "background_names": {},
+        "hotspots_by_bg": {}
+    }, headers={"Authorization": f"Bearer {token}"})
+    room_id = room_res.json()["id"]
+
+    # Upload background
+    fake_file = BytesIO(b"fake image")
+    upload_res = client.post(
+        f"/api/room/{room_id}/background",
+        files={"file": ("to_delete.jpg", fake_file, "image/jpeg")},
+        data={"scene_name": "ToDelete"},
+        headers={"Authorization": f"Bearer {token}"}
+    )
+    assert upload_res.status_code == 200
+    background_id = upload_res.json()["background_id"]
+    image_path = upload_res.json()["image_path"]
+
+    # Resolve full path safely
+    full_image_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../", image_path))
+    assert os.path.exists(full_image_path)
+
+    # Delete background
+    del_res = client.delete(f"/api/backgrounds/{background_id}")
+    assert del_res.status_code == 200
+    assert "deleted successfully" in del_res.json()["detail"].lower()
+
+    # Confirm file deletion
+    assert not os.path.exists(full_image_path)
 
 def test_delete_background_not_found():
     response = client.delete("/api/backgrounds/999")
