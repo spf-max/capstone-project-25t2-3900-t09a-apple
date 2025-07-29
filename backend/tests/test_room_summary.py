@@ -2,21 +2,31 @@ import pytest
 from fastapi.testclient import TestClient
 import sys
 import os
+from datetime import datetime, timedelta
+from io import BytesIO
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 from main import app
-from backend.database.database import Base, engine
+from backend.database.database import Base, engine, SessionLocal, User, RoomParticipation
 
 client = TestClient(app)
 
 Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
 
+def patch_joined_time(user_email, room_id, minutes_ago):
+    db = SessionLocal()
+    user = db.query(User).filter(User.email == user_email).first()
+    if not user:
+        raise ValueError(f"No user found with email {user_email}")
+    participation = db.query(RoomParticipation).filter_by(user_id=user.id, room_id=room_id).first()
+    participation.joined_at = datetime.utcnow() - timedelta(minutes=minutes_ago)
+    db.commit()
+    db.close()
+    
 def get_auth_token(email, password):
     res = client.post("/api/login", json={"email": email, "password": password})
     return res.json()["access_token"]
-
-from io import BytesIO
 
 def setup_educator_and_room(expected_participants=1):
     educator_email = "educator@test.com"
@@ -96,7 +106,9 @@ def register_and_join(email, password, room_code):
 def test_single_user_completes_room():
     _, room_id, room_code = setup_educator_and_room(expected_participants=1)
 
-    student_token = register_and_join("student1@test.com", "pass1", room_code)
+    student_email = "student1@test.com"
+    student_token = register_and_join(student_email, "pass1", room_code)
+    patch_joined_time(student_email, room_id, minutes_ago=12)
 
     # Complete room
     client.put(f"/api/room-participation/{room_id}/progress", json={
@@ -111,7 +123,7 @@ def test_single_user_completes_room():
     assert summary["expected_participants"] == 25
     assert summary["completion_percentage"] == 4.0
     assert summary["average_success_rate"] == 60.0
-    assert summary["average_time_spent"] is not None
+    assert summary["average_time_spent"] >= 720  # 12 minutes in seconds
 
 def test_incomplete_user_not_in_summary():
     _, room_id, room_code = setup_educator_and_room(expected_participants=1)
