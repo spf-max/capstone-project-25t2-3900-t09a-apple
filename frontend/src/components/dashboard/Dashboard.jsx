@@ -64,7 +64,6 @@ const Dashboard = ({ setCurrentView }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [editingRoom, setEditingRoom] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
-  const [gameToSaveAsTemplate, setGameToSaveAsTemplate] = useState(null);
 
   // Join Games form states for student access
   const [joinForm, setJoinForm] = useState({
@@ -266,7 +265,7 @@ const Dashboard = ({ setCurrentView }) => {
       console.error("No game data provided for template generation.");
       return null;
     }
-  
+
     return {
       room_id: gameData.room_id,
       name: gameData.room_name,
@@ -274,7 +273,7 @@ const Dashboard = ({ setCurrentView }) => {
       category: gameData.category,
       level: gameData.level,
       time_limit: gameData.time_limit,
-  
+
       backgrounds: (gameData.scenes || []).map(scene => ({
         image_path: scene.image_path,
         scene_name: scene.scene,
@@ -282,7 +281,7 @@ const Dashboard = ({ setCurrentView }) => {
           const puzzle = hs.puzzle_id
             ? (gameData.puzzles || []).find(p => p.id === hs.puzzle_id)
             : null;
-  
+
           return {
             x: hs.x,
             y: hs.y,
@@ -293,21 +292,21 @@ const Dashboard = ({ setCurrentView }) => {
             target_room_id: hs.target_room_id || null,
             escape_message: hs.escape_message || null,
             required_puzzles: hs.required_puzzles || null,
-  
+
             puzzle: puzzle
               ? {
-                  type: puzzle.type,
-                  question: puzzle.question,
-                  options: puzzle.options ? puzzle.options.map(o => o.text) : null,
-                  answer: puzzle.answer,
-                  image_path: puzzle.image_path
-                }
+                type: puzzle.type,
+                question: puzzle.question,
+                options: puzzle.options ? puzzle.options.map(o => o.text) : null,
+                answer: puzzle.answer,
+                image_path: puzzle.image_path
+              }
               : null,
-  
+
             clue: hs.clue_id
               ? (gameData.clues || []).find(c => c.id === hs.clue_id) || null
               : null,
-  
+
             interaction: hs.interaction_id
               ? (gameData.interactions || []).find(i => i.id === hs.interaction_id) || null
               : null
@@ -316,18 +315,18 @@ const Dashboard = ({ setCurrentView }) => {
       }))
     };
   }
-  
+
   // save gameData to templates
   const handleSaveToTemplates = async (roomId) => {
     const parsedId = parseInt(roomId, 10);
-  
+
     try {
-      const gameData = await api.get(`/room/${parsedId}/game-data`);  
+      const gameData = await api.get(`/room/${parsedId}/game-data`);
       const payload = getTemplatePayload(gameData);
-  
+
       const response = await api.saveAsTemplate(payload);
       console.log("Template saved:", response.data);
-  
+
       setSuccessMessage(
         `Game "${truncateTitle(gameData.room_name || "Untitled")}" has been saved as a template successfully!`
       );
@@ -337,7 +336,7 @@ const Dashboard = ({ setCurrentView }) => {
       setError(error.message || "Failed to save template. Please try again later.");
     }
   };
-  
+
   // Toggle dropdown menu for room actions
   const toggleDropdown = (roomId) => {
     setOpenDropdown(openDropdown === roomId ? null : roomId);
@@ -363,6 +362,7 @@ const Dashboard = ({ setCurrentView }) => {
         break;
       case 'add_to_templates':
         handleSaveToTemplates(room.id);
+        break;
       default:
         break;
     }
