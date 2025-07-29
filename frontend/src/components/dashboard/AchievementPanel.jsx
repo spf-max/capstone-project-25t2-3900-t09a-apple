@@ -2,12 +2,10 @@ import { useState, useEffect } from 'react';
 import { 
   Trophy, 
   Star, 
-  Target, 
+  Target,
   Zap, 
   Award,
-  TrendingUp,
-  Clock,
-  Users
+  TrendingUp
 } from 'lucide-react';
 import './AchievementPanel.css';
 
@@ -222,24 +220,6 @@ const AchievementPanel = ({ user }) => {
               </div>
             );
           })}
-        </div>
-
-        <div className="stats-summary">
-          <div className="stat-item">
-            <Users size={16} />
-            <span>Achievements Earned</span>
-            <strong>{achievements.filter(a => a.earned).length}/{achievements.length}</strong>
-          </div>
-          <div className="stat-item">
-            <Target size={16} />
-            <span>Total XP Earned</span>
-            <strong>{user?.total_score || 0}</strong>
-          </div>
-          <div className="stat-item">
-            <Star size={16} />
-            <span>Current Level</span>
-            <strong>{user?.level || 1}</strong>
-          </div>
         </div>
       </div>
     </div>
