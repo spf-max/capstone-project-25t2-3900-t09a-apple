@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from backend.database.database import Clue, Interaction, Room, TemplateClue, TemplateInteraction
-from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
+from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, delete_template, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
 from backend.persistence.repository import create_game_template, get_templates_by_user, get_template_by_id
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema, GameTemplateCreate
@@ -381,6 +381,17 @@ class GameTemplateService:
             raise HTTPException(status_code=404, detail="Template not found or not owned by user")
         
         return template
+    
+    def delete_game_template(self, template_id: int, user_id: int, db: Session):
+        game_template = self.get_game_template_by_id(template_id, user_id, db)
+        if not game_template:
+            raise HTTPException(status_code=404, detail="Game template not found")
+
+        if game_template.creator_id != user_id:
+            raise HTTPException(status_code=403, detail="Not authorized to delete this template")
+
+        delete_template(db, game_template)
+        return {"message": "Game template deleted successfully"}
 
     def load_template_into_room(self, template_id: int, user_id: int, db: Session):
         template = self.get_game_template_by_id(template_id, user_id, db)
@@ -460,6 +471,10 @@ class GameTemplateService:
         db.commit()
         return room
 
+
+def get_game_template_service(repo=Depends(get_user_repository)):
+    return GameTemplateService(repo)
+   
 # Business logic
 class TaskService:
     def __init__(self, db: Session):

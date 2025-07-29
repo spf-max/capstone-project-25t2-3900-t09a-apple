@@ -197,6 +197,10 @@ def create_game_template(db: Session, name: str, description: str, creator_id: i
     db.refresh(template)
     return template
 
+def delete_template(db: Session, game_template: GameTemplate):
+    db.delete(game_template)
+    db.commit()
+
 def get_templates_by_user(db: Session, user_id: int):
     return db.query(GameTemplate).filter(GameTemplate.creator_id == user_id).all()
 

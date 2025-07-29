@@ -262,9 +262,9 @@ class TemplateHotspot(Base):
 
     background = relationship("TemplateBackground", back_populates="hotspots", foreign_keys=[background_id])
     target_background = relationship("TemplateBackground", foreign_keys=[target_room_id])
-    puzzle = relationship("TemplatePuzzle", back_populates="hotspot", uselist=False)
-    clue = relationship("TemplateClue", back_populates="hotspot", uselist=False)
-    interaction = relationship("TemplateInteraction", back_populates="hotspot", uselist=False)
+    puzzle = relationship("TemplatePuzzle", back_populates="hotspot", cascade="all, delete-orphan", uselist=False, single_parent=True)
+    clue = relationship("TemplateClue", back_populates="hotspot", cascade="all, delete-orphan", uselist=False, single_parent=True)
+    interaction = relationship("TemplateInteraction", back_populates="hotspot", cascade="all, delete-orphan", uselist=False, single_parent=True)
 
 class TemplatePuzzle(Base):
     __tablename__ = "template_puzzles"
