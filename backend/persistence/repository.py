@@ -1,8 +1,9 @@
 from sqlalchemy.orm import Session, joinedload
 from backend.database.database import Task, TaskDatabase, User, Room, RoomParticipation, SessionLocal, get_db, GameTemplate
+from backend.database.database import Puzzle, Hotspot, Background
 from typing import List, Optional
 from fastapi import Depends
-from datetime import datetime
+from datetime import datetime, timezone
 
 class UserRepository:
     def __init__(self, db: Session):
@@ -116,7 +117,64 @@ class RoomParticipationRepository:
             RoomParticipation.user_id == user_id,
             RoomParticipation.is_active == True
         ).first()
+        
+    def update_participation_progress(
+        self,
+        user_id: int,
+        room_id: int,
+        attempts: int,
+        puzzles_solved: int,
+        is_finished: bool
+    ) -> RoomParticipation:
+        participation = self.get_participation(user_id, room_id)
 
+        if not participation:
+            raise ValueError("Participation not found")
+        
+        participation.total_attempts += attempts
+        participation.puzzles_solved += puzzles_solved
+
+        # Get total puzzles and escape requirement
+        puzzle_count = self.db.query(Puzzle).filter_by(room_id=room_id).count()
+        escape_hotspot = (
+            self.db.query(Hotspot)
+            .join(Hotspot.background)
+            .filter(
+                Background.room_id == room_id,
+                Hotspot.type == "escape"
+            )
+            .first()
+        )
+
+        required_to_escape = (
+            escape_hotspot.required_puzzles
+            if escape_hotspot and escape_hotspot.required_puzzles
+            else puzzle_count
+        )
+
+        if is_finished and participation.completed_at is None and participation.puzzles_solved >= required_to_escape:
+            participation.completed_at = datetime.utcnow()
+            duration = (participation.completed_at - participation.joined_at).total_seconds()
+            participation.success_rate = required_to_escape / participation.total_attempts
+            room = self.db.query(Room).filter(Room.id == room_id).first()
+            room_level = room.level if room else "easy"
+            participation.score = compute_score(duration, participation.success_rate, required_to_escape, room_level)
+
+            # Only count the user once in the summary
+            if not participation.has_contributed_to_summary:
+                room = self.db.query(Room).filter_by(id=room_id).first()
+                room.completed_users += 1
+                room.total_success_rate += participation.success_rate
+                participation.has_contributed_to_summary = True
+
+            # Update user stats
+            user = self.db.query(User).filter_by(id=user_id).first()
+            user.total_score += participation.score
+            user.level = get_level_from_score(user.total_score)
+
+        self.db.commit()
+        self.db.refresh(participation)
+        return participation
 
 def get_db():
     db = SessionLocal()
@@ -153,6 +211,30 @@ def get_room_repository(db: Session = Depends(get_db)):
 
 def get_participation_repository(db: Session = Depends(get_db)):
     return RoomParticipationRepository(db)
+
+def compute_score(duration: float, success_rate: float, required_puzzles: int, room_level: str) -> int:
+    # Bonus: less time gets higher multiplier (capped)
+    time_bonus = max(0.5, min(2.0, 3000 / duration)) if duration > 0 else 2.0
+
+    # Difficulty multiplier
+    level_multiplier = {
+        "easy": 1.0,
+        "medium": 1.5,
+        "difficult": 2.0
+    }.get(room_level.lower(), 1.0)
+
+    # Raw score with enhancement
+    base_score = 1000 * success_rate * time_bonus * level_multiplier
+    return int(base_score)
+
+def get_level_from_score(total_score: int) -> int:
+    level = 1
+    threshold = 1000  # initial XP needed for level 2
+    while level < 20 and total_score >= threshold:
+        total_score -= threshold
+        threshold = int(threshold * 1.5)
+        level += 1
+    return level
 
 '''
 def create_game_from_template(self, template, user_id: int, db: Session):

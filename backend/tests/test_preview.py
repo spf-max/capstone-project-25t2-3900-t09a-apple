@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 import sys
 import os
 from sqlalchemy import text
+from io import BytesIO
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
@@ -15,57 +16,75 @@ Base.metadata.create_all(bind=engine)
 
 client = TestClient(app)
 
-def setup_module(module):
-    db = SessionLocal()
+@pytest.fixture
+def setup_preview_data():
+    # Register user
+    client.post("/api/register", json={
+        "name": "Edu",
+        "email": "test@example.com",
+        "password": "edupass"
+    })
 
-    # Clean DB tables
-    db.execute(text("DELETE FROM preview_sessions"))
-    db.execute(text("DELETE FROM hotspots"))
-    db.execute(text("DELETE FROM backgrounds"))
-    db.execute(text("DELETE FROM puzzles"))
-    db.execute(text("DELETE FROM rooms"))
-    db.execute(text("DELETE FROM users"))
-    
-    db.execute(text("""
-        INSERT INTO users (id, name, email, password)
-        VALUES (1, 'Test User', 'test@example.com', 'fakehashedpassword')
-    """))
-    
-    # Insert valid room
-    db.execute(text("""
-        INSERT INTO rooms (id, name, description, category, level, is_active, creator_id)
-        VALUES (1, 'Preview Room', 'A testable room.', 'escape', 'easy', 1, 1)
-    """))
+    # Get token
+    login_res = client.post("/api/login", json={
+        "email": "test@example.com",
+        "password": "edupass"
+    })
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
 
-    # Insert background
-    db.execute(text("""
-        INSERT INTO backgrounds (id, room_id, image_path, scene_name)
-        VALUES (1, 1, 'uploads/backgrounds/sample.jpg', 'Scene 1')
-    """))
+    # Create room
+    room_res = client.post("/api/room", json={
+        "name": "Preview Room",
+        "description": "A testable room.",
+        "time_limit": 300,
+        "category": "escape",
+        "level": "easy",
+        "expected_participants": 1,
+        "backgrounds": [],
+        "background_names": {},
+        "hotspots_by_bg": {}
+    }, headers=headers)
+    room_id = room_res.json()["id"]
 
-    # Insert hotspot
-    db.execute(text("""
-        INSERT INTO hotspots (id, background_id, x, y, width, height, target_room_id, type)
-        VALUES (1, 1, 0.1, 0.2, 0.3, 0.4, 1, "interactive")
-    """))
+    # Upload background
+    file = BytesIO(b"dummy image")
+    bg_res = client.post(
+        f"/api/room/{room_id}/background",
+        files={"file": ("sample.jpg", file, "image/jpeg")},
+        data={"scene_name": "Scene 1"},
+        headers=headers
+    )
+    background_id = bg_res.json()["background_id"]
 
-    db.commit()
-    db.close()
+    # Add hotspot
+    client.post("/api/hotspots/batch", json=[{
+        "background_id": background_id,
+        "x": 0.1,
+        "y": 0.2,
+        "width": 0.3,
+        "height": 0.4,
+        "type": "interactive"
+    }], headers=headers)
 
-def test_create_preview_session_success():
-    response = client.post("/api/preview/1")
+    return room_id
+
+def test_create_preview_session_success(setup_preview_data):
+    room_id = setup_preview_data
+    response = client.post(f"/api/preview/{room_id}")
     assert response.status_code == 200
     data = response.json()
     assert "preview_id" in data
-    assert data["room_id"] == 1
+    assert data["room_id"] == room_id
 
 def test_create_preview_session_invalid_room():
     response = client.post("/api/preview/999")
     assert response.status_code == 404
     assert response.json()["detail"] == "Room not found"
 
-def test_get_preview_session_success():
-    create_response = client.post("/api/preview/1")
+def test_get_preview_session_success(setup_preview_data):
+    room_id = setup_preview_data
+    create_response = client.post(f"/api/preview/{room_id}")
     preview_id = create_response.json()["preview_id"]
 
     get_response = client.get(f"/api/preview/{preview_id}")
