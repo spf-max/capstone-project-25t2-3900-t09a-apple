@@ -82,6 +82,7 @@ class RoomParticipation(Base):
     joined_at = Column(DateTime, default=datetime.now(timezone.utc))  # first joined
     completed_at = Column(DateTime, nullable=True)
     game_started_at = Column(DateTime, nullable=True)  # actual game start time
+    completion_time_seconds = Column(Integer, nullable=True)  # accurate completion time from frontend
     is_active = Column(Boolean, default=True)
 
     # fields for achievements tracking

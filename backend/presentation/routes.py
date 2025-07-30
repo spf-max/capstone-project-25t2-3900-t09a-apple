@@ -1,7 +1,6 @@
 from backend.database.database import Clue, Interaction, get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession, AnonymousGameSession
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session, joinedload
-from backend.database.database import get_db
 from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
 from backend.application.achievement_service import AchievementService, get_achievement_service
 from pydantic import BaseModel, EmailStr
@@ -37,6 +36,7 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    expected_participants: Optional[int] = 25
     backgrounds: Optional[List[str]] = []
     background_names: Optional[dict] = {}
     hotspots_by_bg: Optional[dict] = {}
@@ -144,7 +144,8 @@ def create_room(
             category=room.category,
             level=room.level,
             creator_id=current_user_id,
-            is_active=room.is_active
+            is_active=room.is_active,
+            expected_participants=room.expected_participants
         )
         
         # Process backgrounds and hotspots if provided
@@ -501,49 +502,60 @@ def get_room_summary(
     room_id: int,
     db: Session = Depends(get_db),
 ):
-    room = db.query(Room).filter_by(id=room_id).first()
+    try:
+        room = db.query(Room).filter_by(id=room_id).first()
 
-    if not room:
-        raise HTTPException(status_code=404, detail="Room not found")
+        if not room:
+            raise HTTPException(status_code=404, detail="Room not found")
 
-    # Get authenticated user participations (excluding room creator)
-    participations = db.query(RoomParticipation).filter(
-        RoomParticipation.room_id == room_id,
-        RoomParticipation.completed_at != None,
-        RoomParticipation.user_id != room.creator_id
-    ).all()
+        # Get authenticated user participations (excluding room creator)
+        participations = db.query(RoomParticipation).filter(
+            RoomParticipation.room_id == room_id,
+            RoomParticipation.completed_at != None,
+            RoomParticipation.user_id != room.creator_id
+        ).all()
 
-    # Only count authenticated users for summary statistics
-    # Anonymous users are for testing/casual play and shouldn't affect educator statistics
-    completed_count = len(participations)
-    
-    print(f"🎮 [SUMMARY DEBUG] Room {room_id}: Completed authenticated users: {completed_count}")
+        # Only count authenticated users for summary statistics
+        # Anonymous users are for testing/casual play and shouldn't affect educator statistics
+        completed_count = len(participations)
+        
+        print(f"🎮 [SUMMARY DEBUG] Room {room_id}: Completed authenticated users: {completed_count} (reload test)")
 
-    # Calculate success rates (only authenticated users)
-    total_success_rate = sum(p.success_rate * 100 if p.success_rate <= 1 else p.success_rate for p in participations)
+        # Calculate success rates (only authenticated users)
+        total_success_rate = sum(p.success_rate * 100 if p.success_rate <= 1 else p.success_rate for p in participations)
 
-    # Calculate time spent (only authenticated users)
-    # For authenticated users, use joined_at to calculate total session time (for compatibility with tests)
-    total_time_spent = sum(
-        (p.completed_at - p.joined_at).total_seconds()
-        for p in participations if p.joined_at and p.completed_at
-    )
+        # Calculate time spent (only authenticated users)
+        # Use stored completion_time_seconds for accurate game time, fallback to timestamp calculation
+        total_time_spent = 0
+        for p in participations:
+            if p.completion_time_seconds is not None:
+                # Use accurate completion time from frontend
+                total_time_spent += p.completion_time_seconds
+            elif p.joined_at and p.completed_at:
+                # Fallback to timestamp calculation
+                start_time = p.game_started_at or p.joined_at
+                total_time_spent += (p.completed_at - start_time).total_seconds()
 
-    avg_success_rate = total_success_rate / completed_count if completed_count > 0 else 0.0
-    avg_time_spent = total_time_spent / completed_count if completed_count > 0 else None
+        avg_success_rate = total_success_rate / completed_count if completed_count > 0 else 0.0
+        avg_time_spent = total_time_spent / completed_count if completed_count > 0 else None
 
-    completion_pct = None
-    if room.expected_participants and room.expected_participants > 0:
-        completion_pct = round((completed_count / room.expected_participants) * 100, 2)
+        completion_pct = None
+        if room.expected_participants and room.expected_participants > 0:
+            completion_pct = round((completed_count / room.expected_participants) * 100, 2)
 
-    return RoomSummaryOut(
-        room_id=room.id,
-        completed_users=completed_count,
-        average_success_rate=round(avg_success_rate, 2),  # Already in percentage format
-        expected_participants=room.expected_participants,
-        completion_percentage=completion_pct,
-        average_time_spent=round(avg_time_spent, 2) if avg_time_spent is not None else None
-    )
+        return RoomSummaryOut(
+            room_id=room.id,
+            completed_users=completed_count,
+            average_success_rate=round(avg_success_rate, 2),  # Already in percentage format
+            expected_participants=room.expected_participants,
+            completion_percentage=completion_pct,
+            average_time_spent=round(avg_time_spent, 2) if avg_time_spent is not None else None
+        )
+    except Exception as e:
+        print(f"❌ [SUMMARY ERROR] Room {room_id}: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 # API endpoint to update the stats of a student completed a room
 @router.put("/room-participation/{room_id}/progress")

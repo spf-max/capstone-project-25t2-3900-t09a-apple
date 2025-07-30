@@ -176,7 +176,6 @@ const AchievementPanel = ({ user }) => {
                       >
                         {achievement.rarity.charAt(0).toUpperCase() + achievement.rarity.slice(1)}
                       </span>
-                      <span className="achievement-points">+{achievement.points} XP</span>
                     </div>
                   </div>
                   {achievement.earned && (

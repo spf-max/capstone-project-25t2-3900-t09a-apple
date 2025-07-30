@@ -198,6 +198,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
     level: '',
     time_limit: '',
     description: '',
+    expected_participants: '25',
   });
 
   useEffect(() => {
@@ -217,7 +218,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
   };
   const handleSave = () => {
     if (!formData.title || !formData.category || !formData.level ||
-      !formData.time_limit || !formData.description) {
+      !formData.time_limit || !formData.description || !formData.expected_participants) {
         toast.error('Please fill in all fields');
       return;
     }
@@ -229,6 +230,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       category: formData.category,
       level: formData.level,
       time_limit: parseInt(formData.time_limit),
+      expected_participants: parseInt(formData.expected_participants),
       template: selectedTemplate ? selectedTemplate.id : 'custom'
     };
     console.log("▶️ send payload:", gameData);
@@ -302,6 +304,17 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
                   placeholder="30"
                   value={formData.time_limit}
                   onChange={(e) => handleInputChange('time_limit', e.target.value)}
+                />
+              </FormGroup>
+              <FormGroup>
+                <FormLabel>Expected Participants</FormLabel>
+                <FormInput
+                  type="number"
+                  placeholder="25"
+                  min="1"
+                  max="100"
+                  value={formData.expected_participants}
+                  onChange={(e) => handleInputChange('expected_participants', e.target.value)}
                 />
               </FormGroup>
             </FormGrid>

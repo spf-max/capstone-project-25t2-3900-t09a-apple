@@ -22,6 +22,7 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    expected_participants: Optional[int] = 25
 
 class RoomResponse(BaseModel):
     id: int

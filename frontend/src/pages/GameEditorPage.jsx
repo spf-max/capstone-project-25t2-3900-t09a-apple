@@ -171,6 +171,7 @@ const GameEditorPage = () => {
         category: completeGameData.category || 'Mystery',
         level: completeGameData.level || 'Beginner',
         time_limit: gameData.time_limit,
+        expected_participants: completeGameData.expected_participants || 25,
         backgrounds: (completeGameData.backgrounds || []).filter(bg =>
           bg && typeof bg === 'string' && bg !== 'uploading...'
         ),

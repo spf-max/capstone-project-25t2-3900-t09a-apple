@@ -133,8 +133,8 @@ class RoomService:
     def __init__(self, room_repo: RoomRepository):
         self.room_repo = room_repo
 
-    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True):
-        return self.room_repo.create_room(name, description, time_limit, category, level, creator_id, is_active)
+    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True, expected_participants: int = 25):
+        return self.room_repo.create_room(name, description, time_limit, category, level, creator_id, is_active, expected_participants)
 
     def generate_share_code(self, room_id: int, creator_id: int) -> dict:
         room = self.room_repo.db.query(Room).filter(

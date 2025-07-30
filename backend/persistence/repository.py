@@ -38,7 +38,7 @@ class RoomRepository:
     def get_room_by_id(self, room_id: int) -> Optional[Room]:
         return self.db.query(Room).filter(Room.id == room_id).first()
 
-    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True) -> Room:
+    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True, expected_participants: int = 25) -> Room:
         room = Room(
             name=name,
             description=description,
@@ -47,7 +47,8 @@ class RoomRepository:
             level=level,
             creator_id=creator_id,
             is_active=is_active,
-            room_code=None
+            room_code=None,
+            expected_participants=expected_participants
         )
         self.db.add(room)
         self.db.commit()
