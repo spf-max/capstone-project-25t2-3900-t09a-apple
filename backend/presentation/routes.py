@@ -506,17 +506,37 @@ def get_room_summary(
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
 
+    # Get authenticated user participations
     participations = db.query(RoomParticipation).filter(
         RoomParticipation.room_id == room_id,
         RoomParticipation.completed_at != None
     ).all()
 
-    completed_count = len(participations)
-    total_success_rate = sum(p.success_rate or 0 for p in participations)
-    total_time_spent = sum(
-        (p.completed_at - p.joined_at).total_seconds()
-        for p in participations if p.joined_at and p.completed_at
+    # Get anonymous user sessions
+    anonymous_sessions = db.query(AnonymousGameSession).filter(
+        AnonymousGameSession.room_id == room_id,
+        AnonymousGameSession.is_finished == True
+    ).all()
+
+    # Combine counts
+    auth_count = len(participations)
+    anon_count = len(anonymous_sessions)
+    completed_count = auth_count + anon_count
+    
+    print(f"🎮 [SUMMARY DEBUG] Room {room_id}: Auth users: {auth_count}, Anonymous users: {anon_count}, Total: {completed_count}")
+
+    # Calculate combined success rates
+    auth_success_rate = sum(p.success_rate * 100 if p.success_rate <= 1 else p.success_rate for p in participations)
+    anon_success_rate = sum(s.success_rate or 0 for s in anonymous_sessions)
+    total_success_rate = auth_success_rate + anon_success_rate
+
+    # Calculate combined time spent
+    auth_time_spent = sum(
+        (p.completed_at - (p.game_started_at or p.joined_at)).total_seconds()
+        for p in participations if (p.game_started_at or p.joined_at) and p.completed_at
     )
+    anon_time_spent = sum(s.completion_time_seconds or 0 for s in anonymous_sessions)
+    total_time_spent = auth_time_spent + anon_time_spent
 
     avg_success_rate = total_success_rate / completed_count if completed_count > 0 else 0.0
     avg_time_spent = total_time_spent / completed_count if completed_count > 0 else None
@@ -528,7 +548,7 @@ def get_room_summary(
     return RoomSummaryOut(
         room_id=room.id,
         completed_users=completed_count,
-        average_success_rate=round(avg_success_rate * 100, 2),
+        average_success_rate=round(avg_success_rate, 2),  # Already in percentage format
         expected_participants=room.expected_participants,
         completion_percentage=completion_pct,
         average_time_spent=round(avg_time_spent, 2) if avg_time_spent is not None else None
