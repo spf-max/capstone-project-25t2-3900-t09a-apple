@@ -165,6 +165,7 @@ class RoomParticipationRepository:
                 room = self.db.query(Room).filter_by(id=room_id).first()
                 room.completed_users += 1
                 room.total_success_rate += participation.success_rate
+                room.total_completion_time += duration
                 participation.has_contributed_to_summary = True
 
             # Update user stats
