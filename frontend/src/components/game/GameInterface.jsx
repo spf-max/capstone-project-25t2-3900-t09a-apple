@@ -572,6 +572,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handlePuzzleSubmit = (result) => {
     const puzzleId = result.puzzle.hotspotId;
 
+    // Always count the attempt (whether correct or incorrect)
+    setAttemptCount(prev => {
+      const newCount = {
+        ...prev,
+        [puzzleId]: (prev[puzzleId] || 0) + 1
+      };
+      console.log('🎮 [DEBUG] Attempt count updated:', newCount);
+      return newCount;
+    });
+
     if (result.isCorrect) {
       // correct answer
       if (!solvedPuzzles.includes(result.puzzle.hotspotId)) {
@@ -583,11 +593,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
         checkEscapeCondition();
       }
-    } else {
-      setAttemptCount(prev => ({
-        ...prev,
-        [puzzleId]: (prev[puzzleId] || 0) + 1
-      }));
     }
   };
 
@@ -727,7 +732,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     const totalAttempts = Object.values(attemptCount).reduce((sum, count) => sum + count, 0) || 1;
     const puzzlesSolved = solvedPuzzles.length;
     const totalPuzzles = session.gameData.puzzles?.length || 1;
-    const successRate = Math.round((puzzlesSolved / totalPuzzles) * 100);
+    
+    // Success rate = number of puzzles solved (correct attempts) / total attempts * 100
+    // Since each solved puzzle represents 1 correct attempt out of all attempts for that puzzle
+    const successRate = Math.round((puzzlesSolved / totalAttempts) * 100);
     
     // Debug: Log real game data
     console.log('🎮 [REAL GAME DATA] Game completed!');

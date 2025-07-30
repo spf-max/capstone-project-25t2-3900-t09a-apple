@@ -450,8 +450,16 @@ def update_anonymous_game_progress(
         raise HTTPException(status_code=404, detail="Anonymous session not found")
     
     # Update progress data
+    old_puzzles_solved = session.puzzles_solved
+    old_total_attempts = session.total_attempts
+    
     session.puzzles_solved = progress_data.get("puzzles_solved", session.puzzles_solved)
     session.total_attempts = progress_data.get("total_attempts", session.total_attempts)
+    
+    print(f"🎮 [BACKEND DEBUG] Progress update:")
+    print(f"🎮 [BACKEND DEBUG] Old: puzzles_solved={old_puzzles_solved}, total_attempts={old_total_attempts}")
+    print(f"🎮 [BACKEND DEBUG] New: puzzles_solved={session.puzzles_solved}, total_attempts={session.total_attempts}")
+    print(f"🎮 [BACKEND DEBUG] Progress data received: {progress_data}")
     
     # If the game is finished, calculate completion data
     if progress_data.get("is_finished"):
@@ -466,10 +474,14 @@ def update_anonymous_game_progress(
             duration = (session.completed_at - session.started_at).total_seconds()
             session.completion_time_seconds = int(duration)
         
-        # Calculate success rate
-        total_puzzles = db.query(Puzzle).filter(Puzzle.room_id == session.room_id).count()
-        if total_puzzles > 0:
-            session.success_rate = (session.puzzles_solved / total_puzzles) * 100
+        # Calculate success rate = puzzles solved / total attempts * 100
+        if session.total_attempts > 0:
+            calculated_rate = (session.puzzles_solved / session.total_attempts) * 100
+            session.success_rate = calculated_rate
+            print(f"🎮 [BACKEND DEBUG] Success rate calculation: {session.puzzles_solved}/{session.total_attempts} * 100 = {calculated_rate}")
+        else:
+            session.success_rate = 0
+            print(f"🎮 [BACKEND DEBUG] Success rate set to 0 (no attempts)")
     
     db.commit()
     db.refresh(session)
