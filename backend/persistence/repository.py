@@ -160,7 +160,6 @@ class RoomParticipationRepository:
 
         if is_finished and participation.completed_at is None and participation.puzzles_solved >= required_to_escape:
             participation.completed_at = datetime.utcnow()
-            
             # Use provided completion time if available, otherwise calculate from timestamps
             if completion_time_seconds is not None:
                 participation.completion_time_seconds = completion_time_seconds
