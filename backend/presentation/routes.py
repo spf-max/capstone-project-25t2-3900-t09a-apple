@@ -239,6 +239,27 @@ def list_rooms(
     unique_rooms = {room.id: room for room in rooms}.values()
     return list(unique_rooms)
 
+# Need connect to frontend
+@router.patch("/room/{room_id}/status", response_model=RoomResponse)
+def toggle_room_status(
+    room_id: int,
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
+):
+    """
+    Toggle the is_active status of a room. Only the creator can perform this action.
+    """
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    
+    if room.creator_id != current_user_id:
+        raise HTTPException(status_code=403, detail="Only the creator can toggle room status")
+
+    room.is_active = not room.is_active
+    db.commit()
+    db.refresh(room)
+    return room
 
 
 @router.put("/room/{room_id}", response_model=RoomResponse)
