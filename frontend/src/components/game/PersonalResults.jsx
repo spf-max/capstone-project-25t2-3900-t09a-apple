@@ -15,13 +15,35 @@ import {
 import './PersonalResults.css';
 import api from '../../utils/api';
 
-const PersonalResults = ({ gameData, playerName, onClose, userId, participationId, sessionId, isAnonymous }) => {
+const PersonalResults = ({ gameData, playerName, onClose, userId, participationId, sessionId, isAnonymous, currentGameData }) => {
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (userId && participationId) {
+    // If we have current game data, use it directly for accurate results
+    if (currentGameData) {
+      console.log('📊 [DEBUG] Using current game data:', currentGameData);
+      setResults({
+        playerName: playerName || 'Player',
+        gameTitle: gameData?.room_name || 'Escape Room',
+        completionTime: currentGameData.completionTime,
+        puzzlesSolved: currentGameData.puzzlesSolved,
+        totalPuzzles: currentGameData.totalPuzzles,
+        attempts: currentGameData.totalAttempts,
+        score: 3000, // Will be updated when we fetch from API for achievements
+        successRate: Math.round(currentGameData.successRate),
+        difficulty: gameData?.level || 'Medium',
+        category: gameData?.category || 'Science',
+        achievements: [] // Will be populated by API call if needed
+      });
+      setLoading(false);
+      
+      // Still fetch achievements in the background if anonymous
+      if (isAnonymous && sessionId) {
+        fetchAnonymousGameResults();
+      }
+    } else if (userId && participationId) {
       fetchGameResults();
     } else if (isAnonymous && sessionId) {
       fetchAnonymousGameResults();
@@ -49,7 +71,7 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         setLoading(false);
       }, 1000);
     }
-  }, [gameData, playerName, userId, participationId, sessionId, isAnonymous]);
+  }, [gameData, playerName, userId, participationId, sessionId, isAnonymous, currentGameData]);
 
   const fetchGameResults = async () => {
     try {

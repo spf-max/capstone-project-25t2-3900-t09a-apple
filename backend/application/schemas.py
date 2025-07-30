@@ -81,6 +81,7 @@ class ParticipationProgressUpdate(BaseModel):
     attempts: int
     puzzles_solved: int
     is_finished: bool = False
+    completion_time_seconds: Optional[int] = None
 
 # Input schema for updating user profile
 class UserUpdate(BaseModel):

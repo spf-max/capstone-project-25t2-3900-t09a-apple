@@ -561,7 +561,8 @@ def update_progess(
         room_id=room_id,
         attempts=data.attempts,
         puzzles_solved=data.puzzles_solved,
-        is_finished=data.is_finished
+        is_finished=data.is_finished,
+        completion_time_seconds=data.completion_time_seconds
     )
     
     return {
@@ -1188,7 +1189,11 @@ def get_game_result(
     user_id: int,
     participation_id: int,
     current_user_id: int = Depends(get_current_user_id),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    # Optional query parameters for current session data
+    session_puzzles_solved: int = None,
+    session_attempts: int = None,
+    session_completion_time: int = None
 ):
     """Get game completion results with achievements"""
     # Verify user access (either own results or teacher accessing student results)
@@ -1207,9 +1212,13 @@ def get_game_result(
     if not participation.completed_at:
         raise HTTPException(status_code=400, detail="Game not completed yet")
     
-    # Calculate completion time using actual game start time
+    # Use stored completion time if available, otherwise calculate from timestamps
     completion_time = 0
-    if participation.completed_at:
+    if participation.completion_time_seconds is not None:
+        # Use the accurate completion time stored from frontend
+        completion_time = participation.completion_time_seconds
+    elif participation.completed_at:
+        # Fallback: calculate from timestamps
         start_time = participation.game_started_at or participation.joined_at
         if start_time:
             completion_time = int((participation.completed_at - start_time).total_seconds())
@@ -1222,13 +1231,24 @@ def get_game_result(
     achievement_service = get_achievement_service(db)
     newly_earned_achievements = achievement_service.get_game_result_achievements(user, participation)
     
+    # Use session data if provided (from current game), otherwise fall back to participation data
+    display_puzzles_solved = session_puzzles_solved if session_puzzles_solved is not None else (participation.puzzles_solved or 0)
+    display_attempts = session_attempts if session_attempts is not None else (participation.total_attempts or 0)
+    display_completion_time = session_completion_time if session_completion_time is not None else completion_time
+    
+    # Calculate success rate for current session
+    if display_attempts > 0:
+        display_success_rate = (display_puzzles_solved / display_attempts) * 100
+    else:
+        display_success_rate = 0.0
+    
     return GameResultOut(
-        completion_time=completion_time,
-        puzzles_solved=participation.puzzles_solved or 0,
+        completion_time=display_completion_time,
+        puzzles_solved=display_puzzles_solved,  # Current session puzzles
         total_puzzles=total_puzzles_count,
-        attempts=participation.total_attempts or 0,
+        attempts=display_attempts,  # Current session attempts
         score=participation.score or 0,
-        success_rate=(participation.success_rate or 0.0) * 100,  # Convert to percentage for display
+        success_rate=display_success_rate,  # Current session success rate
         achievements_earned=newly_earned_achievements
     )
 

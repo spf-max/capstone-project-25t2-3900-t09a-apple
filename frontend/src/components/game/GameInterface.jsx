@@ -57,6 +57,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Game timing tracking
   const [gameStartTime, setGameStartTime] = useState(Date.now());
   const [gameDataSaved, setGameDataSaved] = useState(false);
+  const [finalCompletionTime, setFinalCompletionTime] = useState(null);
 
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
@@ -729,6 +730,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     // Calculate real game data
     const gameEndTime = Date.now();
     const completionTimeSeconds = Math.round((gameEndTime - gameStartTime) / 1000);
+    
+    // Store the final completion time to prevent it from continuing to count
+    setFinalCompletionTime(completionTimeSeconds);
+    
     const totalAttempts = Object.values(attemptCount).reduce((sum, count) => sum + count, 0) || 1;
     const puzzlesSolved = solvedPuzzles.length;
     const totalPuzzles = session.gameData.puzzles?.length || 1;
@@ -774,7 +779,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           const progressData = {
             attempts: totalAttempts,
             puzzles_solved: puzzlesSolved,
-            is_finished: true
+            is_finished: true,
+            completion_time_seconds: completionTimeSeconds
           };
           
           const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
@@ -798,7 +804,8 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               const progressData = {
                 attempts: totalAttempts,
                 puzzles_solved: puzzlesSolved,
-                is_finished: true
+                is_finished: true,
+                completion_time_seconds: completionTimeSeconds
               };
               
               const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
@@ -1293,6 +1300,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           participationId={session.participationId}
           sessionId={session.sessionId}
           isAnonymous={session.isAnonymous}
+          // Pass current game session data
+          currentGameData={{
+            completionTime: finalCompletionTime || Math.floor((Date.now() - gameStartTime) / 1000),
+            puzzlesSolved: solvedPuzzles.length,
+            totalPuzzles: session?.gameData?.puzzles?.length || 1, // Use puzzle count from game data
+            totalAttempts: Object.values(attemptCount).reduce((sum, count) => sum + count, 0),
+            successRate: Object.values(attemptCount).reduce((sum, count) => sum + count, 0) > 0 
+              ? (solvedPuzzles.length / Object.values(attemptCount).reduce((sum, count) => sum + count, 0)) * 100 
+              : 0
+          }}
           onClose={() => setShowPersonalResults(false)}
         />
       )}

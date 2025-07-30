@@ -124,7 +124,8 @@ class RoomParticipationRepository:
         room_id: int,
         attempts: int,
         puzzles_solved: int,
-        is_finished: bool
+        is_finished: bool,
+        completion_time_seconds: Optional[int] = None
     ) -> RoomParticipation:
         participation = self.get_participation(user_id, room_id)
 
@@ -158,9 +159,16 @@ class RoomParticipationRepository:
 
         if is_finished and participation.completed_at is None and participation.puzzles_solved >= required_to_escape:
             participation.completed_at = datetime.utcnow()
-            # Use game_started_at if available, otherwise fall back to joined_at
-            start_time = participation.game_started_at or participation.joined_at
-            duration = (participation.completed_at - start_time).total_seconds()
+            
+            # Use provided completion time if available, otherwise calculate from timestamps
+            if completion_time_seconds is not None:
+                participation.completion_time_seconds = completion_time_seconds
+                duration = completion_time_seconds
+            else:
+                # Use game_started_at if available, otherwise fall back to joined_at
+                start_time = participation.game_started_at or participation.joined_at
+                duration = (participation.completed_at - start_time).total_seconds()
+                participation.completion_time_seconds = int(duration)
             # Fix success rate calculation: should be puzzles_solved / total_attempts, not required_to_escape / total_attempts
             # Keep as ratio (0-1) for compatibility with existing summary calculations
             participation.success_rate = (participation.puzzles_solved / participation.total_attempts) if participation.total_attempts > 0 else 0
