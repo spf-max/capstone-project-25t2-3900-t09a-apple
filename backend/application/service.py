@@ -210,6 +210,10 @@ class UserRoomService:
         if not room.is_active:
             raise HTTPException(status_code=400, detail="Room is not active")
 
+        # Prevent creators from joining their own games
+        if room.creator_id == user_id:
+            raise HTTPException(status_code=403, detail="Game creators cannot join their own games")
+
         try:
             participation = self.participation_repo.join_room(user_id, room.id)
             return {
