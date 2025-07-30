@@ -81,6 +81,7 @@ class RoomParticipation(Base):
     room_id = Column(Integer, ForeignKey('rooms.id'), nullable=False)
     joined_at = Column(DateTime, default=datetime.now(timezone.utc))  # first joined
     completed_at = Column(DateTime, nullable=True)
+    game_started_at = Column(DateTime, nullable=True)  # actual game start time
     is_active = Column(Boolean, default=True)
 
     # fields for achievements tracking
@@ -264,6 +265,27 @@ class TemplatePuzzle(Base):
     options = Column(JSON, nullable=True)
 
     hotspot = relationship("TemplateHotspot", back_populates="puzzle")
+
+
+class AnonymousGameSession(Base):
+    __tablename__ = "anonymous_game_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(String, unique=True, nullable=False, index=True)
+    room_id = Column(Integer, ForeignKey('rooms.id'), nullable=False)
+    student_name = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.now(timezone.utc))
+    
+    # Game progress data
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    completion_time_seconds = Column(Integer, nullable=True)
+    puzzles_solved = Column(Integer, default=0)
+    total_attempts = Column(Integer, default=0)
+    success_rate = Column(Float, default=0.0)
+    is_finished = Column(Boolean, default=False)
+    
+    room = relationship("Room")
 
 
 # =========================

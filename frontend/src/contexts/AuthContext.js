@@ -34,6 +34,7 @@ export const AuthProvider = ({ children }) => {
         const userProfile = await api.getUserProfile();
         setIsAuthenticated(true);
         setUser({ 
+          id: userProfile.id,
           email: userProfile.email, 
           name: userProfile.name,
           level: userProfile.level || 1,

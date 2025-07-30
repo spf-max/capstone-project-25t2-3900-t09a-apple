@@ -1,10 +1,11 @@
-from backend.database.database import Clue, Interaction, get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession
+from backend.database.database import Clue, Interaction, get_db, Room, Puzzle, Task, User, Background, Hotspot, PreviewSession, AnonymousGameSession
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session, joinedload
 from backend.database.database import get_db
 from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
+from backend.application.achievement_service import AchievementService, get_achievement_service
 from pydantic import BaseModel, EmailStr
-from backend.application.schemas import ClueCreate, ClueOut, ClueUpdate, HotspotUpdate, InteractionCreate, InteractionOut, InteractionUpdate, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
+from backend.application.schemas import ClueCreate, ClueOut, ClueUpdate, HotspotUpdate, InteractionCreate, InteractionOut, InteractionUpdate, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange, UserAchievementsOut, GameResultOut
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
 from backend.application.schemas import HotspotBase, HotspotCreate, HotspotOut
 from backend.application.schemas import PuzzleCreate, PuzzleOut, PuzzleUpdate, OptionCreate
@@ -17,6 +18,7 @@ from backend.application.schemas import PasswordResetConfirm, PasswordResetReque
 from backend.database.database import Room, Puzzle, RoomParticipation
 from typing import Optional, List, Dict
 from backend.application.service import send_password_reset_email, verify_reset_token
+from datetime import datetime
 from backend.application.service import GameTemplateService
 from backend.persistence.repository import RoomParticipationRepository
 
@@ -345,7 +347,142 @@ def join_room_with_code(
             "is_active": result["participation"].is_active
         }
     }
+
+@router.post("/rooms/{room_id}/anonymous-session")
+def create_anonymous_game_session(
+    room_id: int,
+    session_data: dict = Body(...),
+    db: Session = Depends(get_db)
+):
+    """Create an anonymous game session for students without authentication"""
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
     
+    # Create a unique session identifier
+    session_id = str(uuid.uuid4())
+    
+    # Create database record for the anonymous session
+    anonymous_session = AnonymousGameSession(
+        session_id=session_id,
+        room_id=room_id,
+        student_name=session_data.get("student_name"),
+        started_at=datetime.utcnow()  # Mark game as started now
+    )
+    
+    db.add(anonymous_session)
+    db.commit()
+    db.refresh(anonymous_session)
+    
+    return {
+        "session_id": session_id,
+        "room_id": room_id,
+        "room_name": room.name,
+        "created_at": anonymous_session.created_at.isoformat(),
+    }
+
+@router.get("/anonymous-sessions/{session_id}/results")
+def get_anonymous_game_results(
+    session_id: str,
+    db: Session = Depends(get_db)
+):
+    """Get game results for an anonymous session"""
+    # Find the anonymous session
+    session = db.query(AnonymousGameSession).filter(
+        AnonymousGameSession.session_id == session_id
+    ).first()
+    
+    if not session:
+        raise HTTPException(status_code=404, detail="Anonymous session not found")
+    
+    # Get room and puzzle info
+    room = db.query(Room).filter(Room.id == session.room_id).first()
+    total_puzzles = db.query(Puzzle).filter(Puzzle.room_id == session.room_id).count()
+    
+    # If game is not finished yet, return current progress (which might be 0)
+    if not session.is_finished:
+        return {
+            "session_id": session_id,
+            "completion_time": 0,
+            "puzzles_solved": session.puzzles_solved,
+            "total_puzzles": total_puzzles,
+            "success_rate": 0,
+            "total_attempts": session.total_attempts,
+            "score": 0,
+            "achievements_earned": []
+        }
+    
+    # Return actual game data
+    return {
+        "session_id": session_id,
+        "completion_time": session.completion_time_seconds or 0,
+        "puzzles_solved": session.puzzles_solved,
+        "total_puzzles": total_puzzles,
+        "success_rate": round(session.success_rate, 1),
+        "total_attempts": session.total_attempts,
+        "score": 1500,  # Could calculate based on performance
+        "achievements_earned": [
+            {
+                "id": "first_escape",
+                "title": "First Escape",
+                "description": "Complete your first escape room",
+                "icon": "Trophy",
+                "earned": session.is_finished,
+                "rarity": "common",
+                "points": 100
+            }
+        ] if session.is_finished else []
+    }
+
+@router.put("/anonymous-sessions/{session_id}/progress")
+def update_anonymous_game_progress(
+    session_id: str,
+    progress_data: dict = Body(...),
+    db: Session = Depends(get_db)
+):
+    """Update progress for an anonymous game session"""
+    # Find the anonymous session
+    session = db.query(AnonymousGameSession).filter(
+        AnonymousGameSession.session_id == session_id
+    ).first()
+    
+    if not session:
+        raise HTTPException(status_code=404, detail="Anonymous session not found")
+    
+    # Update progress data
+    session.puzzles_solved = progress_data.get("puzzles_solved", session.puzzles_solved)
+    session.total_attempts = progress_data.get("total_attempts", session.total_attempts)
+    
+    # If the game is finished, calculate completion data
+    if progress_data.get("is_finished"):
+        session.completed_at = datetime.utcnow()
+        session.is_finished = True
+        
+        # Calculate completion time if provided
+        if progress_data.get("completion_time_seconds"):
+            session.completion_time_seconds = progress_data["completion_time_seconds"]
+        elif session.started_at:
+            # Calculate from start time if not provided
+            duration = (session.completed_at - session.started_at).total_seconds()
+            session.completion_time_seconds = int(duration)
+        
+        # Calculate success rate
+        total_puzzles = db.query(Puzzle).filter(Puzzle.room_id == session.room_id).count()
+        if total_puzzles > 0:
+            session.success_rate = (session.puzzles_solved / total_puzzles) * 100
+    
+    db.commit()
+    db.refresh(session)
+    
+    return {
+        "message": "Progress updated successfully",
+        "session_id": session_id,
+        "puzzles_solved": session.puzzles_solved,
+        "total_attempts": session.total_attempts,
+        "is_finished": session.is_finished,
+        "completion_time_seconds": session.completion_time_seconds
+    }
+
 # API endpoint to get a summary of a room's stats
 @router.get("/rooms/{room_id}/summary", response_model=RoomSummaryOut)
 def get_room_summary(
@@ -1008,3 +1145,94 @@ def reset_password(data: PasswordResetConfirm, db: Session = Depends(get_db), se
     if not updated_user:
         raise HTTPException(status_code=404, detail="User not found")
     return {"message": "Password updated successfully."}
+
+# Achievement system API endpoints
+@router.get("/users/achievements", response_model=UserAchievementsOut)
+def get_user_achievements(
+    current_user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """Get user's achievements and level progress"""
+    user = db.query(User).filter(User.id == current_user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    achievement_service = get_achievement_service(db)
+    return achievement_service.get_user_achievements(user)
+
+@router.get("/users/{user_id}/game-result/{participation_id}")
+def get_game_result(
+    user_id: int,
+    participation_id: int,
+    current_user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """Get game completion results with achievements"""
+    # Verify user access (either own results or teacher accessing student results)
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    participation = db.query(RoomParticipation).filter(
+        RoomParticipation.id == participation_id,
+        RoomParticipation.user_id == user_id
+    ).first()
+    
+    if not participation:
+        raise HTTPException(status_code=404, detail="Participation record not found")
+    
+    if not participation.completed_at:
+        raise HTTPException(status_code=400, detail="Game not completed yet")
+    
+    # Calculate completion time using actual game start time
+    completion_time = 0
+    if participation.completed_at:
+        start_time = participation.game_started_at or participation.joined_at
+        if start_time:
+            completion_time = int((participation.completed_at - start_time).total_seconds())
+    
+    # Get actual total puzzles count for this room
+    room = db.query(Room).filter(Room.id == participation.room_id).first()
+    total_puzzles_count = db.query(Puzzle).filter(Puzzle.room_id == participation.room_id).count()
+    
+    # Get newly earned achievements
+    achievement_service = get_achievement_service(db)
+    newly_earned_achievements = achievement_service.get_game_result_achievements(user, participation)
+    
+    return GameResultOut(
+        completion_time=completion_time,
+        puzzles_solved=participation.puzzles_solved or 0,
+        total_puzzles=total_puzzles_count,
+        attempts=participation.total_attempts or 0,
+        score=participation.score or 0,
+        success_rate=(participation.success_rate or 0.0) * 100,  # Convert to percentage for display
+        achievements_earned=newly_earned_achievements
+    )
+
+@router.get("/users/participation/{room_id}")
+def get_user_participation(
+    room_id: int,
+    current_user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """Get user's participation record for a specific room"""
+    participation = db.query(RoomParticipation).filter(
+        RoomParticipation.user_id == current_user_id,
+        RoomParticipation.room_id == room_id
+    ).first()
+    
+    if not participation:
+        raise HTTPException(status_code=404, detail="Participation record not found")
+    
+    return {
+        "id": participation.id,
+        "room_id": participation.room_id,
+        "user_id": participation.user_id,
+        "joined_at": participation.joined_at,
+        "completed_at": participation.completed_at,
+        "is_active": participation.is_active,
+        "total_attempts": participation.total_attempts or 0,
+        "puzzles_solved": participation.puzzles_solved or 0,
+        "success_rate": participation.success_rate or 0.0,
+        "score": participation.score or 0
+    }

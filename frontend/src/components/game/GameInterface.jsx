@@ -16,8 +16,10 @@ import PersonalResults from './PersonalResults';
 
 import clueImage from '../../assets/clue-background/clueBackground2.png'
 import api from '../../utils/api';
+import { useAuth } from '../../contexts/AuthContext';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
+  const { user, refreshUserProfile } = useAuth();
   // State for controlling the leave confirmation dialog
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
 
@@ -51,6 +53,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   
   // Personal results modal state
   const [showPersonalResults, setShowPersonalResults] = useState(false);
+  
+  // Game timing tracking
+  const [gameStartTime, setGameStartTime] = useState(Date.now());
+  const [gameDataSaved, setGameDataSaved] = useState(false);
 
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
@@ -708,11 +714,79 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     }
   };
 
+  // Save game data (shared logic for both View Results and Exit)
+  const saveGameDataBeforeResults = async () => {
+    // Prevent duplicate saves
+    if (gameDataSaved) {
+      console.log('🎮 [REAL GAME DATA] Data already saved, skipping...');
+      return;
+    }
+    // Calculate real game data
+    const gameEndTime = Date.now();
+    const completionTimeSeconds = Math.round((gameEndTime - gameStartTime) / 1000);
+    const totalAttempts = Object.values(attemptCount).reduce((sum, count) => sum + count, 0) || 1;
+    const puzzlesSolved = solvedPuzzles.length;
+    const totalPuzzles = session.gameData.puzzles?.length || 1;
+    const successRate = Math.round((puzzlesSolved / totalPuzzles) * 100);
+    
+    // Debug: Log real game data
+    console.log('🎮 [REAL GAME DATA] Game completed!');
+    console.log('🎮 [REAL GAME DATA] Game start time:', new Date(gameStartTime).toISOString());
+    console.log('🎮 [REAL GAME DATA] Game end time:', new Date(gameEndTime).toISOString());
+    console.log('🎮 [REAL GAME DATA] Completion time (seconds):', completionTimeSeconds);
+    console.log('🎮 [REAL GAME DATA] Puzzles solved:', puzzlesSolved, '/', totalPuzzles);
+    console.log('🎮 [REAL GAME DATA] Success rate:', successRate + '%');
+    console.log('🎮 [REAL GAME DATA] Total attempts:', totalAttempts);
+    console.log('🎮 [REAL GAME DATA] Solved puzzles list:', solvedPuzzles);
+    console.log('🎮 [REAL GAME DATA] Attempt count:', attemptCount);
+    
+    // Update game progress to backend
+    try {
+      if (session.isAnonymous && session.sessionId) {
+        // Update anonymous session progress
+        const progressData = {
+          puzzles_solved: puzzlesSolved,
+          total_attempts: totalAttempts,
+          completion_time_seconds: completionTimeSeconds,
+          is_finished: true
+        };
+        
+        console.log('🎮 [REAL GAME DATA] Updating anonymous session with:', progressData);
+        const updateResult = await api.updateAnonymousSessionProgress(session.sessionId, progressData);
+        console.log('🎮 [REAL GAME DATA] Anonymous session updated successfully:', updateResult);
+        setGameDataSaved(true);
+      } else {
+        // Update authenticated user progress
+        const progressData = {
+          attempts: totalAttempts,
+          puzzles_solved: puzzlesSolved,
+          is_finished: true
+        };
+        
+        const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
+        console.log('Game progress updated successfully', updateResult);
+        
+        // Refresh user profile to get updated level and score
+        if (user) {
+          await refreshUserProfile();
+          console.log('Refreshed user profile after game completion');
+        }
+        setGameDataSaved(true);
+      }
+    } catch (error) {
+      console.error('Failed to update game progress:', error);
+    }
+  };
+
   // Handle successful escape
-  const handleSuccessfulEscape = () => {
+  const handleSuccessfulEscape = async () => {
     setShowEscapeModal(false);
     setCurrentEscapeData(null);
-    // You could redirect to a victory page or show a victory screen
+    
+    // Save game data first
+    await saveGameDataBeforeResults();
+    
+    // Show victory message and close game
     alert('🎉 Congratulations! You have successfully escaped!');
     window.close(); // Close the game window
   };
@@ -1075,7 +1149,9 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               </button>
               <button
                 className="modal-btn results-btn"
-                onClick={() => {
+                onClick={async () => {
+                  // Save game data first, then show results
+                  await saveGameDataBeforeResults();
                   setShowPersonalResults(true);
                 }}
               >
@@ -1146,6 +1222,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         <PersonalResults
           gameData={session.gameData}
           playerName={session.playerName}
+          userId={session.userId}
+          participationId={session.participationId}
+          sessionId={session.sessionId}
+          isAnonymous={session.isAnonymous}
           onClose={() => setShowPersonalResults(false)}
         />
       )}

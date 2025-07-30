@@ -320,3 +320,32 @@ class RoomSummaryOut(BaseModel):
     average_time_spent: Optional[float] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+# Achievement system schemas
+class AchievementOut(BaseModel):
+    id: str
+    title: str
+    description: str
+    icon: str
+    earned: bool
+    rarity: str
+    points: int
+
+class LevelProgressOut(BaseModel):
+    currentLevel: int
+    currentXP: int
+    nextLevelXP: int
+    progressPercentage: float
+
+class UserAchievementsOut(BaseModel):
+    achievements: List[AchievementOut]
+    level_progress: LevelProgressOut
+
+class GameResultOut(BaseModel):
+    completion_time: int
+    puzzles_solved: int
+    total_puzzles: int
+    attempts: int
+    score: int
+    success_rate: float
+    achievements_earned: List[AchievementOut]

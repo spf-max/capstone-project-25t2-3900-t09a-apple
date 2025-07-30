@@ -9,39 +9,129 @@ import {
   Zap,
   CheckCircle,
   X,
-  User
+  User,
+  Repeat
 } from 'lucide-react';
 import './PersonalResults.css';
+import api from '../../utils/api';
 
-const PersonalResults = ({ gameData, playerName, onClose }) => {
+const PersonalResults = ({ gameData, playerName, onClose, userId, participationId, sessionId, isAnonymous }) => {
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Simulate loading personal results
-    // In a real implementation, this would fetch from the API
-    setTimeout(() => {
-      const simulatedResults = {
+    if (userId && participationId) {
+      fetchGameResults();
+    } else if (isAnonymous && sessionId) {
+      fetchAnonymousGameResults();
+    } else {
+      // Fallback to simulated data if no API data available
+      setTimeout(() => {
+        const simulatedResults = {
+          playerName: playerName || 'Player',
+          gameTitle: gameData?.room_name || 'Escape Room',
+          completionTime: Math.floor(Math.random() * 1800) + 300,
+          puzzlesSolved: Math.floor(Math.random() * 5) + 8,
+          totalPuzzles: 12,
+          attempts: Math.floor(Math.random() * 15) + 10,
+          score: Math.floor(Math.random() * 2000) + 1000,
+          successRate: Math.floor(Math.random() * 30) + 70,
+          difficulty: gameData?.level || 'Medium',
+          category: gameData?.category || 'Science',
+          achievements: [
+            { name: 'First Escape', icon: Trophy, earned: true },
+            { name: 'Speed Runner', icon: Zap, earned: Math.random() > 0.5 },
+            { name: 'Puzzle Master', icon: Target, earned: Math.random() > 0.7 }
+          ]
+        };
+        setResults(simulatedResults);
+        setLoading(false);
+      }, 1000);
+    }
+  }, [gameData, playerName, userId, participationId, sessionId, isAnonymous]);
+
+  const fetchGameResults = async () => {
+    try {
+      setLoading(true);
+      const data = await api.getGameResult(userId, participationId);
+      
+      // Map achievements to include icon components
+      const mappedAchievements = data.achievements_earned.map(achievement => ({
+        name: achievement.title,
+        icon: getIconComponent(achievement.icon),
+        earned: achievement.earned
+      }));
+      
+      setResults({
         playerName: playerName || 'Player',
         gameTitle: gameData?.room_name || 'Escape Room',
-        completionTime: Math.floor(Math.random() * 1800) + 300, // 5-35 minutes
-        puzzlesSolved: Math.floor(Math.random() * 5) + 8, // 8-12 puzzles
-        totalPuzzles: 12,
-        attempts: Math.floor(Math.random() * 15) + 10, // 10-25 attempts
-        score: Math.floor(Math.random() * 2000) + 1000, // 1000-3000 points
-        successRate: Math.floor(Math.random() * 30) + 70, // 70-100%
+        completionTime: data.completion_time,
+        puzzlesSolved: data.puzzles_solved,
+        totalPuzzles: data.total_puzzles,
+        attempts: data.attempts,
+        score: data.score,
+        successRate: data.success_rate,
         difficulty: gameData?.level || 'Medium',
         category: gameData?.category || 'Science',
-        achievements: [
-          { name: 'First Escape', icon: Trophy, earned: true },
-          { name: 'Speed Runner', icon: Zap, earned: Math.random() > 0.5 },
-          { name: 'Puzzle Master', icon: Target, earned: Math.random() > 0.7 }
-        ]
-      };
-      setResults(simulatedResults);
+        achievements: mappedAchievements
+      });
+    } catch (error) {
+      console.error('Failed to fetch game results:', error);
+      setError('Failed to load game results');
+    } finally {
       setLoading(false);
-    }, 1000);
-  }, [gameData, playerName]);
+    }
+  };
+
+  const fetchAnonymousGameResults = async () => {
+    try {
+      setLoading(true);
+      console.log('📊 [DEBUG] Fetching anonymous game results for session:', sessionId);
+      const data = await api.getAnonymousGameResults(sessionId);
+      
+      // Map achievements to include icon components
+      const mappedAchievements = data.achievements_earned.map(achievement => ({
+        name: achievement.title,
+        icon: getIconComponent(achievement.icon),
+        earned: achievement.earned
+      }));
+      
+      setResults({
+        playerName: playerName || 'Player',
+        gameTitle: gameData?.room_name || 'Escape Room',
+        completionTime: data.completion_time,
+        puzzlesSolved: data.puzzles_solved,
+        totalPuzzles: data.total_puzzles,
+        attempts: data.total_attempts,
+        score: data.score,
+        successRate: data.success_rate,
+        difficulty: gameData?.level || 'Medium',
+        category: gameData?.category || 'Science',
+        achievements: mappedAchievements
+      });
+      console.log('📊 [DEBUG] Anonymous game results set:', data);
+    } catch (error) {
+      console.error('Failed to fetch anonymous game results:', error);
+      setError('Failed to load game results');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getIconComponent = (iconName) => {
+    const iconMap = {
+      'Trophy': Trophy,
+      'Star': Star,
+      'Target': Target,
+      'Zap': Zap,
+      'Award': Award,
+      'TrendingUp': TrendingUp,
+      'CheckCircle': CheckCircle,
+      'Repeat': Repeat
+    };
+    return iconMap[iconName] || Trophy;
+  };
 
   const formatTime = (seconds) => {
     const minutes = Math.floor(seconds / 60);
@@ -78,6 +168,27 @@ const PersonalResults = ({ gameData, playerName, onClose }) => {
           <div className="loading-text">
             <h3>Loading your results...</h3>
             <p>Please wait while we analyze your performance</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="personal-results-modal">
+        <div className="results-content">
+          <div className="results-header">
+            <button className="close-button" onClick={onClose}>
+              <X size={20} />
+            </button>
+          </div>
+          <div className="error-state">
+            <h3>Error Loading Results</h3>
+            <p>{error}</p>
+            <button onClick={onClose} className="results-action-button">
+              Close
+            </button>
           </div>
         </div>
       </div>

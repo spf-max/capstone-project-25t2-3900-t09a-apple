@@ -215,6 +215,37 @@ class ApiClient {
   getRoomSummary(roomId) {
     return this.get(`/rooms/${roomId}/summary`);
   }
+
+  // Achievement system API methods
+  getUserAchievements() {
+    return this.get('/users/achievements');
+  }
+
+  getGameResult(userId, participationId) {
+    return this.get(`/users/${userId}/game-result/${participationId}`);
+  }
+
+  // Game progress update methods
+  updateRoomProgress(roomId, progressData) {
+    return this.put(`/room-participation/${roomId}/progress`, progressData);
+  }
+
+  getUserParticipation(roomId) {
+    return this.get(`/users/participation/${roomId}`);
+  }
+
+  // Anonymous game session methods for students
+  createAnonymousSession(roomId, sessionData) {
+    return this.post(`/rooms/${roomId}/anonymous-session`, sessionData);
+  }
+
+  getAnonymousGameResults(sessionId) {
+    return this.get(`/anonymous-sessions/${sessionId}/results`);
+  }
+
+  updateAnonymousSessionProgress(sessionId, progressData) {
+    return this.put(`/anonymous-sessions/${sessionId}/progress`, progressData);
+  }
 }
 
 export default new ApiClient();

@@ -131,6 +131,10 @@ class RoomParticipationRepository:
         if not participation:
             raise ValueError("Participation not found")
         
+        # Record actual game start time on first attempt
+        if participation.total_attempts == 0 and attempts > 0:
+            participation.game_started_at = datetime.utcnow()
+            
         participation.total_attempts += attempts
         participation.puzzles_solved += puzzles_solved
 
@@ -154,8 +158,12 @@ class RoomParticipationRepository:
 
         if is_finished and participation.completed_at is None and participation.puzzles_solved >= required_to_escape:
             participation.completed_at = datetime.utcnow()
-            duration = (participation.completed_at - participation.joined_at).total_seconds()
-            participation.success_rate = required_to_escape / participation.total_attempts
+            # Use game_started_at if available, otherwise fall back to joined_at
+            start_time = participation.game_started_at or participation.joined_at
+            duration = (participation.completed_at - start_time).total_seconds()
+            # Fix success rate calculation: should be puzzles_solved / total_attempts, not required_to_escape / total_attempts
+            # Keep as ratio (0-1) for compatibility with existing summary calculations
+            participation.success_rate = (participation.puzzles_solved / participation.total_attempts) if participation.total_attempts > 0 else 0
             room = self.db.query(Room).filter(Room.id == room_id).first()
             room_level = room.level if room else "easy"
             participation.score = compute_score(duration, participation.success_rate, required_to_escape, room_level)
