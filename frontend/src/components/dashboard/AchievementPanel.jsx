@@ -7,12 +7,15 @@ import {
   Award,
   TrendingUp,
   CheckCircle,
-  Repeat
+  Repeat,
+  RefreshCw
 } from 'lucide-react';
 import './AchievementPanel.css';
 import api from '../../utils/api';
+import { useAuth } from '../../contexts/AuthContext';
 
 const AchievementPanel = ({ user }) => {
+  const { refreshUserProfile } = useAuth();
   const [achievements, setAchievements] = useState([]);
   const [levelProgress, setLevelProgress] = useState({
     currentLevel: 1,
@@ -21,11 +24,25 @@ const AchievementPanel = ({ user }) => {
     progressPercentage: 0
   });
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     if (user) {
       fetchUserAchievements();
     }
+  }, [user]);
+
+  // Add effect to refresh data when component becomes visible
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden && user) {
+        // Refresh both user profile and achievements when page becomes visible
+        handleRefreshData();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [user]);
 
   const fetchUserAchievements = async () => {
@@ -53,6 +70,30 @@ const AchievementPanel = ({ user }) => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRefreshData = async () => {
+    if (isRefreshing) return; // Prevent multiple simultaneous refreshes
+    
+    try {
+      setIsRefreshing(true);
+      
+      console.log('🔄 [DEBUG] Starting data refresh...');
+      console.log('🔄 [DEBUG] User before refresh:', user);
+      
+      // First refresh the user profile to get updated XP and level
+      const updatedProfile = await refreshUserProfile();
+      console.log('🔄 [DEBUG] Updated profile from API:', updatedProfile);
+      
+      // Then fetch the latest achievements data
+      await fetchUserAchievements();
+      
+      console.log('✅ Refreshed user profile and achievements data');
+    } catch (error) {
+      console.error('❌ Failed to refresh data:', error);
+    } finally {
+      setIsRefreshing(false);
     }
   };
 
@@ -99,6 +140,18 @@ const AchievementPanel = ({ user }) => {
           <Trophy size={24} />
           Achievements & Progress
         </h2>
+        <button 
+          className="refresh-button"
+          onClick={handleRefreshData}
+          disabled={isRefreshing}
+          title="Refresh achievements and XP data"
+        >
+          <RefreshCw 
+            size={18} 
+            className={isRefreshing ? 'spinning' : ''}
+          />
+          {isRefreshing ? 'Refreshing...' : 'Refresh'}
+        </button>
       </div>
 
       <div className="level-section">

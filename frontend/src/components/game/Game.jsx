@@ -10,13 +10,19 @@ import { PacmanLoader } from "react-spinners";
 import { useAuth } from '../../contexts/AuthContext';
 
 const Game = () => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [session, setSession] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
   // Check URL parameters on component mount
   useEffect(() => {
+    // Wait for auth to finish loading before proceeding
+    if (authLoading) {
+      console.log('🎮 [DEBUG] Waiting for auth to load...');
+      return;
+    }
+    
     const fetchGameData = async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const roomId = urlParams.get('room');
@@ -67,6 +73,11 @@ const Game = () => {
           // Get or create participation record (if authenticated) or anonymous session
           let participationId = null;
           let sessionId = null;
+          
+          console.log('🎮 [DEBUG] Authentication check:');
+          console.log('🎮 [DEBUG] isAuthenticated:', isAuthenticated);
+          console.log('🎮 [DEBUG] user:', user);
+          console.log('🎮 [DEBUG] gameData.room_id:', gameData.room_id);
           
           if (isAuthenticated && user && gameData.room_id) {
             try {
@@ -124,7 +135,7 @@ const Game = () => {
     };
 
     fetchGameData();
-  }, []);
+  }, [authLoading]);
 
   // Handle leaving the game
   const handleLeaveGame = () => {

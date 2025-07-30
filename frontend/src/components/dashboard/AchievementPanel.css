@@ -7,6 +7,9 @@
 }
 
 .panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 24px;
 }
 
@@ -200,6 +203,43 @@
   font-weight: 600;
 }
 
+/* Refresh button styles */
+.refresh-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #4fa2af;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.refresh-button:hover:not(:disabled) {
+  background: #3d8398;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(79, 162, 175, 0.25);
+}
+
+.refresh-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.refresh-button .spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 /* Mobile responsive */
 @media (max-width: 768px) {
   .achievement-panel {
@@ -224,5 +264,17 @@
   .achievement-icon {
     width: 32px;
     height: 32px;
+  }
+  
+  .panel-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .refresh-button {
+    align-self: flex-end;
+    padding: 6px 12px;
+    font-size: 12px;
   }
 }

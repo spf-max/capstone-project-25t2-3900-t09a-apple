@@ -765,21 +765,80 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         setGameDataSaved(true);
       } else {
         // Update authenticated user progress
-        const progressData = {
-          attempts: totalAttempts,
-          puzzles_solved: puzzlesSolved,
-          is_finished: true
-        };
+        console.log('🎮 [DEBUG] Attempting to update authenticated user progress...');
+        console.log('🎮 [DEBUG] Session participationId:', session.participationId);
+        console.log('🎮 [DEBUG] Session userId:', session.userId);
         
-        const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
-        console.log('Game progress updated successfully', updateResult);
-        
-        // Refresh user profile to get updated level and score
-        if (user) {
-          await refreshUserProfile();
-          console.log('Refreshed user profile after game completion');
+        // Check if user has valid participation record
+        if (session.participationId) {
+          const progressData = {
+            attempts: totalAttempts,
+            puzzles_solved: puzzlesSolved,
+            is_finished: true
+          };
+          
+          const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
+          console.log('🎮 [SUCCESS] Game progress updated successfully', updateResult);
+          
+          // Refresh user profile to get updated level and score
+          if (user) {
+            await refreshUserProfile();
+            console.log('🎮 [SUCCESS] Refreshed user profile after game completion');
+          }
+          setGameDataSaved(true);
+        } else {
+          // No valid participation - try to create one first
+          console.log('🎮 [WARNING] No participationId found, attempting to join room first...');
+          try {
+            if (session.gameData.room_code) {
+              const joinResult = await api.joinRoomWithCode(session.gameData.room_code);
+              console.log('🎮 [DEBUG] Successfully joined room:', joinResult);
+              
+              // Now update progress with the new participation
+              const progressData = {
+                attempts: totalAttempts,
+                puzzles_solved: puzzlesSolved,
+                is_finished: true
+              };
+              
+              const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
+              console.log('🎮 [SUCCESS] Game progress updated after joining room', updateResult);
+              
+              // Refresh user profile to get updated level and score
+              if (user) {
+                await refreshUserProfile();
+                console.log('🎮 [SUCCESS] Refreshed user profile after game completion');
+              }
+              setGameDataSaved(true);
+            } else {
+              console.log('🎮 [ERROR] No room code available to join room');
+              throw new Error('Cannot join room: no room code available');
+            }
+          } catch (joinError) {
+            console.error('🎮 [ERROR] Failed to join room or update progress:', joinError);
+            // Fallback: save as anonymous session
+            console.log('🎮 [FALLBACK] Creating anonymous session as fallback...');
+            try {
+              const anonymousSession = await api.createAnonymousSession(session.gameData.room_id, {
+                student_name: user?.name || 'Unknown Player',
+                joined_at: new Date().toISOString()
+              });
+              
+              const progressData = {
+                puzzles_solved: puzzlesSolved,
+                total_attempts: totalAttempts,
+                completion_time_seconds: completionTimeSeconds,
+                is_finished: true
+              };
+              
+              const updateResult = await api.updateAnonymousSessionProgress(anonymousSession.session_id, progressData);
+              console.log('🎮 [FALLBACK SUCCESS] Game saved as anonymous session:', updateResult);
+              setGameDataSaved(true);
+            } catch (fallbackError) {
+              console.error('🎮 [FALLBACK ERROR] Failed to save as anonymous session:', fallbackError);
+            }
+          }
         }
-        setGameDataSaved(true);
       }
     } catch (error) {
       console.error('Failed to update game progress:', error);

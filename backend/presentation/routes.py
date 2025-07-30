@@ -506,37 +506,28 @@ def get_room_summary(
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
 
-    # Get authenticated user participations
+    # Get authenticated user participations (excluding room creator)
     participations = db.query(RoomParticipation).filter(
         RoomParticipation.room_id == room_id,
-        RoomParticipation.completed_at != None
+        RoomParticipation.completed_at != None,
+        RoomParticipation.user_id != room.creator_id
     ).all()
 
-    # Get anonymous user sessions
-    anonymous_sessions = db.query(AnonymousGameSession).filter(
-        AnonymousGameSession.room_id == room_id,
-        AnonymousGameSession.is_finished == True
-    ).all()
-
-    # Combine counts
-    auth_count = len(participations)
-    anon_count = len(anonymous_sessions)
-    completed_count = auth_count + anon_count
+    # Only count authenticated users for summary statistics
+    # Anonymous users are for testing/casual play and shouldn't affect educator statistics
+    completed_count = len(participations)
     
-    print(f"🎮 [SUMMARY DEBUG] Room {room_id}: Auth users: {auth_count}, Anonymous users: {anon_count}, Total: {completed_count}")
+    print(f"🎮 [SUMMARY DEBUG] Room {room_id}: Completed authenticated users: {completed_count}")
 
-    # Calculate combined success rates
-    auth_success_rate = sum(p.success_rate * 100 if p.success_rate <= 1 else p.success_rate for p in participations)
-    anon_success_rate = sum(s.success_rate or 0 for s in anonymous_sessions)
-    total_success_rate = auth_success_rate + anon_success_rate
+    # Calculate success rates (only authenticated users)
+    total_success_rate = sum(p.success_rate * 100 if p.success_rate <= 1 else p.success_rate for p in participations)
 
-    # Calculate combined time spent
-    auth_time_spent = sum(
-        (p.completed_at - (p.game_started_at or p.joined_at)).total_seconds()
-        for p in participations if (p.game_started_at or p.joined_at) and p.completed_at
+    # Calculate time spent (only authenticated users)
+    # For authenticated users, use joined_at to calculate total session time (for compatibility with tests)
+    total_time_spent = sum(
+        (p.completed_at - p.joined_at).total_seconds()
+        for p in participations if p.joined_at and p.completed_at
     )
-    anon_time_spent = sum(s.completion_time_seconds or 0 for s in anonymous_sessions)
-    total_time_spent = auth_time_spent + anon_time_spent
 
     avg_success_rate = total_success_rate / completed_count if completed_count > 0 else 0.0
     avg_time_spent = total_time_spent / completed_count if completed_count > 0 else None

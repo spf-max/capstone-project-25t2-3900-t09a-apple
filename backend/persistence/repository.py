@@ -168,17 +168,23 @@ class RoomParticipationRepository:
             room_level = room.level if room else "easy"
             participation.score = compute_score(duration, participation.success_rate, required_to_escape, room_level)
 
-            # Only count the user once in the summary
+            # Only count the user once in the summary, and exclude room creators
             if not participation.has_contributed_to_summary:
                 room = self.db.query(Room).filter_by(id=room_id).first()
-                room.completed_users += 1
-                room.total_success_rate += participation.success_rate
+                # Don't count room creators in the summary statistics
+                if room and room.creator_id != user_id:
+                    room.completed_users += 1
+                    room.total_success_rate += participation.success_rate
                 participation.has_contributed_to_summary = True
 
-            # Update user stats
+            # Update user stats (but not for room creators playing their own games)
             user = self.db.query(User).filter_by(id=user_id).first()
-            user.total_score += participation.score
-            user.level = get_level_from_score(user.total_score)
+            room = self.db.query(Room).filter_by(id=room_id).first()
+            
+            # Only award experience points if user is not the room creator
+            if room and room.creator_id != user_id:
+                user.total_score += participation.score
+                user.level = get_level_from_score(user.total_score)
 
         self.db.commit()
         self.db.refresh(participation)

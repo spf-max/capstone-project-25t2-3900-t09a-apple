@@ -38,10 +38,15 @@ import { useAuth } from '../../contexts/AuthContext';
 const avatarColors = ['#92A1C6', '#146A7C', '#F0AB3D', '#C271B4', '#C20D90'];
 
 const Dashboard = ({ setCurrentView }) => {
-  const { logout, user, avatarUrl, avatarSeed } = useAuth();
+  const { logout, user, avatarUrl, avatarSeed, refreshUserProfile } = useAuth();
   
   // Debug logging
-  console.log('🔍 [DEBUG] Dashboard render - user:', user);
+  console.log('🔍 [DEBUG] Dashboard render - user:', {
+    email: user?.email,
+    name: user?.name,
+    level: user?.level,
+    total_score: user?.total_score
+  });
 
   // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {
@@ -110,6 +115,22 @@ const Dashboard = ({ setCurrentView }) => {
   useEffect(() => {
     loadRooms();
   }, []);
+
+  // Add effect to refresh user data when window gets focus (user returns from game)
+  useEffect(() => {
+    const handleWindowFocus = async () => {
+      console.log('🔄 [DEBUG] Window focused, refreshing user profile...');
+      try {
+        await refreshUserProfile();
+        console.log('✅ [DEBUG] User profile refreshed on window focus');
+      } catch (error) {
+        console.error('❌ [DEBUG] Failed to refresh user profile on focus:', error);
+      }
+    };
+
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
+  }, [refreshUserProfile]);
 
 
 
@@ -503,7 +524,16 @@ const Dashboard = ({ setCurrentView }) => {
               </h3>
               <p 
                 className="user-level clickable-level" 
-                onClick={() => setActiveView('achievements')}
+                onClick={async () => {
+                  console.log('🔄 [DEBUG] Level clicked, refreshing user data...');
+                  try {
+                    await refreshUserProfile();
+                    console.log('✅ [DEBUG] User profile refreshed before showing achievements');
+                  } catch (error) {
+                    console.error('❌ [DEBUG] Failed to refresh profile:', error);
+                  }
+                  setActiveView('achievements');
+                }}
                 title="Click to view achievements and progress"
               >
                 LV {user?.level || 1}
