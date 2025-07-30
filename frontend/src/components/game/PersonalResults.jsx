@@ -248,7 +248,7 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
           </div>
 
           <div className="stats-grid">
-            <div className="stat-card primary">
+            <div className="stat-card">
               <div className="stat-icon">
                 <Clock size={24} />
               </div>
