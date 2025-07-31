@@ -795,6 +795,12 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
           ? { url: hotspot.interaction.image_url, file: null, name: '' }
           : null
       });
+    } else if (hotspot.type === 'puzzle') {
+      const updatedPuzzles = (hotspot.puzzles || []).map(p => ({
+        ...p,
+        image: p.image_path ? { url: p.image_path, file: null, name: '' } : null
+      }));
+      setPuzzles(updatedPuzzles);
     }
   }, [hotspot]);
 

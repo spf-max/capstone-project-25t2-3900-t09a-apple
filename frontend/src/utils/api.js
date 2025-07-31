@@ -246,6 +246,27 @@ class ApiClient {
   updateAnonymousSessionProgress(sessionId, progressData) {
     return this.put(`/anonymous-sessions/${sessionId}/progress`, progressData);
   }
+
+  // Template management methods
+  saveAsTemplate(templateData) {
+    return this.post('/game-templates', templateData);
+  }
+
+  getGameTemplates() {
+    return this.get('/game-templates');
+  }
+
+  getGameTemplate(templateId) {
+    return this.get(`/game-templates/${templateId}`);
+  }
+
+  loadTemplateAsRoom(templateId) {
+    return this.post(`/game-templates/${templateId}/load`);
+  }
+
+  deleteGameTemplate(templateId) {
+    return this.delete(`/game-templates/${templateId}`);
+  }
 }
 
 export default new ApiClient();

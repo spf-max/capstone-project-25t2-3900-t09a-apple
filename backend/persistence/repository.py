@@ -206,21 +206,23 @@ def get_db():
     finally:
         db.close()
 
-def create_game_template(db: Session, name: str, room_id: int, creator_id: int) -> GameTemplate:
-    room = db.query(Room).filter(Room.id == room_id).first()
-    if not room:
-            raise ValueError("Room not found")
+def create_game_template(db: Session, name: str, description: str, creator_id: int, category: str, level: str, time_limit: int = 0) -> GameTemplate:
     template = GameTemplate(
         name=name,
-        room_id=room_id,
+        description=description,
         creator_id=creator_id,
-        category=room.category,
-        level=room.level
+        category=category,
+        level=level,
+        time_limit=time_limit
     )
     db.add(template)
-    db.commit()
+    db.flush()
     db.refresh(template)
     return template
+
+def delete_template(db: Session, game_template: GameTemplate):
+    db.delete(game_template)
+    db.commit()
 
 def get_templates_by_user(db: Session, user_id: int):
     return db.query(GameTemplate).filter(GameTemplate.creator_id == user_id).all()
