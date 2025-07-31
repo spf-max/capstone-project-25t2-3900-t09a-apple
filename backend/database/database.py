@@ -35,6 +35,7 @@ class User(Base):
     # fields for achievements tracking
     total_score = Column(Integer, default=0)
     level = Column(Integer, default=1)
+    earned_achievements = Column(Text, default="[]")  # JSON string of earned achievement IDs
     
     created_rooms = relationship("Room", back_populates="creator")
     room_participations = relationship("RoomParticipation", back_populates="user")

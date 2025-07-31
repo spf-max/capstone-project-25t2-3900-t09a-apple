@@ -55,7 +55,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [showPersonalResults, setShowPersonalResults] = useState(false);
   
   // Game timing tracking
-  const [gameStartTime, setGameStartTime] = useState(Date.now());
+  const [gameStartTime, setGameStartTime] = useState(null);
   const [gameDataSaved, setGameDataSaved] = useState(false);
   const [finalCompletionTime, setFinalCompletionTime] = useState(null);
 
@@ -358,6 +358,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
     
+    // Set game start time on first interaction
+    if (gameStartTime === null) {
+      const startTime = Date.now();
+      setGameStartTime(startTime);
+    }
+    
     // Set click position from event
     const clickX = event?.clientX || 400;
     const clickY = event?.clientY || 300;
@@ -579,7 +585,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         ...prev,
         [puzzleId]: (prev[puzzleId] || 0) + 1
       };
-      console.log('🎮 [DEBUG] Attempt count updated:', newCount);
       return newCount;
     });
 
@@ -724,12 +729,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const saveGameDataBeforeResults = async () => {
     // Prevent duplicate saves
     if (gameDataSaved) {
-      console.log('🎮 [REAL GAME DATA] Data already saved, skipping...');
       return;
     }
     // Calculate real game data
     const gameEndTime = Date.now();
-    const completionTimeSeconds = Math.round((gameEndTime - gameStartTime) / 1000);
+    const actualStartTime = gameStartTime || gameEndTime; // If no interactions, set completion time to 0
+    const completionTimeSeconds = Math.round((gameEndTime - actualStartTime) / 1000);
     
     // Store the final completion time to prevent it from continuing to count
     setFinalCompletionTime(completionTimeSeconds);
@@ -742,17 +747,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     // Since each solved puzzle represents 1 correct attempt out of all attempts for that puzzle
     const successRate = Math.round((puzzlesSolved / totalAttempts) * 100);
     
-    // Debug: Log real game data
-    console.log('🎮 [REAL GAME DATA] Game completed!');
-    console.log('🎮 [REAL GAME DATA] Game start time:', new Date(gameStartTime).toISOString());
-    console.log('🎮 [REAL GAME DATA] Game end time:', new Date(gameEndTime).toISOString());
-    console.log('🎮 [REAL GAME DATA] Completion time (seconds):', completionTimeSeconds);
-    console.log('🎮 [REAL GAME DATA] Puzzles solved:', puzzlesSolved, '/', totalPuzzles);
-    console.log('🎮 [REAL GAME DATA] Success rate:', successRate + '%');
-    console.log('🎮 [REAL GAME DATA] Total attempts:', totalAttempts);
-    console.log('🎮 [REAL GAME DATA] Solved puzzles list:', solvedPuzzles);
-    console.log('🎮 [REAL GAME DATA] Attempt count:', attemptCount);
-    
     // Update game progress to backend
     try {
       if (session.isAnonymous && session.sessionId) {
@@ -764,15 +758,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           is_finished: true
         };
         
-        console.log('🎮 [REAL GAME DATA] Updating anonymous session with:', progressData);
         const updateResult = await api.updateAnonymousSessionProgress(session.sessionId, progressData);
-        console.log('🎮 [REAL GAME DATA] Anonymous session updated successfully:', updateResult);
         setGameDataSaved(true);
       } else {
         // Update authenticated user progress
-        console.log('🎮 [DEBUG] Attempting to update authenticated user progress...');
-        console.log('🎮 [DEBUG] Session participationId:', session.participationId);
-        console.log('🎮 [DEBUG] Session userId:', session.userId);
         
         // Check if user has valid participation record
         if (session.participationId) {

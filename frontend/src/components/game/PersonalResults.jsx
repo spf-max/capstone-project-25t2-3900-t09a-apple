@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   Trophy, 
   Clock, 
@@ -19,11 +19,18 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [achievementsFetched, setAchievementsFetched] = useState(false);
+  const initializedRef = useRef(false);
 
   useEffect(() => {
+    // Prevent re-initialization if already done
+    if (initializedRef.current) {
+      return;
+    }
+    initializedRef.current = true;
+    
     // If we have current game data, use it directly for accurate results
     if (currentGameData) {
-      console.log('📊 [DEBUG] Using current game data:', currentGameData);
       setResults({
         playerName: playerName || 'Player',
         gameTitle: gameData?.room_name || 'Escape Room',
@@ -75,7 +82,7 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         setLoading(false);
       }, 1000);
     }
-  }, [gameData, playerName, userId, participationId, sessionId, isAnonymous, currentGameData]);
+  }, [userId, participationId, sessionId, isAnonymous]); // 移除可能频繁变化的对象引用
 
   const fetchGameResults = async () => {
     try {
@@ -89,6 +96,22 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         earned: achievement.earned
       }));
       
+      // Direct Speed Runner check based on completion time
+      const speedRunnerEarned = data.completion_time < 300; // Less than 5 minutes
+      
+      // Add Speed Runner to achievements if earned and not already present
+      let finalAchievements = [...mappedAchievements];
+      if (speedRunnerEarned) {
+        const hasSpeedRunner = mappedAchievements.some(a => a.name === 'Speed Runner');
+        if (!hasSpeedRunner) {
+          finalAchievements.push({
+            name: 'Speed Runner',
+            icon: getIconComponent('Zap'),
+            earned: true
+          });
+        }
+      }
+      
       setResults({
         playerName: playerName || 'Player',
         gameTitle: gameData?.room_name || 'Escape Room',
@@ -100,7 +123,7 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         successRate: data.success_rate,
         difficulty: gameData?.level || 'Medium',
         category: gameData?.category || 'Science',
-        achievements: mappedAchievements
+        achievements: finalAchievements
       });
     } catch (error) {
       console.error('Failed to fetch game results:', error);
@@ -111,12 +134,15 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
   };
 
   const fetchGameResultsAchievements = async () => {
+    if (achievementsFetched) {
+      return;
+    }
+    
     try {
-      console.log('🏆 [DEBUG] Fetching user achievements for userId:', userId);
+      setAchievementsFetched(true);
       
       // Get all user achievements instead of just game-specific ones
       const achievementsData = await api.getUserAchievements();
-      console.log('🏆 [DEBUG] User achievements API response:', achievementsData);
       
       // Filter only earned achievements and map them
       const earnedAchievements = achievementsData.achievements
@@ -127,16 +153,29 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
           earned: achievement.earned
         }));
       
-      console.log('🏆 [DEBUG] Earned achievements:', earnedAchievements);
-      
       // Also get the score from game result API
       const gameResultData = await api.getGameResult(userId, participationId);
-      console.log('🏆 [DEBUG] Game result for score:', gameResultData);
+      
+      // Direct Speed Runner check based on game result completion time
+      const speedRunnerEarned = gameResultData.completion_time < 300; // Less than 5 minutes
+      
+      // Add Speed Runner to achievements if earned and not already present
+      let finalAchievements = [...earnedAchievements];
+      if (speedRunnerEarned) {
+        const hasSpeedRunner = earnedAchievements.some(a => a.name === 'Speed Runner');
+        if (!hasSpeedRunner) {
+          finalAchievements.push({
+            name: 'Speed Runner',
+            icon: getIconComponent('Zap'),
+            earned: true
+          });
+        }
+      }
       
       // Update the results with earned achievements and correct score
       setResults(prevResults => ({
         ...prevResults,
-        achievements: earnedAchievements,
+        achievements: finalAchievements,
         score: gameResultData.score // Use score from game result API
       }));
     } catch (error) {
@@ -148,7 +187,6 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
   const fetchAnonymousGameResults = async () => {
     try {
       setLoading(true);
-      console.log('📊 [DEBUG] Fetching anonymous game results for session:', sessionId);
       const data = await api.getAnonymousGameResults(sessionId);
       
       // Map achievements to include icon components
@@ -157,6 +195,22 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         icon: getIconComponent(achievement.icon),
         earned: achievement.earned
       }));
+      
+      // Direct Speed Runner check based on completion time
+      const speedRunnerEarned = data.completion_time < 300; // Less than 5 minutes
+      
+      // Add Speed Runner to achievements if earned and not already present
+      let finalAchievements = [...mappedAchievements];
+      if (speedRunnerEarned) {
+        const hasSpeedRunner = mappedAchievements.some(a => a.name === 'Speed Runner');
+        if (!hasSpeedRunner) {
+          finalAchievements.push({
+            name: 'Speed Runner',
+            icon: getIconComponent('Zap'),
+            earned: true
+          });
+        }
+      }
       
       setResults({
         playerName: playerName || 'Player',
@@ -169,9 +223,8 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         successRate: data.success_rate,
         difficulty: gameData?.level || 'Medium',
         category: gameData?.category || 'Science',
-        achievements: mappedAchievements
+        achievements: finalAchievements
       });
-      console.log('📊 [DEBUG] Anonymous game results set:', data);
     } catch (error) {
       console.error('Failed to fetch anonymous game results:', error);
       setError('Failed to load game results');

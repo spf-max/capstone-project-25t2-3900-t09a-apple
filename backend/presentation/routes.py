@@ -190,7 +190,6 @@ def create_room(
                     
                     # Debug logging for escape hotspots
                     if hotspot_data.get('type') == 'escape':
-                        print(f"[DEBUG] Creating escape hotspot:")
                         print(f"  - Raw data: {hotspot_data}")
                         print(f"  - Required puzzles: {hotspot_data.get('requiredPuzzles')}")
                         print(f"  - Escape message: {hotspot_data.get('escapeMessage')}")
@@ -457,10 +456,6 @@ def update_anonymous_game_progress(
     session.puzzles_solved = progress_data.get("puzzles_solved", session.puzzles_solved)
     session.total_attempts = progress_data.get("total_attempts", session.total_attempts)
     
-    print(f"🎮 [BACKEND DEBUG] Progress update:")
-    print(f"🎮 [BACKEND DEBUG] Old: puzzles_solved={old_puzzles_solved}, total_attempts={old_total_attempts}")
-    print(f"🎮 [BACKEND DEBUG] New: puzzles_solved={session.puzzles_solved}, total_attempts={session.total_attempts}")
-    print(f"🎮 [BACKEND DEBUG] Progress data received: {progress_data}")
     
     # If the game is finished, calculate completion data
     if progress_data.get("is_finished"):
@@ -479,10 +474,8 @@ def update_anonymous_game_progress(
         if session.total_attempts > 0:
             calculated_rate = (session.puzzles_solved / session.total_attempts) * 100
             session.success_rate = calculated_rate
-            print(f"🎮 [BACKEND DEBUG] Success rate calculation: {session.puzzles_solved}/{session.total_attempts} * 100 = {calculated_rate}")
         else:
             session.success_rate = 0
-            print(f"🎮 [BACKEND DEBUG] Success rate set to 0 (no attempts)")
     
     db.commit()
     db.refresh(session)
@@ -519,7 +512,6 @@ def get_room_summary(
         # Anonymous users are for testing/casual play and shouldn't affect educator statistics
         completed_count = len(participations)
         
-        print(f"🎮 [SUMMARY DEBUG] Room {room_id}: Completed authenticated users: {completed_count} (reload test)")
 
         # Calculate success rates (only authenticated users)
         total_success_rate = sum(p.success_rate * 100 if p.success_rate <= 1 else p.success_rate for p in participations)
@@ -576,6 +568,15 @@ def update_progess(
         is_finished=data.is_finished,
         completion_time_seconds=data.completion_time_seconds
     )
+    
+    # Direct Speed Runner achievement check when game is finished
+    if data.is_finished and data.completion_time_seconds is not None:
+        from backend.application.achievement_service import get_achievement_service
+        achievement_service = get_achievement_service(db)
+        
+        # Check and award Speed Runner achievement
+        if data.completion_time_seconds < 300:  # Less than 5 minutes
+            achievement_service.award_achievement(user, 'speed_runner')
     
     return {
         "message": "Progress updated successfully",
@@ -1275,6 +1276,34 @@ def get_game_result(
         success_rate=display_success_rate,  # Current session success rate
         achievements_earned=newly_earned_achievements
     )
+
+@router.post("/users/{user_id}/award-achievement/{achievement_id}")
+def award_achievement_to_user(
+    user_id: int,
+    achievement_id: str,
+    current_user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """Award a specific achievement to a user"""
+    # For now, only allow users to award achievements to themselves
+    # In the future, could add admin permissions
+    if user_id != current_user_id:
+        raise HTTPException(status_code=403, detail="Can only award achievements to yourself")
+    
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    from backend.application.achievement_service import get_achievement_service
+    achievement_service = get_achievement_service(db)
+    
+    newly_awarded = achievement_service.award_achievement(user, achievement_id)
+    
+    return {
+        "message": f"Achievement {achievement_id} processed",
+        "newly_awarded": newly_awarded,
+        "achievement_id": achievement_id
+    }
 
 @router.get("/users/participation/{room_id}")
 def get_user_participation(

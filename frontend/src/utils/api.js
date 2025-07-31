@@ -147,12 +147,6 @@ class ApiClient {
   }
 
   createPuzzle(puzzleData) {
-    console.log(`📡 [API DEBUG] Creating puzzle:`, {
-      type: puzzleData.type,
-      question: puzzleData.question.substring(0, 30) + '...',
-      room_id: puzzleData.room_id,
-      options_count: puzzleData.options ? puzzleData.options.length : 0
-    });
     return this.post('/puzzles', puzzleData);
   }
 
@@ -245,6 +239,11 @@ class ApiClient {
 
   updateAnonymousSessionProgress(sessionId, progressData) {
     return this.put(`/anonymous-sessions/${sessionId}/progress`, progressData);
+  }
+
+  // Award achievement to user
+  awardAchievement(userId, achievementId) {
+    return this.post(`/users/${userId}/award-achievement/${achievementId}`);
   }
 
   saveAsTemplate(templateData) {
