@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Trophy, 
   Clock, 
@@ -35,13 +35,17 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         successRate: Math.round(currentGameData.successRate),
         difficulty: gameData?.level || 'Medium',
         category: gameData?.category || 'Science',
-        achievements: [] // Will be populated by API call if needed
+        achievements: [], // Will be populated by API call if needed
+        needsAchievementFetch: true // Flag to indicate we need to fetch achievements
       });
       setLoading(false);
       
-      // Still fetch achievements in the background if anonymous
+      // Fetch achievements in the background
       if (isAnonymous && sessionId) {
         fetchAnonymousGameResults();
+      } else if (userId && participationId) {
+        // For registered users, fetch achievements specifically
+        fetchGameResultsAchievements();
       }
     } else if (userId && participationId) {
       fetchGameResults();
@@ -103,6 +107,41 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
       setError('Failed to load game results');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchGameResultsAchievements = async () => {
+    try {
+      console.log('🏆 [DEBUG] Fetching user achievements for userId:', userId);
+      
+      // Get all user achievements instead of just game-specific ones
+      const achievementsData = await api.getUserAchievements();
+      console.log('🏆 [DEBUG] User achievements API response:', achievementsData);
+      
+      // Filter only earned achievements and map them
+      const earnedAchievements = achievementsData.achievements
+        .filter(achievement => achievement.earned)
+        .map(achievement => ({
+          name: achievement.title,
+          icon: getIconComponent(achievement.icon),
+          earned: achievement.earned
+        }));
+      
+      console.log('🏆 [DEBUG] Earned achievements:', earnedAchievements);
+      
+      // Also get the score from game result API
+      const gameResultData = await api.getGameResult(userId, participationId);
+      console.log('🏆 [DEBUG] Game result for score:', gameResultData);
+      
+      // Update the results with earned achievements and correct score
+      setResults(prevResults => ({
+        ...prevResults,
+        achievements: earnedAchievements,
+        score: gameResultData.score // Use score from game result API
+      }));
+    } catch (error) {
+      console.error('Failed to fetch achievements:', error);
+      // Keep existing results, just log the error
     }
   };
 
