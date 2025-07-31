@@ -246,6 +246,10 @@ class ApiClient {
   updateAnonymousSessionProgress(sessionId, progressData) {
     return this.put(`/anonymous-sessions/${sessionId}/progress`, progressData);
   }
+
+  saveAsTemplate(templateData) {
+    return this.post('/game-templates', templateData);
+  }
 }
 
 export default new ApiClient();

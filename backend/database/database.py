@@ -220,11 +220,14 @@ class PreviewSession(Base):
 class GameTemplate(Base):
     __tablename__ = "game_templates"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True) # template_id
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False, unique=True)
     name = Column(String, nullable=False)
+    description = Column(String, nullable=True)
     creator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     category = Column(String, nullable=False)
     level = Column(String, nullable=False)
+    time_limit = Column(Integer, default=0)
     
     creator = relationship("User", back_populates="templates")
     backgrounds = relationship("TemplateBackground", back_populates="template", cascade="all, delete-orphan")
@@ -232,40 +235,73 @@ class GameTemplate(Base):
 class TemplateBackground(Base):
     __tablename__ = "template_backgrounds"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(Integer, primary_key=True, index=True)
     template_id = Column(Integer, ForeignKey("game_templates.id"), nullable=False)
     image_path = Column(String, nullable=False)
     scene_name = Column(String, nullable=False)
 
     template = relationship("GameTemplate", back_populates="backgrounds")
-    hotspots = relationship("TemplateHotspot", back_populates="background", cascade="all, delete-orphan")
+    hotspots = relationship("TemplateHotspot", back_populates="background", cascade="all, delete-orphan", foreign_keys="TemplateHotspot.background_id")
 
 class TemplateHotspot(Base):
     __tablename__ = "template_hotspots"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(Integer, primary_key=True, index=True)
+    template_id = Column(Integer, ForeignKey("game_templates.id"), nullable=False)
     background_id = Column(Integer, ForeignKey("template_backgrounds.id"), nullable=False)
     x = Column(Float, nullable=False)
     y = Column(Float, nullable=False)
     width = Column(Float, nullable=False)
     height = Column(Float, nullable=False)
-    type = Column(String, nullable=False)
+    type = Column(String, nullable=False, default="interactive")
+    tooltip = Column(String, nullable=True)
+    puzzle_id = Column(Integer, ForeignKey("template_puzzles.id"), nullable=True)
+    clue_id = Column(Integer, ForeignKey("template_clues.id"), nullable=True)
+    interaction_id = Column(Integer, ForeignKey("template_interactions.id"), nullable=True)
+    target_room_id = Column(Integer, ForeignKey("template_backgrounds.id"), nullable=True)
+    escape_message = Column(String, nullable=True)
+    required_puzzles = Column(Integer, nullable=True)
 
-    background = relationship("TemplateBackground", back_populates="hotspots")
-    puzzle = relationship("TemplatePuzzle", back_populates="hotspot", uselist=False, cascade="all, delete-orphan")
-
+    background = relationship("TemplateBackground", back_populates="hotspots", foreign_keys=[background_id])
+    target_background = relationship("TemplateBackground", foreign_keys=[target_room_id])
+    puzzle = relationship("TemplatePuzzle", back_populates="hotspot", cascade="all, delete-orphan", uselist=False, single_parent=True)
+    clue = relationship("TemplateClue", back_populates="hotspot", cascade="all, delete-orphan", uselist=False, single_parent=True)
+    interaction = relationship("TemplateInteraction", back_populates="hotspot", cascade="all, delete-orphan", uselist=False, single_parent=True)
 
 class TemplatePuzzle(Base):
     __tablename__ = "template_puzzles"
 
-    id = Column(Integer, primary_key=True)
-    hotspot_id = Column(Integer, ForeignKey("template_hotspots.id"), nullable=False)
+    id = Column(Integer, primary_key=True, index=True)
+    template_id = Column(Integer, ForeignKey("game_templates.id"), nullable=False)
     question = Column(String, nullable=False)
     answer = Column(String, nullable=False)
     type = Column(String, nullable=False)
     options = Column(JSON, nullable=True)
+    image_path = Column(String, nullable=True)
 
-    hotspot = relationship("TemplateHotspot", back_populates="puzzle")
+    hotspot = relationship("TemplateHotspot", back_populates="puzzle", uselist=False)
+
+class TemplateClue(Base):
+    __tablename__ = "template_clues"
+
+    id = Column(Integer, primary_key=True, index=True)
+    template_id = Column(Integer, ForeignKey("game_templates.id"), nullable=False)
+    clue_text = Column(Text, nullable=False)
+    image_url = Column(String, nullable=True)
+    unlock_time = Column(Integer, nullable=False)
+
+    hotspot = relationship("TemplateHotspot", back_populates="clue", uselist=False)
+
+class TemplateInteraction(Base):
+    __tablename__ = "template_interactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    template_id = Column(Integer, ForeignKey("game_templates.id"), nullable=False)
+    title = Column(String, nullable=False)
+    interaction_text = Column(Text, nullable=False)
+    image_url = Column(String, nullable=True)
+
+    hotspot = relationship("TemplateHotspot", back_populates="interaction", uselist=False)
 
 
 class AnonymousGameSession(Base):
