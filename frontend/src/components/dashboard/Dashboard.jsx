@@ -120,21 +120,19 @@ const Dashboard = ({ setCurrentView }) => {
   // Toggle room active/inactive status
   const toggleRoomActive = async (roomId) => {
     try {
-      const room = rooms.find(r => r.id === roomId);
-      const newStatus = !room.isActive;
-
-      // Update the room status via API (currently commented out)
-      // await api.updateRoomStatus(roomId, newStatus);
+      // Update the room status via API
+      const updatedRoom = await api.toggleRoomStatus(roomId);
 
       // Update local state to reflect the change
       setRooms(prevRooms =>
         prevRooms.map(room =>
           room.id === roomId
-            ? { ...room, isActive: newStatus, status: newStatus ? 'Active' : 'Closed' }
+            ? { ...room, isActive: updatedRoom.is_active, status: updatedRoom.is_active ? 'Active' : 'Closed' }
             : room
         )
       );
     } catch (error) {
+      console.error('Failed to toggle room status:', error);
       setError('Failed to update game status');
     }
   };

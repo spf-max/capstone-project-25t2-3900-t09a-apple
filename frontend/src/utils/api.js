@@ -85,6 +85,13 @@ class ApiClient {
   delete(endpoint) {
     return this.request(endpoint, { method: 'DELETE' });
   }
+
+  patch(endpoint, data = {}) {
+    return this.request(endpoint, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
   fetchRooms() {
     return this.get('/rooms');
   }
@@ -103,6 +110,10 @@ class ApiClient {
 
   deleteRoom(id) {
     return this.delete(`/room/${id}`);
+  }
+
+  toggleRoomStatus(roomId) {
+    return this.patch(`/room/${roomId}/status`);
   }
 
   updateUserProfile(profileData) {
