@@ -236,19 +236,106 @@ def list_rooms(db: Session = Depends(get_db)):
 @router.put("/room/{room_id}", response_model=RoomResponse)
 def update_room(
     room_id: int,
-    room_data: RoomUpdate = Body(...),
+    room_data: RoomCreate = Body(...),  # Use RoomCreate instead of RoomUpdate to handle backgrounds and hotspots
     db: Session = Depends(get_db)
 ):
+    print(f"🔥 Updating room {room_id} with payload:", room_data.model_dump(), flush=True)
+    
+    # Check if room exists
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(404, "Room not found")
 
-    updates = room_data.dict(exclude_unset=True)
-    for key, val in updates.items():
-        setattr(room, key, val)
-    db.commit()
-    db.refresh(room)
-    return room
+    try:
+        # Update basic room fields
+        room.name = room_data.name
+        room.description = room_data.description or ""
+        room.is_active = room_data.is_active
+        room.category = room_data.category
+        room.level = room_data.level
+        room.time_limit = room_data.time_limit
+        room.expected_participants = room_data.expected_participants
+
+        # Handle backgrounds and hotspots updates if provided
+        if room_data.backgrounds and len(room_data.backgrounds) > 0:
+            print(f"🔧 Updating backgrounds for room {room_id}: {room_data.backgrounds}", flush=True)
+            
+            # Remove existing backgrounds, hotspots, puzzles, clues, and interactions
+            existing_backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
+            for bg in existing_backgrounds:
+                # Remove hotspots associated with this background
+                db.query(Hotspot).filter(Hotspot.background_id == bg.id).delete()
+                db.delete(bg)
+            
+            # Remove existing puzzles, clues, and interactions for this room
+            db.query(Puzzle).filter(Puzzle.room_id == room_id).delete()
+            db.query(Clue).filter(Clue.room_id == room_id).delete()
+            db.query(Interaction).filter(Interaction.room_id == room_id).delete()
+            
+            # Create new backgrounds and store mapping
+            background_id_mapping = {}  # scene_index -> background_id
+            created_backgrounds = []
+            
+            for index, bg_url in enumerate(room_data.backgrounds):
+                # Convert server URL back to file path for storage
+                if bg_url.startswith('http://localhost:8000/uploads/backgrounds/'):
+                    filename = bg_url.split('/')[-1]
+                    image_path = f"backend/uploads/backgrounds/{filename}"
+                else:
+                    image_path = bg_url
+                
+                # Create background record
+                background = Background(
+                    room_id=room_id,
+                    image_path=image_path,
+                    scene_name=room_data.background_names.get(str(index), f"Scene {index + 1}")
+                )
+                db.add(background)
+                db.flush()  # Get the background ID
+                
+                # Store mapping from scene index to background ID
+                background_id_mapping[str(index)] = background.id
+                created_backgrounds.append((index, background))
+            
+            # Create hotspots with correct target_room_id mapping
+            for index, background in created_backgrounds:
+                hotspots = room_data.hotspots_by_bg.get(str(index), [])
+                for hotspot_data in hotspots:
+                    # Convert targetScene index to actual background_id
+                    target_room_id = None
+                    if hotspot_data.get('targetScene'):
+                        target_scene_index = hotspot_data.get('targetScene')
+                        if target_scene_index in background_id_mapping:
+                            target_room_id = background_id_mapping[target_scene_index]
+                    
+                    hotspot = Hotspot(
+                        background_id=background.id,
+                        x=hotspot_data.get('x', 0),
+                        y=hotspot_data.get('y', 0),
+                        width=hotspot_data.get('width', 10),
+                        height=hotspot_data.get('height', 10),
+                        target_room_id=target_room_id,
+                        type=hotspot_data.get('type', 'interactive'),
+                        tooltip=hotspot_data.get('tooltip'),
+                        puzzle_id=hotspot_data.get('puzzle_id'),
+                        clue_id=hotspot_data.get('clue_id'),
+                        interaction_id=hotspot_data.get('interaction_id'),
+                        required_puzzles=hotspot_data.get('requiredPuzzles') if hotspot_data.get('type') == 'escape' else None,
+                        escape_message=hotspot_data.get('escapeMessage') if hotspot_data.get('type') == 'escape' else None
+                    )
+                    db.add(hotspot)
+        
+        db.commit()
+        db.refresh(room)
+        print(f"✅ Successfully updated room {room_id}", flush=True)
+        return room
+        
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Error updating room {room_id}: {str(e)}", flush=True)
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to update room: {str(e)}")
 
 @router.delete("/room/{room_id}", status_code=status.HTTP_200_OK)
 def delete_room(
@@ -395,9 +482,24 @@ def get_anonymous_game_results(
     if not session:
         raise HTTPException(status_code=404, detail="Anonymous session not found")
     
-    # Get room and puzzle info
+    # Get room and required puzzle info (same logic as repository.py)
     room = db.query(Room).filter(Room.id == session.room_id).first()
-    total_puzzles = db.query(Puzzle).filter(Puzzle.room_id == session.room_id).count()
+    puzzle_count = db.query(Puzzle).filter(Puzzle.room_id == session.room_id).count()
+    
+    # Find escape hotspot and get required_puzzles value
+    escape_hotspot = (
+        db.query(Hotspot)
+        .join(Background, Hotspot.background_id == Background.id)
+        .filter(Background.room_id == session.room_id, Hotspot.type == "escape")
+        .first()
+    )
+    
+    # Use required_puzzles if set, otherwise fall back to total puzzle count
+    total_puzzles = (
+        escape_hotspot.required_puzzles
+        if escape_hotspot and escape_hotspot.required_puzzles
+        else puzzle_count
+    )
     
     # If game is not finished yet, return current progress (which might be 0)
     if not session.is_finished:
@@ -1248,9 +1350,24 @@ def get_game_result(
         if start_time:
             completion_time = int((participation.completed_at - start_time).total_seconds())
     
-    # Get actual total puzzles count for this room
+    # Get actual required puzzles count for this room (same logic as repository.py)
     room = db.query(Room).filter(Room.id == participation.room_id).first()
-    total_puzzles_count = db.query(Puzzle).filter(Puzzle.room_id == participation.room_id).count()
+    puzzle_count = db.query(Puzzle).filter(Puzzle.room_id == participation.room_id).count()
+    
+    # Find escape hotspot and get required_puzzles value
+    escape_hotspot = (
+        db.query(Hotspot)
+        .join(Background, Hotspot.background_id == Background.id)
+        .filter(Background.room_id == participation.room_id, Hotspot.type == "escape")
+        .first()
+    )
+    
+    # Use required_puzzles if set, otherwise fall back to total puzzle count
+    total_puzzles_count = (
+        escape_hotspot.required_puzzles
+        if escape_hotspot and escape_hotspot.required_puzzles
+        else puzzle_count
+    )
     
     # Get newly earned achievements
     achievement_service = get_achievement_service(db)

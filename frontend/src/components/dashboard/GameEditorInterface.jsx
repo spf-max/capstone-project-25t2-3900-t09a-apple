@@ -387,6 +387,19 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   };
 
   const handleComplete = () => {
+    // Check if any backgrounds are still uploading
+    const hasUploadingBackgrounds = backgrounds.some(bg => bg === 'uploading...');
+    if (hasUploadingBackgrounds) {
+      alert('Please wait for all background images to finish uploading before saving the game.');
+      return;
+    }
+
+    // Check if there are any invalid background URLs
+    const hasInvalidBackgrounds = backgrounds.some(bg => !bg || typeof bg !== 'string' || bg === 'uploading...');
+    if (hasInvalidBackgrounds) {
+      alert('Some background images failed to upload. Please remove or re-upload them before saving.');
+      return;
+    }
 
     const completeData = {
       ...gameData,
@@ -394,7 +407,6 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       backgroundNames,
       hotspotsByBg
     };
-
 
     if (typeof onComplete !== 'function') {
       alert('Error: onComplete callback is not properly defined. Cannot save the game.');
@@ -469,9 +481,19 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
             <Eye size={20} />
             Preview
           </button>
-          <button className="save-btn" onClick={handleComplete}>
+          <button 
+            className="save-btn" 
+            onClick={handleComplete}
+            disabled={backgrounds.some(bg => bg === 'uploading...')}
+            style={{
+              opacity: backgrounds.some(bg => bg === 'uploading...') ? 0.6 : 1,
+              cursor: backgrounds.some(bg => bg === 'uploading...') ? 'not-allowed' : 'pointer'
+            }}
+          >
             <Save size={20} />
-            {gameData?.isEdit ? 'Save Changes' : 'Save & Create Game'}
+            {backgrounds.some(bg => bg === 'uploading...') 
+              ? 'Uploading...' 
+              : gameData?.isEdit ? 'Save Changes' : 'Save & Create Game'}
           </button>
         </div>
       </div>

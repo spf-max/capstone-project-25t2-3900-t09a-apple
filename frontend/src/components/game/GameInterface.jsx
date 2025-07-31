@@ -741,7 +741,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     
     const totalAttempts = Object.values(attemptCount).reduce((sum, count) => sum + count, 0) || 1;
     const puzzlesSolved = solvedPuzzles.length;
-    const totalPuzzles = session.gameData.puzzles?.length || 1;
+    // Find escape hotspot to get required_puzzles
+    const escapeHotspot = session?.gameData?.scenes?.flatMap(scene => scene.hotspots || [])
+      .find(hotspot => hotspot.type === "escape");
+    const totalPuzzles = escapeHotspot?.required_puzzles || session.gameData.puzzles?.length || 1;
     
     // Success rate = number of puzzles solved (correct attempts) / total attempts * 100
     // Since each solved puzzle represents 1 correct attempt out of all attempts for that puzzle
@@ -1293,7 +1296,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           currentGameData={{
             completionTime: finalCompletionTime || Math.floor((Date.now() - gameStartTime) / 1000),
             puzzlesSolved: solvedPuzzles.length,
-            totalPuzzles: session?.gameData?.puzzles?.length || 1, // Use puzzle count from game data
+            totalPuzzles: (() => {
+              // Find escape hotspot to get required_puzzles
+              const escapeHotspot = session?.gameData?.scenes?.flatMap(scene => scene.hotspots || [])
+                .find(hotspot => hotspot.type === "escape");
+              return escapeHotspot?.required_puzzles || session?.gameData?.puzzles?.length || 1;
+            })(),
             totalAttempts: Object.values(attemptCount).reduce((sum, count) => sum + count, 0),
             successRate: Object.values(attemptCount).reduce((sum, count) => sum + count, 0) > 0 
               ? (solvedPuzzles.length / Object.values(attemptCount).reduce((sum, count) => sum + count, 0)) * 100 

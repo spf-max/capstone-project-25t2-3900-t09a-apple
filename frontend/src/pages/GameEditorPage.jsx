@@ -223,6 +223,20 @@ const GameEditorPage = () => {
         throw new Error('Not authenticated. Please log in again.');
       }
 
+      // Convert hotspot field names for backend compatibility
+      const convertedHotspotsByBg = {};
+      for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
+        convertedHotspotsByBg[bgIndex] = (hotspots || []).map(hotspot => ({
+          ...hotspot,
+          // Convert frontend field names to backend expected names
+          requiredPuzzles: hotspot.required_puzzles,
+          escapeMessage: hotspot.escape_message,
+          // Remove frontend-specific fields that aren't needed by backend
+          required_puzzles: undefined,
+          escape_message: undefined
+        }));
+      }
+
       // Prepare the payload
       const payload = {
         name: completeGameData.title || 'Untitled Game',
@@ -235,8 +249,10 @@ const GameEditorPage = () => {
         backgrounds: (completeGameData.backgrounds || []).filter(bg =>
           bg && typeof bg === 'string' && bg !== 'uploading...'
         ),
-        background_names: completeGameData.backgroundNames || {}
+        background_names: completeGameData.backgroundNames || {},
+        hotspots_by_bg: convertedHotspotsByBg
       };
+
 
       let resultRoom;
       if (isEditMode) {
@@ -343,6 +359,13 @@ const GameEditorPage = () => {
 
       for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
         const realBackgroundId = backgroundIdMapping[bgIndex];
+        
+        // Skip if no valid background_id mapping found
+        if (!realBackgroundId) {
+          console.warn(`⚠️  No background_id found for bgIndex ${bgIndex}. Available mappings:`, backgroundIdMapping);
+          continue;
+        }
+        
         for (const hotspot of hotspots || []) {
           const firstPuzzle = hotspot.puzzles?.[0];
           const firstClue = hotspot.clues?.[0];
@@ -367,6 +390,12 @@ const GameEditorPage = () => {
             required_puzzles: hotspot.required_puzzles || null,
             escape_message: hotspot.escape_message || null
           };
+          
+          // Additional validation - skip hotspots with invalid data
+          if (!data.background_id) {
+            console.error(`❌ Skipping hotspot - missing background_id:`, hotspot);
+            continue;
+          }
 
           if (typeof hotspot.id === 'number' && !completeGameData.templateId) {
             existingHotspots.push({ id: hotspot.id, data });
