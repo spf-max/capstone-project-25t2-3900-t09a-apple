@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, CloudDownload } from 'lucide-react';
 import styled from 'styled-components';
 import { ToastContainer, toast } from 'react-toastify';
+import AssetLibraryModal from '../library/AssetLibraryModal';
 
 const Container = styled.div``;
 
@@ -172,6 +173,27 @@ const SaveButton = styled.button`
   }
 `;
 
+const LoadButton = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background-color: #f0f8ff;
+  color: #007bff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background-color: #BADAF0;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(50, 150, 215, 0.3);
+  }  
+`
+
 const CancelButton = styled.button`
   padding: 12px 24px;
   background-color: #ecf0f1;
@@ -200,6 +222,8 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
     description: '',
   });
 
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  
   useEffect(() => {
     if (selectedTemplate && selectedTemplate.preset) {
       setFormData(prev => ({
@@ -215,10 +239,11 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       [field]: value
     }));
   };
+
   const handleSave = () => {
     if (!formData.title || !formData.category || !formData.level ||
       !formData.time_limit || !formData.description) {
-        toast.error('Please fill in all fields');
+      toast.error('Please fill in all fields');
       return;
     }
 
@@ -229,11 +254,33 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       category: formData.category,
       level: formData.level,
       time_limit: parseInt(formData.time_limit),
-      template: selectedTemplate ? selectedTemplate.id : 'custom'
     };
-    console.log("▶️ send payload:", gameData);
-
     onSave && onSave(gameData);
+  };
+
+  const handleSaveRoomDetails = () => {
+    if (!formData.title || !formData.category || !formData.level ||
+      !formData.time_limit || !formData.description) {
+      toast.error("Please complete all fields before loading a game template.");
+      return;
+    }
+
+    const gameDate = {
+      title: formData.title,
+      description: formData.description,
+      category: formData.category,
+      level: formData.level,
+      time_limit: parseInt(formData.time_limit),
+    }
+
+    setFormData(gameDate);
+    setShowTemplateModal(true);
+  };
+
+  const handleLoadTemplate = ({ gameData, template }) => {
+    if (onSave) {
+      onSave({ ...gameData, templateId: template.id });
+    }
   };
 
   return (
@@ -325,12 +372,26 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
               <Save size={20} />
               Continue
             </SaveButton>
+            <LoadButton onClick={handleSaveRoomDetails}>
+              <CloudDownload size={20} />
+              Load Template
+            </LoadButton>
             <CancelButton onClick={onBack}>
               Cancel
             </CancelButton>
           </FormButtonContainer>
         </CreateGameForm>
       </CreateGameContainer>
+
+      {showTemplateModal && (
+        <AssetLibraryModal
+          isOpen={showTemplateModal}
+          onClose={() => setShowTemplateModal(false)}
+          onConfirm={handleLoadTemplate}
+          title="Select a Game Template"
+          gameData={formData}
+        />
+      )}
     </Container>
   );
 };

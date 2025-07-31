@@ -234,10 +234,21 @@ class PasswordResetConfirm(BaseModel):
     new_password: str
 
 class TemplatePuzzleCreate(BaseModel):
-    question: str
-    answer: str
     type: str
+    question: str
     options: Optional[List[str]] = None
+    answer: str
+    image_path: Optional[str] = None
+
+class TemplateClueCreate(BaseModel):
+    clue_text: str
+    unlock_time: int
+    image_url: Optional[str] = None
+       
+class TemplateInteractionCreate(BaseModel):
+    title: str
+    interaction_text: str
+    image_url: Optional[str] = None    
 
 class TemplateHotspotCreate(BaseModel):
     x: float
@@ -245,27 +256,42 @@ class TemplateHotspotCreate(BaseModel):
     width: float
     height: float
     type: str
+    tooltip: Optional[str] = None
     puzzle: Optional[TemplatePuzzleCreate] = None
-
-class TemplateBackgroundCreate(BaseModel):
-    image_path: str
-    scene_name: str
-    hotspots: List[TemplateHotspotCreate]
-
-class GameTemplateCreate(BaseModel):
-    name: str
-    category: str
-    level: str
-    backgrounds: List[TemplateBackgroundCreate]
+    clue: Optional[TemplateClueCreate] = None
+    interaction: Optional[TemplateInteractionCreate] = None
+    target_room_id: Optional[int] = None # target_background_id
+    escape_message: Optional[str] = None
+    required_puzzles: Optional[int] = None
 
 class TemplatePuzzleOut(BaseModel):
     id: int
     question: str
     answer: str
     type: str
-    options: Optional[List[str]]
+    options: Optional[List[str]] = None
+    image_path: Optional[str] = None
 
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        orm_mode = True
+
+class TemplateClueOut(BaseModel):
+    id: int
+    clue_text: str
+    unlock_time: int
+    image_url: Optional[str] = None
+
+    class Config:
+        orm_mode = True     
+
+class TemplateInteractionOut(BaseModel):
+    id: int
+    title: str
+    interaction_text: str
+    image_url: Optional[str] = None
+
+    class Config:
+        orm_mode = True        
 
 class TemplateHotspotOut(BaseModel):
     id: int
@@ -274,9 +300,30 @@ class TemplateHotspotOut(BaseModel):
     width: float
     height: float
     type: str
-    puzzle: Optional[TemplatePuzzleOut]
+    tooltip: Optional[str] = None
+    puzzle: Optional[TemplatePuzzleOut] = None
+    clue: Optional[TemplateClueOut] = None
+    interaction: Optional[TemplateInteractionOut] = None
+    target_room_id: Optional[int] = None # target_background_id
+    escape_message: Optional[str] = None
+    required_puzzles: Optional[int] = None
 
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        orm_mode = True    
+
+class TemplateBackgroundCreate(BaseModel):
+    image_path: str
+    scene_name: str
+    hotspots: List[TemplateHotspotCreate]
+
+class GameTemplateCreate(BaseModel):
+    room_id: int
+    name: str
+    description: Optional[str] = None
+    category: str
+    level: str
+    time_limit: int = 0
+    backgrounds: List[TemplateBackgroundCreate]
 
 class TemplateBackgroundOut(BaseModel):
     id: int
@@ -289,8 +336,10 @@ class TemplateBackgroundOut(BaseModel):
 class GameTemplateOut(BaseModel):
     id: int
     name: str
+    description: Optional[str] = None
     category: str
     level: str
+    time_limit: int = 0
     backgrounds: List[TemplateBackgroundOut]
 
     model_config = ConfigDict(from_attributes=True)

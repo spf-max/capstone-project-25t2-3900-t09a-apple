@@ -210,7 +210,11 @@ class ApiClient {
   
   deleteInteraction(interactionId) {
     return this.delete(`/interactions/${interactionId}`);
-  }  
+  }
+
+  saveAsTemplate(templateData) {
+    return this.post('/game-templates', templateData);
+  }
 }
 
 export default new ApiClient();

@@ -2,7 +2,7 @@ from backend.database.database import Clue, Interaction, get_db, Room, Puzzle, T
 from fastapi import APIRouter, Depends, HTTPException, Body, status, UploadFile, File, Form, Path
 from sqlalchemy.orm import Session, joinedload
 from backend.database.database import get_db
-from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
+from backend.application.service import HealthcheckResponse, RoomService, TaskResponse, TaskCreate, TaskService, UserRoomService, UserService, get_current_user_id, get_game_template_service, get_room_service, get_user_room_service, get_user_service, get_current_user, validate_puzzle_type
 from pydantic import BaseModel, EmailStr
 from backend.application.schemas import ClueCreate, ClueOut, ClueUpdate, HotspotUpdate, InteractionCreate, InteractionOut, InteractionUpdate, RoomCodeJoin, ShareCodeResponse, UserCreate, UserResponse, UserLogin, UserOutput, UserUpdate, PasswordChange
 from backend.application.schemas import RoomCreate, RoomResponse, RoomUpdate
@@ -845,6 +845,17 @@ def load_template_as_room(
     game_template_service = GameTemplateService(service.repo)
     return game_template_service.load_template_into_room(template_id, user.id, db)
 
+@router.delete("/game-templates/{template_id}", status_code=status.HTTP_200_OK)
+def delete_game_template(
+    template_id: int,
+    db: Session = Depends(get_db),
+    user_email: str = Depends(get_current_user),
+    user_service: UserService = Depends(get_user_service),
+    template_service: GameTemplateService = Depends(get_game_template_service),
+):
+    user = user_service.repo.get_user_by_email(db, user_email)
+    return template_service.delete_game_template(template_id, user.id, db)
+    
 # ==========================================================
 # PREVIEW ROUTES
 # ==========================================================
@@ -981,6 +992,7 @@ def get_room_game_data(room_id: int, db: Session = Depends(get_db)):
         "room_code": room.room_code,
         "category": room.category,
         "level": room.level,
+        "description": room.description,
         "time_limit": room.time_limit,
         "scenes": scenes,
         "puzzles": [p.to_dict() for p in puzzles],

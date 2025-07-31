@@ -3,6 +3,54 @@ import GameEditorInterface from '../components/dashboard/GameEditorInterface';
 import api from '../utils/api';
 import '../components/dashboard/GameEditorInterface.css';
 
+// transform template data to initial data
+const transformTemplate = (template, initialData = {}) => {
+  const backgrounds = template.backgrounds.map(bg => bg.image_path);
+  const backgroundNames = {};
+  const hotspotsByBg = {};
+
+  const bgIdToIndex = {};
+  template.backgrounds.forEach((bg, index) => {
+    bgIdToIndex[bg.id] = index;
+  });
+
+  template.backgrounds.forEach((bg, index) => {
+    backgroundNames[index] = bg.scene_name || `Scene ${index + 1}`;
+    hotspotsByBg[index] = (bg.hotspots || []).map(hs => {
+      let targetSceneIndex = '';
+      if (hs.type === 'navigation' && hs.target_room_id) {
+        const targetIndex = bgIdToIndex[hs.target_room_id];
+        if (targetIndex !== undefined) {
+          targetSceneIndex = targetIndex.toString();
+        }
+      }
+
+      return {
+        id: `template_${hs.id}`,
+        x: hs.x,
+        y: hs.y,
+        width: hs.width,
+        height: hs.height,
+        type: hs.type,
+        tooltip: hs.tooltip || '',
+        targetScene: targetSceneIndex,
+        puzzles: hs.puzzle ? [hs.puzzle] : [],
+        clues: hs.clue ? [hs.clue] : [],
+        interaction: hs.interaction || null,
+        required_puzzles: hs.required_puzzles ?? null,
+        escape_message: hs.escape_message ?? null
+      };
+    });
+  });
+
+  return {
+    ...initialData,
+    backgrounds,
+    backgroundNames,
+    hotspotsByBg,
+  };
+};
+
 const GameEditorPage = () => {
   const [gameData, setGameData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +87,18 @@ const GameEditorPage = () => {
           setError('No game data found. Please start from the dashboard.');
           setLoading(false);
           return;
+        }
+
+        // Load template data
+        if (initialData.templateId) {
+          try {
+            const template = await api.get(`/game-templates/${initialData.templateId}`);
+            initialData = transformTemplate(template, initialData);
+          } catch (err) {
+            setError('Failed to load game template.');
+            setLoading(false);
+            return;
+          }
         }
 
         // If editing mode, we need to load existing game data
@@ -307,7 +367,7 @@ const GameEditorPage = () => {
             escape_message: hotspot.escape_message || null
           };
 
-          if (typeof hotspot.id === 'number') {
+          if (typeof hotspot.id === 'number' && !completeGameData.templateId) {
             existingHotspots.push({ id: hotspot.id, data });
           } else {
             newHotspots.push(data);
