@@ -102,7 +102,7 @@ class Background(Base):
     scene_name = Column(String, nullable=True)
 
     room = relationship("Room", back_populates="backgrounds")
-    hotspots = relationship("Hotspot", back_populates="background", foreign_keys="[Hotspot.background_id]")
+    hotspots = relationship("Hotspot", back_populates="background", cascade="all, delete-orphan",foreign_keys="[Hotspot.background_id]")
 
 class Hotspot(Base):
     __tablename__ = "hotspots"
