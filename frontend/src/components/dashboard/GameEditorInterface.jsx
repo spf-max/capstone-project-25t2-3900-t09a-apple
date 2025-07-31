@@ -796,10 +796,19 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
           : null
       });
     } else if (hotspot.type === 'puzzle') {
-      const updatedPuzzles = (hotspot.puzzles || []).map(p => ({
-        ...p,
-        image: p.image_path ? { url: p.image_path, file: null, name: '' } : null
-      }));
+      const updatedPuzzles = (hotspot.puzzles || []).map(p => {
+        // Convert backend type to frontend type format
+        let frontendType = p.type;
+        if (p.type === 'text') frontendType = 'text input';
+        else if (p.type === 'multiple_choice') frontendType = 'multiple choice';
+        else if (p.type === 'true_false') frontendType = 'true or false';
+        
+        return {
+          ...p,
+          type: frontendType,
+          image: p.image_path ? { url: p.image_path, file: null, name: '' } : null
+        };
+      });
       setPuzzles(updatedPuzzles);
     }
   }, [hotspot]);
@@ -1227,7 +1236,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                         {(puzzle.options || []).map((option, optionIndex) => (
                           <div key={optionIndex} className="option-item">
                             <input
-                              value={option}
+                              value={typeof option === 'string' ? option : (option?.text || option?.id || '')}
                               onChange={e => {
                                 const newOptions = [...(puzzle.options || [])];
                                 newOptions[optionIndex] = e.target.value;
@@ -1265,11 +1274,16 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                           onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
                         >
                           <option value="">Select correct answer...</option>
-                          {(puzzle.options || []).map((option, index) => (
-                            <option key={index} value={option}>
-                              {option || `Option ${index + 1}`}
-                            </option>
-                          ))}
+                          {(puzzle.options || []).map((option, index) => {
+                            // Handle both string and object formats
+                            const optionText = typeof option === 'string' ? option : (option?.text || option?.id || String(option));
+                            const optionValue = typeof option === 'string' ? option : (option?.text || option?.id || String(option));
+                            return (
+                              <option key={index} value={optionValue}>
+                                {optionText || `Option ${index + 1}`}
+                              </option>
+                            );
+                          })}
                         </select>
                       </div>
                     </div>
