@@ -134,7 +134,6 @@ def create_room(
     current_user_id: int = Depends(get_current_user_id),
     service: RoomService = Depends(get_room_service)
 ):
-    print("🔥 Received RoomCreate payload:", room.model_dump(), flush=True)
     try:
         # Create the basic room first
         new_room = service.create_room(
@@ -188,11 +187,6 @@ def create_room(
                         if target_scene_index in background_id_mapping:
                             target_room_id = background_id_mapping[target_scene_index]
                     
-                    # Debug logging for escape hotspots
-                    if hotspot_data.get('type') == 'escape':
-                        print(f"  - Raw data: {hotspot_data}")
-                        print(f"  - Required puzzles: {hotspot_data.get('requiredPuzzles')}")
-                        print(f"  - Escape message: {hotspot_data.get('escapeMessage')}")
                     
                     hotspot = Hotspot(
                         background_id=background.id,
@@ -239,7 +233,6 @@ def update_room(
     room_data: RoomCreate = Body(...),  # Use RoomCreate instead of RoomUpdate to handle backgrounds and hotspots
     db: Session = Depends(get_db)
 ):
-    print(f"🔥 Updating room {room_id} with payload:", room_data.model_dump(), flush=True)
     
     # Check if room exists
     room = db.query(Room).filter(Room.id == room_id).first()
@@ -258,7 +251,6 @@ def update_room(
 
         # Handle backgrounds and hotspots updates if provided
         if room_data.backgrounds and len(room_data.backgrounds) > 0:
-            print(f"🔧 Updating backgrounds for room {room_id}: {room_data.backgrounds}", flush=True)
             
             # Remove existing backgrounds, hotspots, puzzles, clues, and interactions
             existing_backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
@@ -297,44 +289,15 @@ def update_room(
                 background_id_mapping[str(index)] = background.id
                 created_backgrounds.append((index, background))
             
-            # Create hotspots with correct target_room_id mapping
-            for index, background in created_backgrounds:
-                hotspots = room_data.hotspots_by_bg.get(str(index), [])
-                for hotspot_data in hotspots:
-                    # Convert targetScene index to actual background_id
-                    target_room_id = None
-                    if hotspot_data.get('targetScene'):
-                        target_scene_index = hotspot_data.get('targetScene')
-                        if target_scene_index in background_id_mapping:
-                            target_room_id = background_id_mapping[target_scene_index]
-                    
-                    hotspot = Hotspot(
-                        background_id=background.id,
-                        x=hotspot_data.get('x', 0),
-                        y=hotspot_data.get('y', 0),
-                        width=hotspot_data.get('width', 10),
-                        height=hotspot_data.get('height', 10),
-                        target_room_id=target_room_id,
-                        type=hotspot_data.get('type', 'interactive'),
-                        tooltip=hotspot_data.get('tooltip'),
-                        puzzle_id=hotspot_data.get('puzzle_id'),
-                        clue_id=hotspot_data.get('clue_id'),
-                        interaction_id=hotspot_data.get('interaction_id'),
-                        required_puzzles=hotspot_data.get('requiredPuzzles') if hotspot_data.get('type') == 'escape' else None,
-                        escape_message=hotspot_data.get('escapeMessage') if hotspot_data.get('type') == 'escape' else None
-                    )
-                    db.add(hotspot)
+            # Don't create hotspots here in update mode - they will be created later by frontend
+            # after puzzles/clues/interactions are created with proper IDs
         
         db.commit()
         db.refresh(room)
-        print(f"✅ Successfully updated room {room_id}", flush=True)
         return room
         
     except Exception as e:
         db.rollback()
-        print(f"❌ Error updating room {room_id}: {str(e)}", flush=True)
-        import traceback
-        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Failed to update room: {str(e)}")
 
 @router.delete("/room/{room_id}", status_code=status.HTTP_200_OK)

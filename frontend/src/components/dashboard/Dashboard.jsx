@@ -41,13 +41,6 @@ const avatarColors = ['#92A1C6', '#146A7C', '#F0AB3D', '#C271B4', '#C20D90'];
 const Dashboard = ({ setCurrentView }) => {
   const { logout, user, avatarUrl, avatarSeed, refreshUserProfile } = useAuth();
 
-  // Debug logging
-  console.log('🔍 [DEBUG] Dashboard render - user:', {
-    email: user?.email,
-    name: user?.name,
-    level: user?.level,
-    total_score: user?.total_score
-  });
 
   // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {

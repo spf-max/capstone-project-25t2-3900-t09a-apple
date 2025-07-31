@@ -237,6 +237,7 @@ const GameEditorPage = () => {
         }));
       }
 
+
       // Prepare the payload
       const payload = {
         name: completeGameData.title || 'Untitled Game',
@@ -256,11 +257,16 @@ const GameEditorPage = () => {
 
       let resultRoom;
       if (isEditMode) {
-        // Update existing room
-        resultRoom = await api.updateRoom(completeGameData.roomId, payload);
-        
-        // Use the roomId from completeGameData for puzzle and clue creation
-        resultRoom = { ...resultRoom, id: completeGameData.roomId };
+        try {
+          // Update existing room
+          resultRoom = await api.updateRoom(completeGameData.roomId, payload);
+          
+          // Use the roomId from completeGameData for puzzle and clue creation
+          resultRoom = { ...resultRoom, id: completeGameData.roomId };
+        } catch (error) {
+          console.error('Failed to update room:', error);
+          throw error;
+        }
       } else {
         resultRoom = await api.createRoom(payload);
 
@@ -362,7 +368,6 @@ const GameEditorPage = () => {
         
         // Skip if no valid background_id mapping found
         if (!realBackgroundId) {
-          console.warn(`⚠️  No background_id found for bgIndex ${bgIndex}. Available mappings:`, backgroundIdMapping);
           continue;
         }
         
@@ -391,13 +396,13 @@ const GameEditorPage = () => {
             escape_message: hotspot.escape_message || null
           };
           
-          // Additional validation - skip hotspots with invalid data
+          // Skip hotspots with invalid data
           if (!data.background_id) {
-            console.error(`❌ Skipping hotspot - missing background_id:`, hotspot);
             continue;
           }
 
-          if (typeof hotspot.id === 'number' && !completeGameData.templateId) {
+          // In edit mode, all hotspots are new because update_room deletes all existing ones
+          if (typeof hotspot.id === 'number' && !completeGameData.templateId && !isEditMode) {
             existingHotspots.push({ id: hotspot.id, data });
           } else {
             newHotspots.push(data);

@@ -441,7 +441,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         setIsTransitioning(false);
       }, 1000);
     } else {
-      console.error('❌ Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
+      console.error('Scene not found:', sceneId);
     }
   };
     
@@ -790,7 +790,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           try {
             if (session.gameData.room_code) {
               const joinResult = await api.joinRoomWithCode(session.gameData.room_code);
-              console.log('🎮 [DEBUG] Successfully joined room:', joinResult);
               
               // Now update progress with the new participation
               const progressData = {
