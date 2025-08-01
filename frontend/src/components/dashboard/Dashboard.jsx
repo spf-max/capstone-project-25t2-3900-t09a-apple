@@ -690,7 +690,6 @@ const Dashboard = ({ setCurrentView }) => {
                             <th>Level</th>
                             <th>Created</th>
                             <th>Status</th>
-                            <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -719,7 +718,6 @@ const Dashboard = ({ setCurrentView }) => {
                               <td>
                                 <button
                                   className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
-                                  onClick={() => toggleRoomActive(room.id)}
                                 >
                                   {room.isActive ? (
                                     <>
@@ -733,51 +731,6 @@ const Dashboard = ({ setCurrentView }) => {
                                     </>
                                   )}
                                 </button>
-                              </td>
-                              <td>
-                                <div className="action-buttons">
-                                  <button
-                                    className="action-button preview"
-                                    title="Preview Game"
-                                    onClick={() => handlePreviewGame(room)}
-                                  >
-                                    <Eye className="button-icon" />
-                                    <span>Preview</span>
-                                  </button>
-                                  <button
-                                    className="action-button edit"
-                                    title="Edit Game"
-                                    onClick={() => handleEditGame(room)}
-                                  >
-                                    <Edit2 className="button-icon" />
-                                    <span>Edit</span>
-                                  </button>
-                                  <div className="dropdown-container">
-                                    <button
-                                      className="action-button more"
-                                      title="More actions"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        e.preventDefault();
-                                        const rect = e.currentTarget.getBoundingClientRect();
-                                        const menuWidth = 140;
-                                        let left = rect.right - menuWidth;
-                                        if (left + menuWidth > window.innerWidth) {
-                                          left = window.innerWidth - menuWidth - 20;
-                                        }
-                                        const position = {
-                                          top: rect.bottom + 5,
-                                          left: Math.max(20, left)
-                                        };
-                                        setDropdownPosition(position);
-                                        toggleDropdown(room.id);
-                                      }}
-                                    >
-                                      <MoreHorizontal className="button-icon" />
-                                      <span>More</span>
-                                    </button>
-                                  </div>
-                                </div>
                               </td>
                             </tr>
                           ))}
