@@ -85,6 +85,13 @@ class ApiClient {
   delete(endpoint) {
     return this.request(endpoint, { method: 'DELETE' });
   }
+
+  patch(endpoint, data = {}) {
+    return this.request(endpoint, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
   fetchRooms() {
     return this.get('/rooms');
   }
@@ -103,6 +110,10 @@ class ApiClient {
 
   deleteRoom(id) {
     return this.delete(`/room/${id}`);
+  }
+
+  toggleRoomStatus(roomId) {
+    return this.patch(`/room/${roomId}/status`);
   }
 
   updateUserProfile(profileData) {
@@ -147,12 +158,6 @@ class ApiClient {
   }
 
   createPuzzle(puzzleData) {
-    console.log(`📡 [API DEBUG] Creating puzzle:`, {
-      type: puzzleData.type,
-      question: puzzleData.question.substring(0, 30) + '...',
-      room_id: puzzleData.room_id,
-      options_count: puzzleData.options ? puzzleData.options.length : 0
-    });
     return this.post('/puzzles', puzzleData);
   }
 
@@ -210,7 +215,51 @@ class ApiClient {
   
   deleteInteraction(interactionId) {
     return this.delete(`/interactions/${interactionId}`);
-  }  
+  }
+
+  getRoomSummary(roomId) {
+    return this.get(`/rooms/${roomId}/summary`);
+  }
+
+  // Achievement system API methods
+  getUserAchievements() {
+    return this.get('/users/achievements');
+  }
+
+  getGameResult(userId, participationId) {
+    return this.get(`/users/${userId}/game-result/${participationId}`);
+  }
+
+  // Game progress update methods
+  updateRoomProgress(roomId, progressData) {
+    return this.put(`/room-participation/${roomId}/progress`, progressData);
+  }
+
+  getUserParticipation(roomId) {
+    return this.get(`/users/participation/${roomId}`);
+  }
+
+  // Anonymous game session methods for students
+  createAnonymousSession(roomId, sessionData) {
+    return this.post(`/rooms/${roomId}/anonymous-session`, sessionData);
+  }
+
+  getAnonymousGameResults(sessionId) {
+    return this.get(`/anonymous-sessions/${sessionId}/results`);
+  }
+
+  updateAnonymousSessionProgress(sessionId, progressData) {
+    return this.put(`/anonymous-sessions/${sessionId}/progress`, progressData);
+  }
+
+  // Award achievement to user
+  awardAchievement(userId, achievementId) {
+    return this.post(`/users/${userId}/award-achievement/${achievementId}`);
+  }
+
+  saveAsTemplate(templateData) {
+    return this.post('/game-templates', templateData);
+  }
 }
 
 export default new ApiClient();

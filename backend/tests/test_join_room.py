@@ -124,16 +124,24 @@ def test_join_room_already_joined():
     assert response.status_code == 200
     room_code = response.json()["room_code"]
 
-    # 4. 第一次加入房间
+    # 4. Register another user to join the room
+    response = client.post("/api/register", json={
+        "name": "testuser4",
+        "email": "test4@email.com",
+        "password": "securepass123"
+    })
+    assert response.status_code == 200
+    user_token2 = response.json()["access_token"]
+    
     response = client.post("/api/rooms/join",
-        headers={"Authorization": f"Bearer {user_token}"},
+        headers={"Authorization": f"Bearer {user_token2}"},
         json={"room_code": room_code}
     )
     assert response.status_code == 200
 
     # 5. 第二次加入同一房间
     response = client.post("/api/rooms/join",
-        headers={"Authorization": f"Bearer {user_token}"},
+        headers={"Authorization": f"Bearer {user_token2}"},
         json={"room_code": room_code}
     )
     assert response.status_code == 400

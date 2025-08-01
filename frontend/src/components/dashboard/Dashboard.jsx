@@ -18,7 +18,8 @@ import {
   Loader2,
   AlertCircle,
   Play,
-  BarChart
+  BarChart,
+  Save
 } from 'lucide-react';
 import './Dashboard.css';
 import Avatar from 'boring-avatars';
@@ -26,6 +27,8 @@ import Avatar from 'boring-avatars';
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
 import EditGamePage from './EditGamePage';
+import GameSummary from './GameSummary';
+import AchievementPanel from './AchievementPanel';
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
 import PinModal from '../modals/PinModal';
@@ -36,10 +39,8 @@ import { useAuth } from '../../contexts/AuthContext';
 const avatarColors = ['#92A1C6', '#146A7C', '#F0AB3D', '#C271B4', '#C20D90'];
 
 const Dashboard = ({ setCurrentView }) => {
-  const { logout, user, avatarUrl, avatarSeed } = useAuth();
-  
-  // Debug logging
-  console.log('🔍 [DEBUG] Dashboard render - user:', user);
+  const { logout, user, avatarUrl, avatarSeed, refreshUserProfile } = useAuth();
+
 
   // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {
@@ -63,7 +64,7 @@ const Dashboard = ({ setCurrentView }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [editingRoom, setEditingRoom] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
-
+  const [viewingSummary, setViewingSummary] = useState(null);
 
   // Join Games form states for student access
   const [joinForm, setJoinForm] = useState({
@@ -92,7 +93,7 @@ const Dashboard = ({ setCurrentView }) => {
         category: r.category || 'N/A',
         level: r.level || 'Easy',
         status: r.is_active ? 'Active' : 'Closed',
-        time_limit:   r.time_limit,
+        time_limit: r.time_limit,
         description: r.description,
         isActive: r.is_active,
         created: r.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10)
@@ -109,6 +110,22 @@ const Dashboard = ({ setCurrentView }) => {
     loadRooms();
   }, []);
 
+  // Add effect to refresh user data when window gets focus (user returns from game)
+  useEffect(() => {
+    const handleWindowFocus = async () => {
+      console.log('🔄 [DEBUG] Window focused, refreshing user profile...');
+      try {
+        await refreshUserProfile();
+        console.log('✅ [DEBUG] User profile refreshed on window focus');
+      } catch (error) {
+        console.error('❌ [DEBUG] Failed to refresh user profile on focus:', error);
+      }
+    };
+
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
+  }, [refreshUserProfile]);
+
 
 
 
@@ -120,21 +137,19 @@ const Dashboard = ({ setCurrentView }) => {
   // Toggle room active/inactive status
   const toggleRoomActive = async (roomId) => {
     try {
-      const room = rooms.find(r => r.id === roomId);
-      const newStatus = !room.isActive;
-
-      // Update the room status via API (currently commented out)
-      // await api.updateRoomStatus(roomId, newStatus);
+      // Update the room status via API
+      const updatedRoom = await api.toggleRoomStatus(roomId);
 
       // Update local state to reflect the change
       setRooms(prevRooms =>
         prevRooms.map(room =>
           room.id === roomId
-            ? { ...room, isActive: newStatus, status: newStatus ? 'Active' : 'Closed' }
+            ? { ...room, isActive: updatedRoom.is_active, status: updatedRoom.is_active ? 'Active' : 'Closed' }
             : room
         )
       );
     } catch (error) {
+      console.error('Failed to toggle room status:', error);
       setError('Failed to update game status');
     }
   };
@@ -159,17 +174,17 @@ const Dashboard = ({ setCurrentView }) => {
       time_limit: gameData.time_limit,
       timestamp: Date.now()
     };
-    
+
     localStorage.setItem('pendingGameData', JSON.stringify(gameEditorData));
-    
+
     // Open game editor in new tab
     const editorUrl = `/game-editor?data=${encodeURIComponent(JSON.stringify(gameEditorData))}`;
     const editorWindow = window.open(editorUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
-    
+
     // Listen for completion message from the editor window
     const handleMessage = (event) => {
       if (event.origin !== window.location.origin) return;
-      
+
       if (event.data.type === 'GAME_CREATED' && event.data.success) {
         // Handle successful game creation
         const createdGame = event.data.gameData;
@@ -183,19 +198,19 @@ const Dashboard = ({ setCurrentView }) => {
             status: createdGame.is_active ? 'Active' : 'Closed',
             isActive: createdGame.is_active,
             created: new Date().toISOString().slice(0, 10),
-            time_limit:   createdGame.time_limit,
+            time_limit: createdGame.time_limit,
             description: createdGame.description
           }
         ]);
-        
+
         setSelectedTemplate(null);
         setActiveView('active-games');
         setSuccessMessage(`Game "${truncateTitle(createdGame.name)}" created successfully!`);
         setShowSuccessModal(true);
-        
+
         // Clean up localStorage
         localStorage.removeItem('pendingGameData');
-        
+
         // Remove event listener
         window.removeEventListener('message', handleMessage);
       } else if (event.data.type === 'GAME_EDITOR_CLOSED') {
@@ -204,9 +219,9 @@ const Dashboard = ({ setCurrentView }) => {
         window.removeEventListener('message', handleMessage);
       }
     };
-    
+
     window.addEventListener('message', handleMessage);
-    
+
     // Check if the editor window was closed manually
     const checkClosed = setInterval(() => {
       if (editorWindow.closed) {
@@ -215,7 +230,7 @@ const Dashboard = ({ setCurrentView }) => {
         window.removeEventListener('message', handleMessage);
       }
     }, 1000);
-    
+
     // Show a message to the user
     setSuccessMessage('Game editor opened in new tab. Configure your game there and return here when done.');
     setShowSuccessModal(true);
@@ -259,6 +274,84 @@ const Dashboard = ({ setCurrentView }) => {
     setShowDeleteModal(false);
   };
 
+  // generate template payload
+  function getTemplatePayload(gameData) {
+    if (!gameData) {
+      console.error("No game data provided for template generation.");
+      return null;
+    }
+
+    return {
+      room_id: gameData.room_id,
+      name: gameData.room_name,
+      description: gameData.description,
+      category: gameData.category,
+      level: gameData.level,
+      time_limit: gameData.time_limit,
+
+      backgrounds: (gameData.scenes || []).map(scene => ({
+        image_path: scene.image_path,
+        scene_name: scene.scene,
+        hotspots: (scene.hotspots || []).map(hs => {
+          const puzzle = hs.puzzle_id
+            ? (gameData.puzzles || []).find(p => p.id === hs.puzzle_id)
+            : null;
+
+          return {
+            x: hs.x,
+            y: hs.y,
+            width: hs.width,
+            height: hs.height,
+            type: hs.type,
+            tooltip: hs.tooltip || null,
+            target_room_id: hs.target_room_id || null,
+            escape_message: hs.escape_message || null,
+            required_puzzles: hs.required_puzzles || null,
+
+            puzzle: puzzle
+              ? {
+                type: puzzle.type,
+                question: puzzle.question,
+                options: puzzle.options ? puzzle.options.map(o => o.text) : null,
+                answer: puzzle.answer,
+                image_path: puzzle.image_path
+              }
+              : null,
+
+            clue: hs.clue_id
+              ? (gameData.clues || []).find(c => c.id === hs.clue_id) || null
+              : null,
+
+            interaction: hs.interaction_id
+              ? (gameData.interactions || []).find(i => i.id === hs.interaction_id) || null
+              : null
+          };
+        })
+      }))
+    };
+  }
+
+  // save gameData to templates
+  const handleSaveToTemplates = async (roomId) => {
+    const parsedId = parseInt(roomId, 10);
+
+    try {
+      const gameData = await api.get(`/room/${parsedId}/game-data`);
+      const payload = getTemplatePayload(gameData);
+
+      const response = await api.saveAsTemplate(payload);
+      console.log("Template saved:", response.data);
+
+      setSuccessMessage(
+        `Game "${truncateTitle(gameData.room_name || "Untitled")}" has been saved as a template successfully!`
+      );
+      setShowSuccessModal(true);
+    } catch (error) {
+      console.error("Failed to save template:", error);
+      setError(error.message || "Failed to save template. Please try again later.");
+    }
+  };
+
   // Toggle dropdown menu for room actions
   const toggleDropdown = (roomId) => {
     setOpenDropdown(openDropdown === roomId ? null : roomId);
@@ -270,8 +363,9 @@ const Dashboard = ({ setCurrentView }) => {
 
     switch (action) {
       case 'results':
-        // Handle results action
-        alert(`View results for: ${room.title}`);
+        // Handle results action - show game summary
+        setViewingSummary(room);
+        setActiveView('summary');
         break;
       case 'share':
         // Handle share action - open PIN modal
@@ -282,6 +376,9 @@ const Dashboard = ({ setCurrentView }) => {
       case 'delete':
         handleDelete(room);
         break;
+      case 'add_to_templates':
+        handleSaveToTemplates(room.id);
+        break;
       default:
         break;
     }
@@ -290,14 +387,14 @@ const Dashboard = ({ setCurrentView }) => {
   // Generate PIN for room (real API implementation)
   const handleGeneratePin = async () => {
     if (!pinRoom) return;
-    
+
     setIsGeneratingPin(true);
-    
+
     try {
       // Call the real API to generate share code
       console.log('Generating PIN for room:', pinRoom.id);
       console.log('Current token:', localStorage.getItem('token') ? 'Token exists' : 'No token');
-      
+
       // Test authentication first
       try {
         const profileTest = await api.getUserProfile();
@@ -306,10 +403,10 @@ const Dashboard = ({ setCurrentView }) => {
         console.error('Authentication test failed:', authError);
         throw new Error('Authentication failed. Please log in again.');
       }
-      
+
       const response = await api.generateShareCode(pinRoom.id);
       console.log('Generated share code response:', response);
-      
+
       // Check if response has the expected structure
       if (response && response.room_code) {
         setCurrentPin(response.room_code);
@@ -320,7 +417,7 @@ const Dashboard = ({ setCurrentView }) => {
     } catch (error) {
       console.error('Failed to generate PIN:', error);
       console.error('Error details:', error.response || error.message);
-      
+
       // More specific error message
       if (error.response && error.response.status === 401) {
         setError('Authentication failed. Please log in again.');
@@ -443,7 +540,7 @@ const Dashboard = ({ setCurrentView }) => {
     // Open the game in preview mode with the actual room ID
     const previewUrl = `/game?room=${room.id}&name=Preview%20Player&preview=true`;
     window.open(previewUrl, '_blank', 'width=1400,height=900,scrollbars=yes,resizable=yes');
-    
+
     setSuccessMessage(`Preview opened for "${truncateTitle(room.title)}"!`);
     setShowSuccessModal(true);
   };
@@ -477,9 +574,9 @@ const Dashboard = ({ setCurrentView }) => {
                 onClick={() => setActiveView('settings')}
               >
                 {avatarUrl ? (
-                  <img 
-                    src={avatarUrl} 
-                    alt="User avatar" 
+                  <img
+                    src={avatarUrl}
+                    alt="User avatar"
                     style={{ width: '80px', height: '80px', objectFit: 'cover' }}
                   />
                 ) : (
@@ -498,7 +595,22 @@ const Dashboard = ({ setCurrentView }) => {
               >
                 {user?.name || 'Loading...'}
               </h3>
-              <p className="user-level">LV 1</p>
+              <p 
+                className="user-level clickable-level" 
+                onClick={async () => {
+                  console.log('🔄 [DEBUG] Level clicked, refreshing user data...');
+                  try {
+                    await refreshUserProfile();
+                    console.log('✅ [DEBUG] User profile refreshed before showing achievements');
+                  } catch (error) {
+                    console.error('❌ [DEBUG] Failed to refresh profile:', error);
+                  }
+                  setActiveView('achievements');
+                }}
+                title="Click to view achievements and progress"
+              >
+                LV {user?.level || 1}
+              </p>
             </div>
 
             {/* Navigation menu */}
@@ -572,107 +684,107 @@ const Dashboard = ({ setCurrentView }) => {
                     )}
 
                     {!isLoading && !error && rooms.filter(room => room.isActive).length > 0 && (
-                    <table className="games-table">
-                      <thead>
-                        <tr>
-                          <th>Game Title</th>
-                          <th>Category</th>
-                          <th>Level</th>
-                          <th>Created</th>
-                          <th>Status</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rooms.filter(room => room.isActive).map((room) => (
-                          <tr key={room.id}>
-                            <td>
-                              <div className="game-name" title={room.title}>
-                                <span className="status-dot"></span>
-                                {room.title}
-                              </div>
-                            </td>
-                            <td>
-                              <span className={`category-badge ${room.category.toLowerCase()}`}>
-                                {room.category}
-                              </span>
-                            </td>
-                            <td>
-                              <div className={`level-badge ${room.level.toLowerCase()}`}>
-                                {room.level === 'Easy' && '⭐'}
-                                {room.level === 'Medium' && '⭐⭐'}
-                                {room.level === 'Hard' && '⭐⭐⭐'}
-                                <span>{room.level}</span>
-                              </div>
-                            </td>
-                            <td>{room.created}</td>
-                            <td>
-                              <button
-                                className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
-                                onClick={() => toggleRoomActive(room.id)}
-                              >
-                                {room.isActive ? (
-                                  <>
-                                    <ToggleRight className="toggle-icon" />
-                                    <span>Active</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <ToggleLeft className="toggle-icon" />
-                                    <span>Closed</span>
-                                  </>
-                                )}
-                              </button>
-                            </td>
-                            <td>
-                              <div className="action-buttons">
-                                <button 
-                                  className="action-button preview" 
-                                  title="Preview Game"
-                                  onClick={() => handlePreviewGame(room)}
-                                >
-                                  <Eye className="button-icon" />
-                                  <span>Preview</span>
-                                </button>
-                                <button 
-                                  className="action-button edit" 
-                                  title="Edit Game"
-                                  onClick={() => handleEditGame(room)}
-                                >
-                                  <Edit2 className="button-icon" />
-                                  <span>Edit</span>
-                                </button>
-                                <div className="dropdown-container">
-                                  <button
-                                    className="action-button more"
-                                    title="More actions"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      e.preventDefault();
-                                      const rect = e.currentTarget.getBoundingClientRect();
-                                      const menuWidth = 140;
-                                      let left = rect.right - menuWidth;
-                                      if (left + menuWidth > window.innerWidth) {
-                                        left = window.innerWidth - menuWidth - 20;
-                                      }
-                                      const position = {
-                                        top: rect.bottom + 5,
-                                        left: Math.max(20, left)
-                                      };
-                                      setDropdownPosition(position);
-                                      toggleDropdown(room.id);
-                                    }}
-                                  >
-                                    <MoreHorizontal className="button-icon" />
-                                    <span>More</span>
-                                  </button>
-                                </div>
-                              </div>
-                            </td>
+                      <table className="games-table">
+                        <thead>
+                          <tr>
+                            <th>Game Title</th>
+                            <th>Category</th>
+                            <th>Level</th>
+                            <th>Created</th>
+                            <th>Status</th>
+                            <th>Actions</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {rooms.filter(room => room.isActive).map((room) => (
+                            <tr key={room.id}>
+                              <td>
+                                <div className="game-name" title={room.title}>
+                                  <span className="status-dot"></span>
+                                  {room.title}
+                                </div>
+                              </td>
+                              <td>
+                                <span className={`category-badge ${room.category.toLowerCase()}`}>
+                                  {room.category}
+                                </span>
+                              </td>
+                              <td>
+                                <div className={`level-badge ${room.level.toLowerCase()}`}>
+                                  {room.level === 'Easy' && '⭐'}
+                                  {room.level === 'Medium' && '⭐⭐'}
+                                  {room.level === 'Hard' && '⭐⭐⭐'}
+                                  <span>{room.level}</span>
+                                </div>
+                              </td>
+                              <td>{room.created}</td>
+                              <td>
+                                <button
+                                  className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
+                                  onClick={() => toggleRoomActive(room.id)}
+                                >
+                                  {room.isActive ? (
+                                    <>
+                                      <ToggleRight className="toggle-icon" />
+                                      <span>Active</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ToggleLeft className="toggle-icon" />
+                                      <span>Closed</span>
+                                    </>
+                                  )}
+                                </button>
+                              </td>
+                              <td>
+                                <div className="action-buttons">
+                                  <button
+                                    className="action-button preview"
+                                    title="Preview Game"
+                                    onClick={() => handlePreviewGame(room)}
+                                  >
+                                    <Eye className="button-icon" />
+                                    <span>Preview</span>
+                                  </button>
+                                  <button
+                                    className="action-button edit"
+                                    title="Edit Game"
+                                    onClick={() => handleEditGame(room)}
+                                  >
+                                    <Edit2 className="button-icon" />
+                                    <span>Edit</span>
+                                  </button>
+                                  <div className="dropdown-container">
+                                    <button
+                                      className="action-button more"
+                                      title="More actions"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        e.preventDefault();
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        const menuWidth = 140;
+                                        let left = rect.right - menuWidth;
+                                        if (left + menuWidth > window.innerWidth) {
+                                          left = window.innerWidth - menuWidth - 20;
+                                        }
+                                        const position = {
+                                          top: rect.bottom + 5,
+                                          left: Math.max(20, left)
+                                        };
+                                        setDropdownPosition(position);
+                                        toggleDropdown(room.id);
+                                      }}
+                                    >
+                                      <MoreHorizontal className="button-icon" />
+                                      <span>More</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     )}
                   </div>
                 )}
@@ -715,107 +827,107 @@ const Dashboard = ({ setCurrentView }) => {
                     )}
 
                     {!isLoading && !error && rooms.length > 0 && (
-                    <table className="games-table">
-                      <thead>
-                        <tr>
-                          <th>Game Title</th>
-                          <th>Category</th>
-                          <th>Level</th>
-                          <th>Created</th>
-                          <th>Status</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rooms.map((room) => (
-                          <tr key={room.id}>
-                            <td>
-                              <div className="game-name" title={room.title}>
-                                <span className="status-dot"></span>
-                                {room.title}
-                              </div>
-                            </td>
-                            <td>
-                              <span className={`category-badge ${room.category.toLowerCase()}`}>
-                                {room.category}
-                              </span>
-                            </td>
-                            <td>
-                              <div className={`level-badge ${room.level.toLowerCase()}`}>
-                                {room.level === 'Easy' && '⭐'}
-                                {room.level === 'Medium' && '⭐⭐'}
-                                {room.level === 'Hard' && '⭐⭐⭐'}
-                                <span>{room.level}</span>
-                              </div>
-                            </td>
-                            <td>{room.created}</td>
-                            <td>
-                              <button
-                                className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
-                                onClick={() => toggleRoomActive(room.id)}
-                              >
-                                {room.isActive ? (
-                                  <>
-                                    <ToggleRight className="toggle-icon" />
-                                    <span>Active</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <ToggleLeft className="toggle-icon" />
-                                    <span>Closed</span>
-                                  </>
-                                )}
-                              </button>
-                            </td>
-                            <td>
-                              <div className="action-buttons">
-                                <button 
-                                  className="action-button preview" 
-                                  title="Preview Game"
-                                  onClick={() => handlePreviewGame(room)}
-                                >
-                                  <Eye className="button-icon" />
-                                  <span>Preview</span>
-                                </button>
-                                <button 
-                                  className="action-button edit" 
-                                  title="Edit Game"
-                                  onClick={() => handleEditGame(room)}
-                                >
-                                  <Edit2 className="button-icon" />
-                                  <span>Edit</span>
-                                </button>
-                                <div className="dropdown-container">
-                                  <button
-                                    className="action-button more"
-                                    title="More actions"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      e.preventDefault();
-                                      const rect = e.currentTarget.getBoundingClientRect();
-                                      const menuWidth = 140;
-                                      let left = rect.right - menuWidth;
-                                      if (left + menuWidth > window.innerWidth) {
-                                        left = window.innerWidth - menuWidth - 20;
-                                      }
-                                      const position = {
-                                        top: rect.bottom + 5,
-                                        left: Math.max(20, left)
-                                      };
-                                      setDropdownPosition(position);
-                                      toggleDropdown(room.id);
-                                    }}
-                                  >
-                                    <MoreHorizontal className="button-icon" />
-                                    <span>More</span>
-                                  </button>
-                                </div>
-                              </div>
-                            </td>
+                      <table className="games-table">
+                        <thead>
+                          <tr>
+                            <th>Game Title</th>
+                            <th>Category</th>
+                            <th>Level</th>
+                            <th>Created</th>
+                            <th>Status</th>
+                            <th>Actions</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {rooms.map((room) => (
+                            <tr key={room.id}>
+                              <td>
+                                <div className="game-name" title={room.title}>
+                                  <span className="status-dot"></span>
+                                  {room.title}
+                                </div>
+                              </td>
+                              <td>
+                                <span className={`category-badge ${room.category.toLowerCase()}`}>
+                                  {room.category}
+                                </span>
+                              </td>
+                              <td>
+                                <div className={`level-badge ${room.level.toLowerCase()}`}>
+                                  {room.level === 'Easy' && '⭐'}
+                                  {room.level === 'Medium' && '⭐⭐'}
+                                  {room.level === 'Hard' && '⭐⭐⭐'}
+                                  <span>{room.level}</span>
+                                </div>
+                              </td>
+                              <td>{room.created}</td>
+                              <td>
+                                <button
+                                  className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
+                                  onClick={() => toggleRoomActive(room.id)}
+                                >
+                                  {room.isActive ? (
+                                    <>
+                                      <ToggleRight className="toggle-icon" />
+                                      <span>Active</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ToggleLeft className="toggle-icon" />
+                                      <span>Closed</span>
+                                    </>
+                                  )}
+                                </button>
+                              </td>
+                              <td>
+                                <div className="action-buttons">
+                                  <button
+                                    className="action-button preview"
+                                    title="Preview Game"
+                                    onClick={() => handlePreviewGame(room)}
+                                  >
+                                    <Eye className="button-icon" />
+                                    <span>Preview</span>
+                                  </button>
+                                  <button
+                                    className="action-button edit"
+                                    title="Edit Game"
+                                    onClick={() => handleEditGame(room)}
+                                  >
+                                    <Edit2 className="button-icon" />
+                                    <span>Edit</span>
+                                  </button>
+                                  <div className="dropdown-container">
+                                    <button
+                                      className="action-button more"
+                                      title="More actions"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        e.preventDefault();
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        const menuWidth = 140;
+                                        let left = rect.right - menuWidth;
+                                        if (left + menuWidth > window.innerWidth) {
+                                          left = window.innerWidth - menuWidth - 20;
+                                        }
+                                        const position = {
+                                          top: rect.bottom + 5,
+                                          left: Math.max(20, left)
+                                        };
+                                        setDropdownPosition(position);
+                                        toggleDropdown(room.id);
+                                      }}
+                                    >
+                                      <MoreHorizontal className="button-icon" />
+                                      <span>More</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     )}
                   </div>
                 )}
@@ -980,6 +1092,31 @@ const Dashboard = ({ setCurrentView }) => {
 
 
 
+            {activeView === 'summary' && (
+              <GameSummary 
+                room={viewingSummary}
+                onBack={() => {
+                  setActiveView('active-games');
+                  setViewingSummary(null);
+                }}
+              />
+            )}
+
+            {activeView === 'achievements' && (
+              <div className="achievements-view">
+                <div className="achievements-header">
+                  <button 
+                    className="back-button"
+                    onClick={() => setActiveView('active-games')}
+                  >
+                    ← Back to Dashboard
+                  </button>
+                  <h1 className="achievements-title">Achievements & Progress</h1>
+                </div>
+                <AchievementPanel user={user} />
+              </div>
+            )}
+
             {activeView === 'settings' && (
               <SettingPage setCurrentView={setCurrentView} />
             )}
@@ -1111,6 +1248,30 @@ const Dashboard = ({ setCurrentView }) => {
             >
               <Trash2 style={{ width: '14px', height: '14px' }} />
               Delete
+            </button>
+            <button
+              onClick={() => {
+                const room = rooms.find(r => r.id === openDropdown);
+                if (room) handleDropdownAction('add_to_templates', room);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                width: '100%',
+                border: 'none',
+                backgroundColor: 'transparent',
+                cursor: 'pointer',
+                fontSize: '14px',
+                color: '#374151',
+                textAlign: 'left'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f9fafb'}
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            >
+              <Save style={{ width: '14px', height: '14px' }} />
+              Add to templates
             </button>
           </div>
         </>,

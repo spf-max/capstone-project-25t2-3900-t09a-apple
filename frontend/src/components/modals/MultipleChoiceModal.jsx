@@ -309,8 +309,17 @@ const MultipleChoiceModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) =
     
     // Otherwise convert string array to object array
     const converted = puzzle.options
-      .filter(opt => opt && opt.trim() !== '')
-      .map(opt => ({ text: opt, value: opt }));
+      .filter(opt => opt && (typeof opt === 'string' ? opt.trim() !== '' : true))
+      .map(opt => {
+        if (typeof opt === 'string') {
+          return { text: opt, value: opt };
+        }
+        // Handle case where opt is an object but doesn't have expected structure
+        return { 
+          text: opt.text || opt.id || String(opt), 
+          value: opt.value || opt.text || opt.id || String(opt) 
+        };
+      });
     return converted;
   }, [puzzle?.options]);
 
@@ -415,7 +424,7 @@ const MultipleChoiceModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) =
                       onChange={() => handleOptionSelect(option.value)}
                       disabled={isSubmitted}
                     />
-                    <OptionText>{option.text}</OptionText>
+                    <OptionText>{String(option.text || '')}</OptionText>
                   </Option>
                 ))}
               </OptionsContainer>

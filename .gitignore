@@ -3,7 +3,6 @@ __pycache__/
 *.pyo
 *.db
 .DS_Store
-
 # Playwright
 node_modules/
 /test-results/
