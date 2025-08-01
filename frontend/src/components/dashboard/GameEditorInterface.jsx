@@ -1210,9 +1210,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="tab-description">
                 <p>Create puzzles that players must solve when they interact with this hotspot.</p>
               </div>
-              <button onClick={addPuzzle} className="add-btn">
-                <Plus size={16} /> Add Puzzle
-              </button>
+              {puzzles.length === 0 && (
+                <button onClick={addPuzzle} className="add-btn">
+                  <Plus size={16} /> Add Puzzle
+                </button>
+              )}
               {puzzles.map((puzzle, index) => (
                 <div key={puzzle.id} className="config-card">
                   <div className="card-header">
@@ -1361,9 +1363,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="tab-description">
                 <p>Add helpful clues that will guide players. You can set when each clue becomes available.</p>
               </div>
-              <button onClick={addClue} className="add-btn">
-                <Plus size={16} /> Add Clue
-              </button>
+              {clues.length === 0 && (
+                <button onClick={addClue} className="add-btn">
+                  <Plus size={16} /> Add Clue
+                </button>
+              )}
               {clues.map((clue, index) => (
                 <div key={clue.id} className="config-card">
                   <div className="card-header">
