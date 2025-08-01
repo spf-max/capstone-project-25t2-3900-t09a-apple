@@ -133,8 +133,8 @@ class RoomService:
     def __init__(self, room_repo: RoomRepository):
         self.room_repo = room_repo
 
-    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True):
-        return self.room_repo.create_room(name, description, time_limit, category, level, creator_id, is_active)
+    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True, expected_participants: int = 25):
+        return self.room_repo.create_room(name, description, time_limit, category, level, creator_id, is_active, expected_participants)
 
     def generate_share_code(self, room_id: int, creator_id: int) -> dict:
         room = self.room_repo.db.query(Room).filter(
@@ -209,6 +209,10 @@ class UserRoomService:
 
         if not room.is_active:
             raise HTTPException(status_code=400, detail="Room is not active")
+
+        # Prevent creators from joining their own games
+        if room.creator_id == user_id:
+            raise HTTPException(status_code=403, detail="Game creators cannot join their own games")
 
         try:
             participation = self.participation_repo.join_room(user_id, room.id)

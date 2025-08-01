@@ -12,11 +12,14 @@ import TrueOrFalseModal from '../modals/TrueOrFalseModal';
 import TextInputModal from '../modals/InputTextModal';
 import ClueModal from '../modals/ClueModal';
 import InteractionModal from '../modals/InteractionModal';
+import PersonalResults from './PersonalResults';
 
 import clueImage from '../../assets/clue-background/clueBackground2.png'
 import api from '../../utils/api';
+import { useAuth } from '../../contexts/AuthContext';
 
 const GameInterface = ({ session, onLeaveRoom }) => {
+  const { user, refreshUserProfile } = useAuth();
   // State for controlling the leave confirmation dialog
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
 
@@ -47,6 +50,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
   const [interaction, setInteraction] = useState({ title: '', content: '', image: null });
   const [showInteractionModal, setShowInteractionModal] = useState(false);
+  
+  // Personal results modal state
+  const [showPersonalResults, setShowPersonalResults] = useState(false);
+  
+  // Game timing tracking
+  const [gameStartTime, setGameStartTime] = useState(null);
+  const [gameDataSaved, setGameDataSaved] = useState(false);
+  const [finalCompletionTime, setFinalCompletionTime] = useState(null);
 
   // Visual feedback state
   const [activeEffects, setActiveEffects] = useState([]);
@@ -347,6 +358,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   // Handle hotspot interactions
   const handleHotspotClick = (hotspot, event) => {
     
+    // Set game start time on first interaction
+    if (gameStartTime === null) {
+      const startTime = Date.now();
+      setGameStartTime(startTime);
+    }
+    
     // Set click position from event
     const clickX = event?.clientX || 400;
     const clickY = event?.clientY || 300;
@@ -424,7 +441,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         setIsTransitioning(false);
       }, 1000);
     } else {
-      console.error('❌ Scene not found:', sceneId, 'Available scenes:', Object.keys(gameScenes));
+      console.error('Scene not found:', sceneId);
     }
   };
     
@@ -562,6 +579,15 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const handlePuzzleSubmit = (result) => {
     const puzzleId = result.puzzle.hotspotId;
 
+    // Always count the attempt (whether correct or incorrect)
+    setAttemptCount(prev => {
+      const newCount = {
+        ...prev,
+        [puzzleId]: (prev[puzzleId] || 0) + 1
+      };
+      return newCount;
+    });
+
     if (result.isCorrect) {
       // correct answer
       if (!solvedPuzzles.includes(result.puzzle.hotspotId)) {
@@ -573,11 +599,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
         checkEscapeCondition();
       }
-    } else {
-      setAttemptCount(prev => ({
-        ...prev,
-        [puzzleId]: (prev[puzzleId] || 0) + 1
-      }));
     }
   };
 
@@ -704,11 +725,133 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     }
   };
 
+  // Save game data (shared logic for both View Results and Exit)
+  const saveGameDataBeforeResults = async () => {
+    // Prevent duplicate saves
+    if (gameDataSaved) {
+      return;
+    }
+    // Calculate real game data
+    const gameEndTime = Date.now();
+    const actualStartTime = gameStartTime || gameEndTime; // If no interactions, set completion time to 0
+    const completionTimeSeconds = Math.round((gameEndTime - actualStartTime) / 1000);
+    
+    // Store the final completion time to prevent it from continuing to count
+    setFinalCompletionTime(completionTimeSeconds);
+    
+    const totalAttempts = Object.values(attemptCount).reduce((sum, count) => sum + count, 0) || 1;
+    const puzzlesSolved = solvedPuzzles.length;
+    // Find escape hotspot to get required_puzzles
+    const escapeHotspot = session?.gameData?.scenes?.flatMap(scene => scene.hotspots || [])
+      .find(hotspot => hotspot.type === "escape");
+    const totalPuzzles = escapeHotspot?.required_puzzles || session.gameData.puzzles?.length || 1;
+    
+    // Success rate = number of puzzles solved (correct attempts) / total attempts * 100
+    // Since each solved puzzle represents 1 correct attempt out of all attempts for that puzzle
+    const successRate = Math.round((puzzlesSolved / totalAttempts) * 100);
+    
+    // Update game progress to backend
+    try {
+      if (session.isAnonymous && session.sessionId) {
+        // Update anonymous session progress
+        const progressData = {
+          puzzles_solved: puzzlesSolved,
+          total_attempts: totalAttempts,
+          completion_time_seconds: completionTimeSeconds,
+          is_finished: true
+        };
+        
+        const updateResult = await api.updateAnonymousSessionProgress(session.sessionId, progressData);
+        setGameDataSaved(true);
+      } else {
+        // Update authenticated user progress
+        
+        // Check if user has valid participation record
+        if (session.participationId) {
+          const progressData = {
+            attempts: totalAttempts,
+            puzzles_solved: puzzlesSolved,
+            is_finished: true,
+            completion_time_seconds: completionTimeSeconds
+          };
+          
+          const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
+          console.log('🎮 [SUCCESS] Game progress updated successfully', updateResult);
+          
+          // Refresh user profile to get updated level and score
+          if (user) {
+            await refreshUserProfile();
+            console.log('🎮 [SUCCESS] Refreshed user profile after game completion');
+          }
+          setGameDataSaved(true);
+        } else {
+          // No valid participation - try to create one first
+          console.log('🎮 [WARNING] No participationId found, attempting to join room first...');
+          try {
+            if (session.gameData.room_code) {
+              const joinResult = await api.joinRoomWithCode(session.gameData.room_code);
+              
+              // Now update progress with the new participation
+              const progressData = {
+                attempts: totalAttempts,
+                puzzles_solved: puzzlesSolved,
+                is_finished: true,
+                completion_time_seconds: completionTimeSeconds
+              };
+              
+              const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
+              console.log('🎮 [SUCCESS] Game progress updated after joining room', updateResult);
+              
+              // Refresh user profile to get updated level and score
+              if (user) {
+                await refreshUserProfile();
+                console.log('🎮 [SUCCESS] Refreshed user profile after game completion');
+              }
+              setGameDataSaved(true);
+            } else {
+              console.log('🎮 [ERROR] No room code available to join room');
+              throw new Error('Cannot join room: no room code available');
+            }
+          } catch (joinError) {
+            console.error('🎮 [ERROR] Failed to join room or update progress:', joinError);
+            // Fallback: save as anonymous session
+            console.log('🎮 [FALLBACK] Creating anonymous session as fallback...');
+            try {
+              const anonymousSession = await api.createAnonymousSession(session.gameData.room_id, {
+                student_name: user?.name || 'Unknown Player',
+                joined_at: new Date().toISOString()
+              });
+              
+              const progressData = {
+                puzzles_solved: puzzlesSolved,
+                total_attempts: totalAttempts,
+                completion_time_seconds: completionTimeSeconds,
+                is_finished: true
+              };
+              
+              const updateResult = await api.updateAnonymousSessionProgress(anonymousSession.session_id, progressData);
+              console.log('🎮 [FALLBACK SUCCESS] Game saved as anonymous session:', updateResult);
+              setGameDataSaved(true);
+            } catch (fallbackError) {
+              console.error('🎮 [FALLBACK ERROR] Failed to save as anonymous session:', fallbackError);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Failed to update game progress:', error);
+    }
+  };
+
   // Handle successful escape
-  const handleSuccessfulEscape = () => {
+  const handleSuccessfulEscape = async () => {
     setShowEscapeModal(false);
     setCurrentEscapeData(null);
-    // You could redirect to a victory page or show a victory screen
+    
+    // Save game data first
+    await saveGameDataBeforeResults();
+    
+    // Show victory message and close game
     alert('🎉 Congratulations! You have successfully escaped!');
     window.close(); // Close the game window
   };
@@ -1070,6 +1213,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 Stay and Explore
               </button>
               <button
+                className="modal-btn results-btn"
+                onClick={async () => {
+                  // Save game data first, then show results
+                  await saveGameDataBeforeResults();
+                  setShowPersonalResults(true);
+                }}
+              >
+                📊 View Results
+              </button>
+              <button
                 className="modal-btn primary escape-btn"
                 onClick={handleSuccessfulEscape}
               >
@@ -1128,6 +1281,34 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         onHide={() => setShowInteractionModal(false)}
         interaction={interaction}
       />
+
+      {/* Personal Results Modal */}
+      {showPersonalResults && (
+        <PersonalResults
+          gameData={session.gameData}
+          playerName={session.playerName}
+          userId={session.userId}
+          participationId={session.participationId}
+          sessionId={session.sessionId}
+          isAnonymous={session.isAnonymous}
+          // Pass current game session data
+          currentGameData={{
+            completionTime: finalCompletionTime || Math.floor((Date.now() - gameStartTime) / 1000),
+            puzzlesSolved: solvedPuzzles.length,
+            totalPuzzles: (() => {
+              // Find escape hotspot to get required_puzzles
+              const escapeHotspot = session?.gameData?.scenes?.flatMap(scene => scene.hotspots || [])
+                .find(hotspot => hotspot.type === "escape");
+              return escapeHotspot?.required_puzzles || session?.gameData?.puzzles?.length || 1;
+            })(),
+            totalAttempts: Object.values(attemptCount).reduce((sum, count) => sum + count, 0),
+            successRate: Object.values(attemptCount).reduce((sum, count) => sum + count, 0) > 0 
+              ? (solvedPuzzles.length / Object.values(attemptCount).reduce((sum, count) => sum + count, 0)) * 100 
+              : 0
+          }}
+          onClose={() => setShowPersonalResults(false)}
+        />
+      )}
     </GameViewport>
   );
 };

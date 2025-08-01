@@ -387,6 +387,19 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
   };
 
   const handleComplete = () => {
+    // Check if any backgrounds are still uploading
+    const hasUploadingBackgrounds = backgrounds.some(bg => bg === 'uploading...');
+    if (hasUploadingBackgrounds) {
+      alert('Please wait for all background images to finish uploading before saving the game.');
+      return;
+    }
+
+    // Check if there are any invalid background URLs
+    const hasInvalidBackgrounds = backgrounds.some(bg => !bg || typeof bg !== 'string' || bg === 'uploading...');
+    if (hasInvalidBackgrounds) {
+      alert('Some background images failed to upload. Please remove or re-upload them before saving.');
+      return;
+    }
 
     const completeData = {
       ...gameData,
@@ -394,7 +407,6 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       backgroundNames,
       hotspotsByBg
     };
-
 
     if (typeof onComplete !== 'function') {
       alert('Error: onComplete callback is not properly defined. Cannot save the game.');
@@ -469,9 +481,19 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
             <Eye size={20} />
             Preview
           </button>
-          <button className="save-btn" onClick={handleComplete}>
+          <button 
+            className="save-btn" 
+            onClick={handleComplete}
+            disabled={backgrounds.some(bg => bg === 'uploading...')}
+            style={{
+              opacity: backgrounds.some(bg => bg === 'uploading...') ? 0.6 : 1,
+              cursor: backgrounds.some(bg => bg === 'uploading...') ? 'not-allowed' : 'pointer'
+            }}
+          >
             <Save size={20} />
-            {gameData?.isEdit ? 'Save Changes' : 'Save & Create Game'}
+            {backgrounds.some(bg => bg === 'uploading...') 
+              ? 'Uploading...' 
+              : gameData?.isEdit ? 'Save Changes' : 'Save & Create Game'}
           </button>
         </div>
       </div>
@@ -796,10 +818,19 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
           : null
       });
     } else if (hotspot.type === 'puzzle') {
-      const updatedPuzzles = (hotspot.puzzles || []).map(p => ({
-        ...p,
-        image: p.image_path ? { url: p.image_path, file: null, name: '' } : null
-      }));
+      const updatedPuzzles = (hotspot.puzzles || []).map(p => {
+        // Convert backend type to frontend type format
+        let frontendType = p.type;
+        if (p.type === 'text') frontendType = 'text input';
+        else if (p.type === 'multiple_choice') frontendType = 'multiple choice';
+        else if (p.type === 'true_false') frontendType = 'true or false';
+        
+        return {
+          ...p,
+          type: frontendType,
+          image: p.image_path ? { url: p.image_path, file: null, name: '' } : null
+        };
+      });
       setPuzzles(updatedPuzzles);
     }
   }, [hotspot]);
@@ -1227,7 +1258,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                         {(puzzle.options || []).map((option, optionIndex) => (
                           <div key={optionIndex} className="option-item">
                             <input
-                              value={option}
+                              value={typeof option === 'string' ? option : (option?.text || option?.id || '')}
                               onChange={e => {
                                 const newOptions = [...(puzzle.options || [])];
                                 newOptions[optionIndex] = e.target.value;
@@ -1265,11 +1296,16 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                           onChange={e => updatePuzzle(puzzle.id, 'answer', e.target.value)}
                         >
                           <option value="">Select correct answer...</option>
-                          {(puzzle.options || []).map((option, index) => (
-                            <option key={index} value={option}>
-                              {option || `Option ${index + 1}`}
-                            </option>
-                          ))}
+                          {(puzzle.options || []).map((option, index) => {
+                            // Handle both string and object formats
+                            const optionText = typeof option === 'string' ? option : (option?.text || option?.id || String(option));
+                            const optionValue = typeof option === 'string' ? option : (option?.text || option?.id || String(option));
+                            return (
+                              <option key={index} value={optionValue}>
+                                {optionText || `Option ${index + 1}`}
+                              </option>
+                            );
+                          })}
                         </select>
                       </div>
                     </div>

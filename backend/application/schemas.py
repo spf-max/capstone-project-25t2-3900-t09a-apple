@@ -22,6 +22,7 @@ class RoomCreate(BaseModel):
     category: str
     level: str
     is_active: Optional[bool] = True
+    expected_participants: Optional[int] = 25
 
 class RoomResponse(BaseModel):
     id: int
@@ -81,6 +82,7 @@ class ParticipationProgressUpdate(BaseModel):
     attempts: int
     puzzles_solved: int
     is_finished: bool = False
+    completion_time_seconds: Optional[int] = None
 
 # Input schema for updating user profile
 class UserUpdate(BaseModel):
@@ -369,3 +371,32 @@ class RoomSummaryOut(BaseModel):
     average_time_spent: Optional[float] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+# Achievement system schemas
+class AchievementOut(BaseModel):
+    id: str
+    title: str
+    description: str
+    icon: str
+    earned: bool
+    rarity: str
+    points: int
+
+class LevelProgressOut(BaseModel):
+    currentLevel: int
+    currentXP: int
+    nextLevelXP: int
+    progressPercentage: float
+
+class UserAchievementsOut(BaseModel):
+    achievements: List[AchievementOut]
+    level_progress: LevelProgressOut
+
+class GameResultOut(BaseModel):
+    completion_time: int
+    puzzles_solved: int
+    total_puzzles: int
+    attempts: int
+    score: int
+    success_rate: float
+    achievements_earned: List[AchievementOut]

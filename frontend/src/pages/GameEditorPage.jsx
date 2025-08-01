@@ -223,6 +223,21 @@ const GameEditorPage = () => {
         throw new Error('Not authenticated. Please log in again.');
       }
 
+      // Convert hotspot field names for backend compatibility
+      const convertedHotspotsByBg = {};
+      for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
+        convertedHotspotsByBg[bgIndex] = (hotspots || []).map(hotspot => ({
+          ...hotspot,
+          // Convert frontend field names to backend expected names
+          requiredPuzzles: hotspot.required_puzzles,
+          escapeMessage: hotspot.escape_message,
+          // Remove frontend-specific fields that aren't needed by backend
+          required_puzzles: undefined,
+          escape_message: undefined
+        }));
+      }
+
+
       // Prepare the payload
       const payload = {
         name: completeGameData.title || 'Untitled Game',
@@ -231,19 +246,27 @@ const GameEditorPage = () => {
         category: completeGameData.category || 'Mystery',
         level: completeGameData.level || 'Beginner',
         time_limit: gameData.time_limit,
+        expected_participants: completeGameData.expected_participants || 25,
         backgrounds: (completeGameData.backgrounds || []).filter(bg =>
           bg && typeof bg === 'string' && bg !== 'uploading...'
         ),
-        background_names: completeGameData.backgroundNames || {}
+        background_names: completeGameData.backgroundNames || {},
+        hotspots_by_bg: convertedHotspotsByBg
       };
+
 
       let resultRoom;
       if (isEditMode) {
-        // Update existing room
-        resultRoom = await api.updateRoom(completeGameData.roomId, payload);
-        
-        // Use the roomId from completeGameData for puzzle and clue creation
-        resultRoom = { ...resultRoom, id: completeGameData.roomId };
+        try {
+          // Update existing room
+          resultRoom = await api.updateRoom(completeGameData.roomId, payload);
+          
+          // Use the roomId from completeGameData for puzzle and clue creation
+          resultRoom = { ...resultRoom, id: completeGameData.roomId };
+        } catch (error) {
+          console.error('Failed to update room:', error);
+          throw error;
+        }
       } else {
         resultRoom = await api.createRoom(payload);
 
@@ -342,6 +365,12 @@ const GameEditorPage = () => {
 
       for (const [bgIndex, hotspots] of Object.entries(completeGameData.hotspotsByBg || {})) {
         const realBackgroundId = backgroundIdMapping[bgIndex];
+        
+        // Skip if no valid background_id mapping found
+        if (!realBackgroundId) {
+          continue;
+        }
+        
         for (const hotspot of hotspots || []) {
           const firstPuzzle = hotspot.puzzles?.[0];
           const firstClue = hotspot.clues?.[0];
@@ -366,8 +395,14 @@ const GameEditorPage = () => {
             required_puzzles: hotspot.required_puzzles || null,
             escape_message: hotspot.escape_message || null
           };
+          
+          // Skip hotspots with invalid data
+          if (!data.background_id) {
+            continue;
+          }
 
-          if (typeof hotspot.id === 'number' && !completeGameData.templateId) {
+          // In edit mode, all hotspots are new because update_room deletes all existing ones
+          if (typeof hotspot.id === 'number' && !completeGameData.templateId && !isEditMode) {
             existingHotspots.push({ id: hotspot.id, data });
           } else {
             newHotspots.push(data);

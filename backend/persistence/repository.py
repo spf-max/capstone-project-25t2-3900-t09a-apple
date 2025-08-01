@@ -38,7 +38,7 @@ class RoomRepository:
     def get_room_by_id(self, room_id: int) -> Optional[Room]:
         return self.db.query(Room).filter(Room.id == room_id).first()
 
-    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True) -> Room:
+    def create_room(self, name: str, description: str, time_limit: int, category: str, level: str, creator_id: int, is_active: bool = True, expected_participants: int = 25) -> Room:
         room = Room(
             name=name,
             description=description,
@@ -47,7 +47,8 @@ class RoomRepository:
             level=level,
             creator_id=creator_id,
             is_active=is_active,
-            room_code=None
+            room_code=None,
+            expected_participants=expected_participants
         )
         self.db.add(room)
         self.db.commit()
@@ -124,13 +125,18 @@ class RoomParticipationRepository:
         room_id: int,
         attempts: int,
         puzzles_solved: int,
-        is_finished: bool
+        is_finished: bool,
+        completion_time_seconds: Optional[int] = None
     ) -> RoomParticipation:
         participation = self.get_participation(user_id, room_id)
 
         if not participation:
             raise ValueError("Participation not found")
         
+        # Record actual game start time on first attempt
+        if participation.total_attempts == 0 and attempts > 0:
+            participation.game_started_at = datetime.utcnow()
+            
         participation.total_attempts += attempts
         participation.puzzles_solved += puzzles_solved
 
@@ -154,23 +160,39 @@ class RoomParticipationRepository:
 
         if is_finished and participation.completed_at is None and participation.puzzles_solved >= required_to_escape:
             participation.completed_at = datetime.utcnow()
-            duration = (participation.completed_at - participation.joined_at).total_seconds()
-            participation.success_rate = required_to_escape / participation.total_attempts
+            # Use provided completion time if available, otherwise calculate from timestamps
+            if completion_time_seconds is not None:
+                participation.completion_time_seconds = completion_time_seconds
+                duration = completion_time_seconds
+            else:
+                # Use game_started_at if available, otherwise fall back to joined_at
+                start_time = participation.game_started_at or participation.joined_at
+                duration = (participation.completed_at - start_time).total_seconds()
+                participation.completion_time_seconds = int(duration)
+            # Fix success rate calculation: should be puzzles_solved / total_attempts, not required_to_escape / total_attempts
+            # Keep as ratio (0-1) for compatibility with existing summary calculations
+            participation.success_rate = (participation.puzzles_solved / participation.total_attempts) if participation.total_attempts > 0 else 0
             room = self.db.query(Room).filter(Room.id == room_id).first()
             room_level = room.level if room else "easy"
             participation.score = compute_score(duration, participation.success_rate, required_to_escape, room_level)
 
-            # Only count the user once in the summary
+            # Only count the user once in the summary, and exclude room creators
             if not participation.has_contributed_to_summary:
                 room = self.db.query(Room).filter_by(id=room_id).first()
-                room.completed_users += 1
-                room.total_success_rate += participation.success_rate
+                # Don't count room creators in the summary statistics
+                if room and room.creator_id != user_id:
+                    room.completed_users += 1
+                    room.total_success_rate += participation.success_rate
                 participation.has_contributed_to_summary = True
 
-            # Update user stats
+            # Update user stats (but not for room creators playing their own games)
             user = self.db.query(User).filter_by(id=user_id).first()
-            user.total_score += participation.score
-            user.level = get_level_from_score(user.total_score)
+            room = self.db.query(Room).filter_by(id=room_id).first()
+            
+            # Only award experience points if user is not the room creator
+            if room and room.creator_id != user_id:
+                user.total_score += participation.score
+                user.level = get_level_from_score(user.total_score)
 
         self.db.commit()
         self.db.refresh(participation)

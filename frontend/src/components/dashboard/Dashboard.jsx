@@ -27,6 +27,8 @@ import Avatar from 'boring-avatars';
 import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
 import EditGamePage from './EditGamePage';
+import GameSummary from './GameSummary';
+import AchievementPanel from './AchievementPanel';
 import ConfirmModal from '../modals/ConfirmModal';
 import SuccessModal from '../modals/SuccessModal';
 import PinModal from '../modals/PinModal';
@@ -37,10 +39,8 @@ import { useAuth } from '../../contexts/AuthContext';
 const avatarColors = ['#92A1C6', '#146A7C', '#F0AB3D', '#C271B4', '#C20D90'];
 
 const Dashboard = ({ setCurrentView }) => {
-  const { logout, user, avatarUrl, avatarSeed } = useAuth();
+  const { logout, user, avatarUrl, avatarSeed, refreshUserProfile } = useAuth();
 
-  // Debug logging
-  console.log('🔍 [DEBUG] Dashboard render - user:', user);
 
   // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {
@@ -64,6 +64,7 @@ const Dashboard = ({ setCurrentView }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [editingRoom, setEditingRoom] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
+  const [viewingSummary, setViewingSummary] = useState(null);
 
   // Join Games form states for student access
   const [joinForm, setJoinForm] = useState({
@@ -108,6 +109,22 @@ const Dashboard = ({ setCurrentView }) => {
   useEffect(() => {
     loadRooms();
   }, []);
+
+  // Add effect to refresh user data when window gets focus (user returns from game)
+  useEffect(() => {
+    const handleWindowFocus = async () => {
+      console.log('🔄 [DEBUG] Window focused, refreshing user profile...');
+      try {
+        await refreshUserProfile();
+        console.log('✅ [DEBUG] User profile refreshed on window focus');
+      } catch (error) {
+        console.error('❌ [DEBUG] Failed to refresh user profile on focus:', error);
+      }
+    };
+
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
+  }, [refreshUserProfile]);
 
 
 
@@ -346,8 +363,9 @@ const Dashboard = ({ setCurrentView }) => {
 
     switch (action) {
       case 'results':
-        // Handle results action
-        alert(`View results for: ${room.title}`);
+        // Handle results action - show game summary
+        setViewingSummary(room);
+        setActiveView('summary');
         break;
       case 'share':
         // Handle share action - open PIN modal
@@ -577,7 +595,22 @@ const Dashboard = ({ setCurrentView }) => {
               >
                 {user?.name || 'Loading...'}
               </h3>
-              <p className="user-level">LV 1</p>
+              <p 
+                className="user-level clickable-level" 
+                onClick={async () => {
+                  console.log('🔄 [DEBUG] Level clicked, refreshing user data...');
+                  try {
+                    await refreshUserProfile();
+                    console.log('✅ [DEBUG] User profile refreshed before showing achievements');
+                  } catch (error) {
+                    console.error('❌ [DEBUG] Failed to refresh profile:', error);
+                  }
+                  setActiveView('achievements');
+                }}
+                title="Click to view achievements and progress"
+              >
+                LV {user?.level || 1}
+              </p>
             </div>
 
             {/* Navigation menu */}
@@ -1058,6 +1091,31 @@ const Dashboard = ({ setCurrentView }) => {
             )}
 
 
+
+            {activeView === 'summary' && (
+              <GameSummary 
+                room={viewingSummary}
+                onBack={() => {
+                  setActiveView('active-games');
+                  setViewingSummary(null);
+                }}
+              />
+            )}
+
+            {activeView === 'achievements' && (
+              <div className="achievements-view">
+                <div className="achievements-header">
+                  <button 
+                    className="back-button"
+                    onClick={() => setActiveView('active-games')}
+                  >
+                    ← Back to Dashboard
+                  </button>
+                  <h1 className="achievements-title">Achievements & Progress</h1>
+                </div>
+                <AchievementPanel user={user} />
+              </div>
+            )}
 
             {activeView === 'settings' && (
               <SettingPage setCurrentView={setCurrentView} />

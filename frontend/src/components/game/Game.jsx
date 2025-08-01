@@ -7,14 +7,22 @@ import GameInterface from './GameInterface';
 import api from '../../utils/api';
 import './Game.css';
 import { PacmanLoader } from "react-spinners";
+import { useAuth } from '../../contexts/AuthContext';
 
 const Game = () => {
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [session, setSession] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
   // Check URL parameters on component mount
   useEffect(() => {
+    // Wait for auth to finish loading before proceeding
+    if (authLoading) {
+      console.log('🎮 [DEBUG] Waiting for auth to load...');
+      return;
+    }
+    
     const fetchGameData = async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const roomId = urlParams.get('room');
@@ -51,7 +59,7 @@ const Game = () => {
             setError('Preview data not found. Please return to the game editor.');
           }
         } else if (roomId && studentName) {
-          // Regular game mode - fetch actual game data
+          // Regular game mode - fetch actual game data and join room
           console.log('🎮 [DEBUG] Fetching game data for room:', roomId);
           const gameData = await api.get(`/room/${roomId}/game-data`);
           console.log('🎮 [DEBUG] Received game data:', {
@@ -62,11 +70,56 @@ const Game = () => {
             puzzles: gameData.puzzles
           });
 
+          // Get or create participation record (if authenticated) or anonymous session
+          let participationId = null;
+          let sessionId = null;
+          
+          console.log('🎮 [DEBUG] Authentication check:');
+          console.log('🎮 [DEBUG] isAuthenticated:', isAuthenticated);
+          console.log('🎮 [DEBUG] user:', user);
+          console.log('🎮 [DEBUG] gameData.room_id:', gameData.room_id);
+          
+          if (isAuthenticated && user && gameData.room_id) {
+            try {
+              // First try to get existing participation
+              const existingParticipation = await api.getUserParticipation(gameData.room_id);
+              participationId = existingParticipation.id;
+              console.log('🎮 [DEBUG] Found existing participation ID:', participationId);
+            } catch (getError) {
+              // If no existing participation, try to join room
+              if (gameData.room_code) {
+                try {
+                  const joinResult = await api.joinRoomWithCode(gameData.room_code);
+                  participationId = joinResult.participation.id;
+                  console.log('🎮 [DEBUG] Created new participation ID:', participationId);
+                } catch (joinError) {
+                  console.warn('Failed to join room:', joinError);
+                }
+              }
+            }
+          } else if (gameData.room_id) {
+            // Create anonymous session for non-authenticated users
+            try {
+              const anonymousSession = await api.createAnonymousSession(gameData.room_id, {
+                student_name: decodeURIComponent(studentName),
+                joined_at: new Date().toISOString()
+              });
+              sessionId = anonymousSession.session_id;
+              console.log('🎮 [DEBUG] Created anonymous session ID:', sessionId);
+            } catch (sessionError) {
+              console.warn('Failed to create anonymous session:', sessionError);
+            }
+          }
+
           const sessionData = {
             roomCode: gameData.room_code || roomId,
             studentName: decodeURIComponent(studentName),
             joinedAt: new Date().toISOString(),
-            gameData: gameData
+            gameData: gameData,
+            participationId: participationId,
+            sessionId: sessionId,
+            userId: user?.id,
+            isAnonymous: !isAuthenticated
           };
           console.log('🎮 [DEBUG] Setting session data:', sessionData);
           setSession(sessionData);
@@ -82,7 +135,7 @@ const Game = () => {
     };
 
     fetchGameData();
-  }, []);
+  }, [authLoading]);
 
   // Handle leaving the game
   const handleLeaveGame = () => {

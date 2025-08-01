@@ -405,7 +405,7 @@ const TrueOrFalseModal = ({ show, onHide, puzzle, attemptCount, onSubmit }) => {
                       onChange={() => handleOptionSelect(option.value)}
                       disabled={isSubmitted}
                     />
-                    <OptionText>{option.text}</OptionText>
+                    <OptionText>{String(option.text || '')}</OptionText>
                   </Option>
                 ))}
               </OptionsContainer>
