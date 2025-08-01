@@ -56,7 +56,8 @@ def register_user(
     user: UserCreate = Body(...), #forces to receive a JSON object
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
-):
+):  
+    #print("🔥 BACKEND RECEIVED Register REQUEST")
     try:
         result = service.register_user(db, user)
         return {"access_token": result["access_token"], "token_type": "bearer", "user": result["user"]}
@@ -74,6 +75,7 @@ def login_user(
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
 ):
+    #print("🔥 BACKEND RECEIVED LOGIN REQUEST")
     result = service.authenticate_user(db, user.email, user.password)
     if not result:
         raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -176,34 +178,8 @@ def create_room(
                 background_id_mapping[str(index)] = background.id
                 created_backgrounds.append((index, background))
             
-            # Second pass: Create hotspots with correct target_room_id mapping
-            for index, background in created_backgrounds:
-                hotspots = room.hotspots_by_bg.get(str(index), [])
-                for hotspot_data in hotspots:
-                    # Convert targetScene index to actual background_id
-                    target_room_id = None
-                    if hotspot_data.get('targetScene'):
-                        target_scene_index = hotspot_data.get('targetScene')
-                        if target_scene_index in background_id_mapping:
-                            target_room_id = background_id_mapping[target_scene_index]
-                    
-                    
-                    hotspot = Hotspot(
-                        background_id=background.id,
-                        x=hotspot_data.get('x', 0),
-                        y=hotspot_data.get('y', 0),
-                        width=hotspot_data.get('width', 10),
-                        height=hotspot_data.get('height', 10),
-                        target_room_id=target_room_id,
-                        type=hotspot_data.get('type', 'interactive'),
-                        tooltip=hotspot_data.get('tooltip'),
-                        puzzle_id=hotspot_data.get('puzzle_id'),
-                        clue_id=hotspot_data.get('clue_id'),
-                        interaction_id=hotspot_data.get('interaction_id'),
-                        required_puzzles=hotspot_data.get('requiredPuzzles') if hotspot_data.get('type') == 'escape' else None,
-                        escape_message=hotspot_data.get('escapeMessage') if hotspot_data.get('type') == 'escape' else None
-                    )
-                    db.add(hotspot)
+            # Don't create hotspots here - they will be created later by frontend
+            # after puzzles/clues/interactions are created with proper IDs
             
             db.commit()
         
@@ -220,21 +196,50 @@ def create_room(
         # Return the actual error message for debugging
         raise HTTPException(status_code=500, detail=f"Failed to create room: {str(e)}")
 
-# Still need debug and modify
+#  Retrieve a list of rooms visible to the current user
 @router.get("/rooms", response_model=List[RoomResponse])
-def list_rooms(db: Session = Depends(get_db)):
-    return db.query(Room).all()
+def list_rooms(
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
+):
+    rooms = db.query(Room).filter(
+        (Room.creator_id == current_user_id) | 
+        (Room.is_active == True)
+    ).all()
 
+    # Remove duplicates (in case a room is both active and created by the current user)
+    unique_rooms = {room.id: room for room in rooms}.values()
+    return list(unique_rooms)
+
+# Need connect to frontend
+@router.patch("/room/{room_id}/status", response_model=RoomResponse)
+def toggle_room_status(
+    room_id: int,
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
+):
+    """
+    Toggle the is_active status of a room. Only the creator can perform this action.
+    """
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    
+    if room.creator_id != current_user_id:
+        raise HTTPException(status_code=403, detail="Only the creator can toggle room status")
+
+    room.is_active = not room.is_active
+    db.commit()
+    db.refresh(room)
+    return room
 
 
 @router.put("/room/{room_id}", response_model=RoomResponse)
 def update_room(
     room_id: int,
-    room_data: RoomCreate = Body(...),  # Use RoomCreate instead of RoomUpdate to handle backgrounds and hotspots
+    room_data: RoomCreate = Body(...),  # Use RoomCreate to handle backgrounds
     db: Session = Depends(get_db)
 ):
-    
-    # Check if room exists
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(404, "Room not found")
@@ -249,25 +254,14 @@ def update_room(
         room.time_limit = room_data.time_limit
         room.expected_participants = room_data.expected_participants
 
-        # Handle backgrounds and hotspots updates if provided
+        # Handle backgrounds updates if provided
         if room_data.backgrounds and len(room_data.backgrounds) > 0:
-            
-            # Remove existing backgrounds, hotspots, puzzles, clues, and interactions
+            # Remove existing backgrounds (this will cascade delete hotspots)
             existing_backgrounds = db.query(Background).filter(Background.room_id == room_id).all()
             for bg in existing_backgrounds:
-                # Remove hotspots associated with this background
-                db.query(Hotspot).filter(Hotspot.background_id == bg.id).delete()
                 db.delete(bg)
             
-            # Remove existing puzzles, clues, and interactions for this room
-            db.query(Puzzle).filter(Puzzle.room_id == room_id).delete()
-            db.query(Clue).filter(Clue.room_id == room_id).delete()
-            db.query(Interaction).filter(Interaction.room_id == room_id).delete()
-            
-            # Create new backgrounds and store mapping
-            background_id_mapping = {}  # scene_index -> background_id
-            created_backgrounds = []
-            
+            # Create new backgrounds
             for index, bg_url in enumerate(room_data.backgrounds):
                 # Convert server URL back to file path for storage
                 if bg_url.startswith('http://localhost:8000/uploads/backgrounds/'):
@@ -283,13 +277,8 @@ def update_room(
                     scene_name=room_data.background_names.get(str(index), f"Scene {index + 1}")
                 )
                 db.add(background)
-                db.flush()  # Get the background ID
-                
-                # Store mapping from scene index to background ID
-                background_id_mapping[str(index)] = background.id
-                created_backgrounds.append((index, background))
             
-            # Don't create hotspots here in update mode - they will be created later by frontend
+            # Don't create hotspots here - they will be created later by frontend
             # after puzzles/clues/interactions are created with proper IDs
         
         db.commit()
