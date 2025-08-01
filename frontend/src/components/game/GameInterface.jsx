@@ -850,9 +850,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     
     // Save game data first
     await saveGameDataBeforeResults();
-    
-    // Show victory message and close game
-    alert('🎉 Congratulations! You have successfully escaped!');
+
     window.close(); // Close the game window
   };
 
