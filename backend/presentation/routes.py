@@ -194,20 +194,32 @@ def create_room(
         # Return the actual error message for debugging
         raise HTTPException(status_code=500, detail=f"Failed to create room: {str(e)}")
 
-#  Retrieve a list of rooms visible to the current user
+# #  Retrieve a list of rooms visible to the current user
+# @router.get("/rooms", response_model=List[RoomResponse])
+# def list_rooms(
+#     db: Session = Depends(get_db),
+#     current_user_id: int = Depends(get_current_user_id)
+# ):
+#     rooms = db.query(Room).filter(
+#         (Room.creator_id == current_user_id) | 
+#         (Room.is_active == True)
+#     ).all()
+
+#     # Remove duplicates (in case a room is both active and created by the current user)
+#     unique_rooms = {room.id: room for room in rooms}.values()
+#     return list(unique_rooms)
+
+@router.get("/rooms/active", response_model=List[RoomResponse])
+def list_active_rooms(db: Session = Depends(get_db)):
+    return db.query(Room).filter(Room.is_active == True).all()
+
 @router.get("/rooms", response_model=List[RoomResponse])
-def list_rooms(
+def list_user_rooms(
     db: Session = Depends(get_db),
     current_user_id: int = Depends(get_current_user_id)
 ):
-    rooms = db.query(Room).filter(
-        (Room.creator_id == current_user_id) | 
-        (Room.is_active == True)
-    ).all()
-
-    # Remove duplicates (in case a room is both active and created by the current user)
-    unique_rooms = {room.id: room for room in rooms}.values()
-    return list(unique_rooms)
+    rooms = db.query(Room).filter(Room.creator_id == current_user_id).all()
+    return rooms
 
 # Need connect to frontend
 @router.patch("/room/{room_id}/status", response_model=RoomResponse)

@@ -83,7 +83,15 @@ const Dashboard = ({ setCurrentView }) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await api.fetchRooms();
+      let data;
+      if (activeView === 'games') {
+        // All own games
+        data = await api.get('/rooms');
+      } else if (activeView === 'active-games') {
+        // Active games
+        data = await api.get('/rooms/active');
+      }
+
       // Transform API data to match component state structure
       setRooms(data.map(r => ({
         id: r.id.toString(),
@@ -106,7 +114,7 @@ const Dashboard = ({ setCurrentView }) => {
   // Load rooms on component mount
   useEffect(() => {
     loadRooms();
-  }, []);
+  }, [activeView]);
 
   // Add effect to refresh user data when window gets focus (user returns from game)
   useEffect(() => {
