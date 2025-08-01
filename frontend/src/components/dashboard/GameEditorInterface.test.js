@@ -43,6 +43,15 @@ describe('GameEditorInterface', () => {
           type: 'puzzle',
           tooltip: 'Test Puzzle',
           puzzles: [{ id: 'p1', question: 'Test?', answer: 'Answer' }]
+        },
+        {
+          id: 2,
+          x: 200,
+          y: 200,
+          width: 60,
+          height: 40,
+          type: 'escape',
+          tooltip: 'Exit Door'
         }
       ]
     }
@@ -91,7 +100,8 @@ describe('GameEditorInterface', () => {
   test('handles save button click', () => {
     render(<GameEditorInterface {...mockProps} />);
     
-    const saveButton = screen.getByText('Save & Create Game');
+    // The button text changes based on isEdit property
+    const saveButton = screen.getByRole('button', { name: /Save.*Create Game|Save Changes/i });
     fireEvent.click(saveButton);
     
     expect(mockProps.onComplete).toHaveBeenCalledWith(expect.any(Object));

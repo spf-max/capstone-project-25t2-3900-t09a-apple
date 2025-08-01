@@ -60,8 +60,8 @@ describe('Dashboard', () => {
       total_score: 0
     });
 
-    // Mock fetchRooms
-    mockApi.fetchRooms.mockResolvedValue([]);
+    // Mock get method for rooms
+    mockApi.get.mockResolvedValue([]);
     
     // Mock get method for templates and other API calls
     mockApi.get.mockResolvedValue([]);
@@ -104,18 +104,23 @@ describe('Dashboard', () => {
       }
     ];
 
-    mockApi.fetchRooms.mockResolvedValue(mockGames);
+    // Dashboard uses api.get('/rooms') or api.get('/rooms/active')
+    mockApi.get.mockImplementation((endpoint) => {
+      if (endpoint === '/rooms' || endpoint === '/rooms/active') {
+        return Promise.resolve(mockGames);
+      }
+      return Promise.resolve([]);
+    });
 
     renderWithProviders(<Dashboard />);
     
     await waitFor(() => {
-      // Should call fetchRooms to get user's games
-      expect(mockApi.fetchRooms).toHaveBeenCalled();
+      // Should call api.get to fetch rooms data
+      expect(mockApi.get).toHaveBeenCalledWith('/rooms/active');
     });
   });
 
   test('handles API errors gracefully', async () => {
-    mockApi.fetchRooms.mockRejectedValue(new Error('API Error'));
     mockApi.get.mockRejectedValue(new Error('API Error'));
 
     expect(() => {
