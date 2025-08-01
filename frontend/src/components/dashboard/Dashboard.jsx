@@ -23,8 +23,6 @@ import {
 } from 'lucide-react';
 import './Dashboard.css';
 import Avatar from 'boring-avatars';
-
-import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
 import EditGamePage from './EditGamePage';
 import GameSummary from './GameSummary';
@@ -85,7 +83,15 @@ const Dashboard = ({ setCurrentView }) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await api.fetchRooms();
+      let data;
+      if (activeView === 'games') {
+        // All own games
+        data = await api.get('/rooms');
+      } else if (activeView === 'active-games') {
+        // Active games
+        data = await api.get('/rooms/active');
+      }
+
       // Transform API data to match component state structure
       setRooms(data.map(r => ({
         id: r.id.toString(),
@@ -108,7 +114,7 @@ const Dashboard = ({ setCurrentView }) => {
   // Load rooms on component mount
   useEffect(() => {
     loadRooms();
-  }, []);
+  }, [activeView]);
 
   // Add effect to refresh user data when window gets focus (user returns from game)
   useEffect(() => {
@@ -692,7 +698,6 @@ const Dashboard = ({ setCurrentView }) => {
                             <th>Level</th>
                             <th>Created</th>
                             <th>Status</th>
-                            <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -721,7 +726,6 @@ const Dashboard = ({ setCurrentView }) => {
                               <td>
                                 <button
                                   className={`status-toggle ${room.isActive ? 'active' : 'inactive'}`}
-                                  onClick={() => toggleRoomActive(room.id)}
                                 >
                                   {room.isActive ? (
                                     <>
@@ -735,51 +739,6 @@ const Dashboard = ({ setCurrentView }) => {
                                     </>
                                   )}
                                 </button>
-                              </td>
-                              <td>
-                                <div className="action-buttons">
-                                  <button
-                                    className="action-button preview"
-                                    title="Preview Game"
-                                    onClick={() => handlePreviewGame(room)}
-                                  >
-                                    <Eye className="button-icon" />
-                                    <span>Preview</span>
-                                  </button>
-                                  <button
-                                    className="action-button edit"
-                                    title="Edit Game"
-                                    onClick={() => handleEditGame(room)}
-                                  >
-                                    <Edit2 className="button-icon" />
-                                    <span>Edit</span>
-                                  </button>
-                                  <div className="dropdown-container">
-                                    <button
-                                      className="action-button more"
-                                      title="More actions"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        e.preventDefault();
-                                        const rect = e.currentTarget.getBoundingClientRect();
-                                        const menuWidth = 140;
-                                        let left = rect.right - menuWidth;
-                                        if (left + menuWidth > window.innerWidth) {
-                                          left = window.innerWidth - menuWidth - 20;
-                                        }
-                                        const position = {
-                                          top: rect.bottom + 5,
-                                          left: Math.max(20, left)
-                                        };
-                                        setDropdownPosition(position);
-                                        toggleDropdown(room.id);
-                                      }}
-                                    >
-                                      <MoreHorizontal className="button-icon" />
-                                      <span>More</span>
-                                    </button>
-                                  </div>
-                                </div>
                               </td>
                             </tr>
                           ))}
@@ -934,13 +893,6 @@ const Dashboard = ({ setCurrentView }) => {
               </div>
             )}
 
-            {activeView === 'create' && (
-              <GameTemplateSelector
-                onBack={handleBackToGames}
-                onSelectTemplate={handleTemplateSelect}
-              />
-            )}
-
             {activeView === 'edit' && (
               <EditGamePage
                 room={editingRoom}
@@ -960,14 +912,13 @@ const Dashboard = ({ setCurrentView }) => {
               />
             )}
 
-            {activeView === 'create-form' && (
+            {activeView === 'create' && (
               <CreateGame
-                onBack={handleBackToTemplates}
+                onBack={handleBackToGames}
                 onSave={handleCreateGame}
                 selectedTemplate={selectedTemplate}
               />
             )}
-
 
             {activeView === 'join-games' && (
               <div>
