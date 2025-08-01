@@ -417,14 +417,19 @@ const GameEditorPage = () => {
 
       // update hotspots
       for (const h of existingHotspots) {
-        const dataToUpdate = { ...h.data };
+        try {
+          const dataToUpdate = { ...h.data };
 
-        if (dataToUpdate.type !== 'escape') {
-          delete dataToUpdate.required_puzzles;
-          delete dataToUpdate.escape_message;
+          if (dataToUpdate.type !== 'escape') {
+            delete dataToUpdate.required_puzzles;
+            delete dataToUpdate.escape_message;
+          }
+
+          await api.updateHotspot(h.id, dataToUpdate);
+        } catch (error) {
+          console.warn(`Failed to update hotspot ${h.id}:`, error);
+          // Skip this hotspot and continue with others
         }
-
-        await api.updateHotspot(h.id, dataToUpdate);
       }
 
       if (window.opener) {
