@@ -23,8 +23,6 @@ import {
 } from 'lucide-react';
 import './Dashboard.css';
 import Avatar from 'boring-avatars';
-
-import GameTemplateSelector from './GameTemplateSelector';
 import CreateGame from './GameCreatePage';
 import EditGamePage from './EditGamePage';
 import GameSummary from './GameSummary';
@@ -934,13 +932,6 @@ const Dashboard = ({ setCurrentView }) => {
               </div>
             )}
 
-            {activeView === 'create' && (
-              <GameTemplateSelector
-                onBack={handleBackToGames}
-                onSelectTemplate={handleTemplateSelect}
-              />
-            )}
-
             {activeView === 'edit' && (
               <EditGamePage
                 room={editingRoom}
@@ -960,14 +951,13 @@ const Dashboard = ({ setCurrentView }) => {
               />
             )}
 
-            {activeView === 'create-form' && (
+            {activeView === 'create' && (
               <CreateGame
-                onBack={handleBackToTemplates}
+                onBack={handleBackToGames}
                 onSave={handleCreateGame}
                 selectedTemplate={selectedTemplate}
               />
             )}
-
 
             {activeView === 'join-games' && (
               <div>
