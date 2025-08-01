@@ -3,6 +3,7 @@ import { ArrowLeft, Upload, Save, X, Plus, Trash2, Edit, MousePointer, Eye, Tras
 import styled from 'styled-components';
 import './GameEditorInterface.css';
 import ImageUploadModal from '../modals/ImageUploadModal';
+import ReminderModal from '../modals/ReminderModal';
 import TextEditor from '../../utils/TextEditor';
 import api from '../../utils/api';
 
@@ -90,6 +91,9 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
 
   // Delete confirmation modal
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  // Show reminder modal
+  const [showReminderModal, setShowReminderModal] = useState(false);
 
   const imageRef = useRef(null);
   const containerRef = useRef(null);
@@ -401,6 +405,18 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       return;
     }
 
+    const allHotspots = Object.values(hotspotsByBg || {}).flat();
+    const hasEscape = allHotspots.some(h => h.type === 'escape');
+  
+    if (!hasEscape) {
+      setShowReminderModal(true);
+      return;
+    }
+
+    realComplete();
+  };
+
+  const realComplete = () => {
     const completeData = {
       ...gameData,
       backgrounds,
@@ -425,7 +441,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       console.error('Error calling onComplete:', error);
       alert('Error calling save function: ' + error.message);
     }
-  };
+  }
 
   const handlePreview = () => {
     // Create preview data
@@ -773,6 +789,17 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
           onCancel={() => setShowDeleteModal(false)}
         />
       )}
+
+      <ReminderModal
+        show={showReminderModal}
+        onHide={() => setShowReminderModal(false)}
+        onConfirm={() => {
+          setShowReminderModal(false);
+          realComplete();
+        }}
+        title="Heads up"
+        style={{ zIndex: 2000 }}
+      />
     </div>
   );
 };
@@ -792,9 +819,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const [currentImageType, setCurrentImageType] = useState(null);
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentClueId, setCurrentClueId] = useState(null);
-  const [currentInteractionId, setCurrentInteractionId] = useState(null);
   const [currentPuzzleId, setCurrentPuzzleId] = useState(null);
-
+  
   // Navigation-specific settings
   const [targetScene, setTargetScene] = useState(hotspot.targetScene || '');
 
@@ -1068,7 +1094,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       room_id: gameData.roomId,
       title: clue.title || '',
       clue_text: clue.clue_text || '',
-      unlock_time: clue.unlock_time || 0,
+      unlock_time: parseInt(clue.unlock_time) || 0,
       image_url: clue.image?.url || null
     }));
 
@@ -1210,9 +1236,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="tab-description">
                 <p>Create puzzles that players must solve when they interact with this hotspot.</p>
               </div>
-              <button onClick={addPuzzle} className="add-btn">
-                <Plus size={16} /> Add Puzzle
-              </button>
+              {puzzles.length === 0 && (
+                <button onClick={addPuzzle} className="add-btn">
+                  <Plus size={16} /> Add Puzzle
+                </button>
+              )}
               {puzzles.map((puzzle, index) => (
                 <div key={puzzle.id} className="config-card">
                   <div className="card-header">
@@ -1361,9 +1389,11 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
               <div className="tab-description">
                 <p>Add helpful clues that will guide players. You can set when each clue becomes available.</p>
               </div>
-              <button onClick={addClue} className="add-btn">
-                <Plus size={16} /> Add Clue
-              </button>
+              {clues.length === 0 && (
+                <button onClick={addClue} className="add-btn">
+                  <Plus size={16} /> Add Clue
+                </button>
+              )}
               {clues.map((clue, index) => (
                 <div key={clue.id} className="config-card">
                   <div className="card-header">
@@ -1386,8 +1416,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <label>Unlock After (minutes)</label>
                     <input
                       type="number"
-                      value={clue.unlock_time || 0}
-                      onChange={e => updateClue(clue.id, 'unlock_time', parseInt(e.target.value) || 0)}
+                      value={clue.unlock_time === undefined || clue.unlock_time === null ? '' : clue.unlock_time}
+                      onChange={e => updateClue(clue.id, 'unlock_time', e.target.value)}
                       min="0"
                     />
                   </div>

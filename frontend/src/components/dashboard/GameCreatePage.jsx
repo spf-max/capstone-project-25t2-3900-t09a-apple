@@ -13,7 +13,7 @@ const TitleContainer = styled.div`
   margin-bottom: 30px;
 `;
 
-const BackToTemplateButton = styled.button`
+const BackToGamesButton = styled.button`
   display: flex;
   align-items: center;
   gap: 8px;
@@ -301,10 +301,10 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
         }}
       />
       <TitleContainer>
-        <BackToTemplateButton onClick={onBack}>
+        <BackToGamesButton onClick={onBack}>
           <ArrowLeft size={20} />
-          Back to Templates
-        </BackToTemplateButton>
+          Back to Games
+        </BackToGamesButton>
         <EditorTitle>Create New Game</EditorTitle>
       </TitleContainer>
 
@@ -352,6 +352,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
                   placeholder="30"
                   value={formData.time_limit}
                   onChange={(e) => handleInputChange('time_limit', e.target.value)}
+                  min="0"
                 />
               </FormGroup>
               <FormGroup>
