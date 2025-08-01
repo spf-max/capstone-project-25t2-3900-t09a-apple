@@ -3,6 +3,7 @@ import { ArrowLeft, Upload, Save, X, Plus, Trash2, Edit, MousePointer, Eye, Tras
 import styled from 'styled-components';
 import './GameEditorInterface.css';
 import ImageUploadModal from '../modals/ImageUploadModal';
+import ReminderModal from '../modals/ReminderModal';
 import TextEditor from '../../utils/TextEditor';
 import api from '../../utils/api';
 
@@ -90,6 +91,9 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
 
   // Delete confirmation modal
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  // Show reminder modal
+  const [showReminderModal, setShowReminderModal] = useState(false);
 
   const imageRef = useRef(null);
   const containerRef = useRef(null);
@@ -401,6 +405,18 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       return;
     }
 
+    const allHotspots = Object.values(hotspotsByBg || {}).flat();
+    const hasEscape = allHotspots.some(h => h.type === 'escape');
+  
+    if (!hasEscape) {
+      setShowReminderModal(true);
+      return;
+    }
+
+    realComplete();
+  };
+
+  const realComplete = () => {
     const completeData = {
       ...gameData,
       backgrounds,
@@ -425,7 +441,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       console.error('Error calling onComplete:', error);
       alert('Error calling save function: ' + error.message);
     }
-  };
+  }
 
   const handlePreview = () => {
     // Create preview data
@@ -773,6 +789,17 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
           onCancel={() => setShowDeleteModal(false)}
         />
       )}
+
+      <ReminderModal
+        show={showReminderModal}
+        onHide={() => setShowReminderModal(false)}
+        onConfirm={() => {
+          setShowReminderModal(false);
+          realComplete();
+        }}
+        title="Heads up"
+        style={{ zIndex: 2000 }}
+      />
     </div>
   );
 };
@@ -792,9 +819,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const [currentImageType, setCurrentImageType] = useState(null);
   const [showImageModal, setShowImageModal] = useState(false);
   const [currentClueId, setCurrentClueId] = useState(null);
-  const [currentInteractionId, setCurrentInteractionId] = useState(null);
   const [currentPuzzleId, setCurrentPuzzleId] = useState(null);
-
+  
   // Navigation-specific settings
   const [targetScene, setTargetScene] = useState(hotspot.targetScene || '');
 
