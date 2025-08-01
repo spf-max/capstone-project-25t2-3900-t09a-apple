@@ -620,6 +620,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         image: clue.image_url || clue.image || null
       });
       setShowClueModal(true);
+
+      if (!discoveredClues.includes(hotspot.id)) {
+        setDiscoveredClues(prev => [...prev, hotspot.id]);
+      }
       return;
     }
   
@@ -651,6 +655,10 @@ const GameInterface = ({ session, onLeaveRoom }) => {
         image: clue.image_url || null
       });
       setShowClueModal(true);
+      
+      if (!discoveredClues.includes(hotspot.id)) {
+        setDiscoveredClues(prev => [...prev, hotspot.id]);
+      }
     } catch (error) {
       console.error("Failed to load clue:", error);
       addFloatingText("Failed to load clue");
