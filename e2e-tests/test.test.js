@@ -493,10 +493,10 @@ test.describe('UI Responsiveness Tests', () => {
 // Test summary
 test.afterAll(async () => {
   console.log('\n===== E2E Test Summary =====');
-  console.log('✅ User Authentication: Signup, Login, Validation');
-  console.log('✅ Dashboard Access: Layout verification');
-  console.log('✅ Menu Navigation: Basic menu interactions');
-  console.log('✅ Game Access: Direct access and parameters');
-  console.log('✅ UI Interactions: Menu states, logout');
-  console.log('\n🎯 Core functionality tested with improved error handling!');
+  console.log(' User Authentication: Signup, Login, Validation');
+  console.log(' Dashboard Access: Layout verification');
+  console.log(' Menu Navigation: Basic menu interactions');
+  console.log(' Game Access: Direct access and parameters');
+  console.log(' UI Interactions: Menu states, logout');
+  console.log('\n Core functionality tested with improved error handling!');
 });
