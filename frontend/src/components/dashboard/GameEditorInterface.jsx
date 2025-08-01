@@ -859,6 +859,12 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   const [activeTab, setActiveTab] = useState(availableTabs[0]?.id || 'basic');
 
   const addPuzzle = () => {
+    
+    if (puzzles.length >= 1) {
+      alert("Only one puzzle is allowed per hotspot.");
+      return;
+    }
+      
     setPuzzles([...puzzles, {
       id: `puzzle_${Date.now()}`,
       question: '',
@@ -869,6 +875,12 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
   };
 
   const addClue = () => {
+    
+    if (clues.length >= 1) {
+      alert("Only one clue is allowed per hotspot.");
+      return;
+    }
+      
     setClues([...clues, {
       id: `clue_${Date.now()}`,
       clue_text: '',
@@ -876,6 +888,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       image: null
     }]);
   };
+
 
   const updatePuzzle = (id, field, value) => {
     setPuzzles(puzzles.map(p =>
