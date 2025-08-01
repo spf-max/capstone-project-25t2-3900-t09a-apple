@@ -85,6 +85,15 @@ To get the backend test coverage
 pytest --cov=backend
 ```
 
+### Linting
+At the root directory
+To auto-format the codebase, run:
+black .
+To check for linting issues:
+ruff check .
+To auto-fix common issues(e.g., unused imports, formatting, etc.):
+ruff check . --fix
+
 ---
 
 ## API Documentation

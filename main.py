@@ -1,12 +1,14 @@
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
-import uvicorn
-from backend.presentation.routes import router
-from backend.database.database import create_tables
-from fastapi.middleware.cors import CORSMiddleware
 import os
 
-app = FastAPI(title="Simple API", version = "1.0.0")
+import uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from backend.database.database import create_tables
+from backend.presentation.routes import router
+
+app = FastAPI(title="Simple API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
