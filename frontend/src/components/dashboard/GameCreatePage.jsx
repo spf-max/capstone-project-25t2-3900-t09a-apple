@@ -352,6 +352,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
                   placeholder="30"
                   value={formData.time_limit}
                   onChange={(e) => handleInputChange('time_limit', e.target.value)}
+                  min="0"
                 />
               </FormGroup>
               <FormGroup>
