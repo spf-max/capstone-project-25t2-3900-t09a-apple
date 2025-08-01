@@ -53,7 +53,7 @@ test('User can sign up and log in (debugging version)', async ({ page }) => {
   await page.waitForTimeout(1500); // Let it redirect
 
     // Go to login
-  
+
     // ✅ Check if redirected to dashboard or game screen
     try {
       await page.waitForSelector('text=Create Games', { timeout: 5000 });
@@ -65,7 +65,7 @@ test('User can sign up and log in (debugging version)', async ({ page }) => {
       fs.writeFileSync('page_after_login.html', html);
       throw new Error('Login failed – user not redirected to dashboard.');
     }
-  
+
     // Final assertion
     expect(await page.isVisible('text=Create Games')).toBeTruthy();
 
