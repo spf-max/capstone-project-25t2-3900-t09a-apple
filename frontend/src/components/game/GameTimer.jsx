@@ -16,24 +16,24 @@ const GameTimer = ({
   const [hasWarned1, setHasWarned1] = useState(false);
 
   const timerRef = useRef(null);
-
+  
   useEffect(() => {
-    if (isPaused) return;
+  timerRef.current = setInterval(() => {
+    setTimeLeft(prev => {
+      if (isPaused) return prev; // Don't decrement if paused
+      const newTime = prev - 1;
+      if (newTime <= 0) {
+        clearInterval(timerRef.current);
+        onTimeUp && onTimeUp();
+        return 0;
+      }
+      return newTime;
+    });
+  }, 1000);
 
-    timerRef.current = setInterval(() => {
-      setTimeLeft(prev => {
-        const newTime = prev - 1;
-        if (newTime <= 0) {
-          clearInterval(timerRef.current);
-          onTimeUp && onTimeUp();
-          return 0;
-        }
-        return newTime;
-      });
-    }, 1000);
+  return () => clearInterval(timerRef.current);
+}, []);
 
-    return () => clearInterval(timerRef.current);
-  }, [isPaused, onTimeUp]);
 
   useEffect(() => {
     onTick && onTick(timeLeft);
