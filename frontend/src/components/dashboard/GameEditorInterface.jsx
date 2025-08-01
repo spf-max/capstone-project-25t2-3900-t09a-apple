@@ -1068,7 +1068,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       room_id: gameData.roomId,
       title: clue.title || '',
       clue_text: clue.clue_text || '',
-      unlock_time: clue.unlock_time || 0,
+      unlock_time: parseInt(clue.unlock_time) || 0,
       image_url: clue.image?.url || null
     }));
 
@@ -1386,8 +1386,8 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
                     <label>Unlock After (minutes)</label>
                     <input
                       type="number"
-                      value={clue.unlock_time || 0}
-                      onChange={e => updateClue(clue.id, 'unlock_time', parseInt(e.target.value) || 0)}
+                      value={clue.unlock_time === undefined || clue.unlock_time === null ? '' : clue.unlock_time}
+                      onChange={e => updateClue(clue.id, 'unlock_time', e.target.value)}
                       min="0"
                     />
                   </div>
