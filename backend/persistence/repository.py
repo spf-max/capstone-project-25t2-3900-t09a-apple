@@ -4,6 +4,7 @@ from backend.database.database import Puzzle, Hotspot, Background
 from typing import List, Optional
 from fastapi import Depends
 from datetime import datetime, timezone
+from backend.application.security import hash_password
 
 class UserRepository:
     def __init__(self, db: Session):
@@ -22,7 +23,7 @@ class UserRepository:
     def update_user_password(self, db: Session, email: str, new_password: str):
         user = self.get_user_by_email(db, email)
         if user:
-            user.password = new_password
+            user.password = hash_password(new_password)
             db.commit()
             db.refresh(user)
             return user

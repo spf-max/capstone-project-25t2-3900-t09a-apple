@@ -8,6 +8,7 @@ from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, 
 from backend.database.database import Room, TemplateBackground, TemplateHotspot, TemplatePuzzle, GameTemplate, Background, Hotspot, Puzzle
 from backend.persistence.repository import RoomParticipationRepository, TaskRepository, UserRepository, get_participation_repository, get_room_repository, get_user_repository, RoomRepository
 from backend.application.schemas import UserCreate, UserUpdate, PasswordChange, OptionSchema
+from backend.application.security import verify_password, hash_password
 from fastapi import Depends, HTTPException
 from jose import JWTError,jwt
 from datetime import datetime, timedelta, timezone
@@ -84,13 +85,14 @@ class UserService:
         existing_user = self.repo.get_user_by_email(db, user.email)
         if existing_user:
             raise ValueError("Email already registered")
-        new_user = self.repo.create_user(db, user.email, user.password, user.name)
+        hashed_password = hash_password(user.password)
+        new_user = self.repo.create_user(db, user.email, hashed_password, user.name)
         token = create_access_token(data={"sub": user.email})
         return {"user": new_user, "access_token": token}
 
     def authenticate_user(self, db: Session, email: str, password: str):
         user = self.repo.get_user_by_email(db, email)
-        if not user or password != user.password:
+        if not user or not verify_password(password, user.password):
             return None
         token = create_access_token({"sub": user.email})
         return {"access_token": token, "user": user}
@@ -121,10 +123,10 @@ class UserService:
     # change user password given the correct old password
     def change_password(self, db: Session, email: str, password_data: PasswordChange):
         user = self.repo.get_user_by_email(db, email)
-        if password_data.old_password != user.password:
+        if not verify_password(password_data.old_password, user.password):
             raise HTTPException(status_code=400, detail="Old password is incorrect")
 
-        user.password = password_data.new_password
+        user.password = hash_password(password_data.new_password)
         db.commit()
         db.refresh(user)
         return {"message": "Password updated successfully"}
