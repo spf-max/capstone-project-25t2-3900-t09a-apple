@@ -862,21 +862,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     window.close(); // Close the game window
   };
 
-  // Control handlers
-  const toggleAudio = () => {
-    setAudioEnabled(!audioEnabled);
-  };
-
-  const resetView = () => {
-    // Reset any view transformations
-    window.location.reload();
-  };
-
-  const openSettings = () => {
-    // Could open a settings modal in the future
-    alert('Settings panel - coming soon!');
-  };
-
   const toggleFullscreen = async () => {
     try {
       if (!document.fullscreenElement) {
@@ -1043,30 +1028,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
 
           <div className="game-controls">
             {/* Game Viewport Controls - moved from GameViewport */}
-            <button
-              className={`control-btn ${audioEnabled ? 'active' : ''}`}
-              onClick={toggleAudio}
-              title={audioEnabled ? 'Mute Audio' : 'Enable Audio'}
-            >
-              {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
-            </button>
-
-            <button
-              className="control-btn"
-              onClick={resetView}
-              title="Reset View"
-            >
-              <RotateCcw size={16} />
-            </button>
-
-            <button
-              className="control-btn"
-              onClick={openSettings}
-              title="Settings"
-            >
-              <Settings size={16} />
-            </button>
-
             <button
               className={`control-btn ${isFullscreen ? 'active' : ''}`}
               onClick={toggleFullscreen}
