@@ -56,7 +56,8 @@ def register_user(
     user: UserCreate = Body(...), #forces to receive a JSON object
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
-):
+):  
+    #print("🔥 BACKEND RECEIVED Register REQUEST")
     try:
         result = service.register_user(db, user)
         return {"access_token": result["access_token"], "token_type": "bearer", "user": result["user"]}
@@ -74,6 +75,7 @@ def login_user(
     db: Session = Depends(get_db),
     service: UserService = Depends(get_user_service)
 ):
+    #print("🔥 BACKEND RECEIVED LOGIN REQUEST")
     result = service.authenticate_user(db, user.email, user.password)
     if not result:
         raise HTTPException(status_code=401, detail="Invalid credentials")
