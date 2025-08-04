@@ -15,20 +15,6 @@ client = TestClient(app)
 
 
 def test_join_room_success():
-    response = client.post(
-        "/api/register",
-        json={
-            "name": "testuser",
-            "email": "test@email.com",
-            "password": "securepass123",
-        },
-    )
-    assert response.status_code == 200
-    user_token = response.json()["access_token"]
-
-    # 2. 创建房间（不生成房间代码）
-    response = client.post(
-        "/api/room",
     response = client.post("/api/register", json={
         "name": "testuser",
         "email": "test@email.com",
