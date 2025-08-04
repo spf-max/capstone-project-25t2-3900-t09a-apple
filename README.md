@@ -94,7 +94,19 @@ ruff check .
 To auto-fix common issues(e.g., unused imports, formatting, etc.):
 ruff check . --fix
 
----
+
+### End-to-End tests
+Install frontend dependencies (only the first time)
+cd frontend
+npm install
+npx playwright install
+
+In terminal 1, running the backend by:
+python main.py
+In terminal 2, running the E2E tests by:
+npm run test:e2e
+This will start the frontend server and run the Playwright tests under e2e-tests/
+
 
 ## API Documentation
 If using FastAPI, interactive API documentation is available at:

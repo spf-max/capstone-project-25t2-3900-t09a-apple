@@ -15,7 +15,6 @@ client = TestClient(app)
 
 
 def test_join_room_success():
-    # 1. 注册用户（房间创建者）
     response = client.post(
         "/api/register",
         json={
@@ -30,6 +29,15 @@ def test_join_room_success():
     # 2. 创建房间（不生成房间代码）
     response = client.post(
         "/api/room",
+    response = client.post("/api/register", json={
+        "name": "testuser",
+        "email": "test@email.com",
+        "password": "securepass123"
+    })
+    assert response.status_code == 200
+    user_token = response.json()["access_token"]
+
+    response = client.post("/api/room",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
             "name": "Test Room",
@@ -72,7 +80,6 @@ def test_join_room_success():
     assert response.status_code == 200
     student_token = response.json()["access_token"]
 
-    # 5. 测试加入房间
     response = client.post(
         "/api/rooms/join",
         headers={"Authorization": f"Bearer {student_token}"},
@@ -259,7 +266,7 @@ def test_generate_share_code():
     assert "room_code" in data
     assert data["message"] == "Share code generated successfully"
     assert data["room_id"] == room_id
-    assert len(data["room_code"]) == 4  # 验证代码长度
+    assert len(data["room_code"]) == 4
 
 
 def test_get_share_code():
