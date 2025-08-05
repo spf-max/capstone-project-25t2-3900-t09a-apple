@@ -15,15 +15,19 @@ client = TestClient(app)
 
 
 def test_join_room_success():
-    response = client.post("/api/register", json={
-        "name": "testuser",
-        "email": "test@email.com",
-        "password": "securepass123"
-    })
+    response = client.post(
+        "/api/register",
+        json={
+            "name": "testuser",
+            "email": "test@email.com",
+            "password": "securepass123",
+        },
+    )
     assert response.status_code == 200
     user_token = response.json()["access_token"]
 
-    response = client.post("/api/room",
+    response = client.post(
+        "/api/room",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
             "name": "Test Room",
@@ -33,11 +37,11 @@ def test_join_room_success():
             "time_limit": 60,
         },
     )
+    print("🚨 Room creation error:", response.json())
     assert response.status_code == 200
     room_id = response.json()["id"]
     if response.status_code == 200:
         room_id = response.json()["id"]
-        # 生成分享代码
         response = client.post(
             f"/api/rooms/{room_id}/share-code",
             headers={"Authorization": f"Bearer {user_token}"},

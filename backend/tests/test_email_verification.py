@@ -4,7 +4,7 @@ import sys
 from fastapi.testclient import TestClient
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
-from backend.application.service import generate_reset_token
+from backend.application.security import generate_reset_token
 from backend.database.database import Base, engine
 from main import app
 

@@ -1,7 +1,6 @@
 from datetime import datetime
 from typing import List, Optional
 
-
 from fastapi import Depends
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,8 +12,6 @@ from backend.database.database import (
     Puzzle,
     Room,
     RoomParticipation,
-    Task,
-    TaskDatabase,
     User,
     get_db,
 )
@@ -24,18 +21,20 @@ class UserRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_user_by_email(self, db: Session, email: str):
-        return db.query(User).filter(User.email == email).first()
+    def get_user_by_email(self, email: str):
+        return self.db.query(User).filter(User.email == email).first()
 
-    def create_user(self, db: Session, email: str, password: str, name: str):
+    def create_user(self, email: str, password: str, name: str):
+        db = self.db
         user = User(email=email, name=name, password=password)
         db.add(user)
         db.commit()
         db.refresh(user)
         return user
 
-    def update_user_password(self, db: Session, email: str, new_password: str):
-        user = self.get_user_by_email(db, email)
+    def update_user_password(self, email: str, new_password: str):
+        db = self.db
+        user = self.get_user_by_email(email)
         if user:
             user.password = hash_password(new_password)
             db.commit()
@@ -261,15 +260,6 @@ def create_game_template(
     return template
 
 
-def delete_template(db: Session, game_template: GameTemplate):
-    db.delete(game_template)
-    db.commit()
-
-
-def get_templates_by_user(db: Session, user_id: int):
-    return db.query(GameTemplate).filter(GameTemplate.creator_id == user_id).all()
-
-
 def get_template_by_id(db: Session, template_id: int):
     return db.query(GameTemplate).filter(GameTemplate.id == template_id).first()
 
@@ -310,55 +300,3 @@ def get_level_from_score(total_score: int) -> int:
         threshold = int(threshold * 1.5)
         level += 1
     return level
-
-
-"""
-def create_game_from_template(self, template, user_id: int, db: Session):
-    original_room = db.query(Room).filter(Room.id == template.room_id).first()
-    if not original_room:
-        raise ValueError("Original room not found")
-    new_room = Room(
-        name=template.room.name,
-        description=template.room.description,
-        level=template.room.level,
-        category=template.room.category,
-        is_active=template.room.is_active,
-        game_id=new_game.id
-    )
-    db.add(new_room)
-    db.flush()
-    
-    # Clone background(s)
-    for bg in template.room.backgrounds:
-        new_bg = Background(
-            room_id=new_room.id,
-            image_path=bg.image_path,
-            scene_name=bg.scene_name
-        )
-        db.add(new_bg)
-
-    # Clone puzzle(s)
-    for puzzle in template.room.puzzles:
-        new_puzzle = Puzzle(
-            room_id=new_room.id,
-            question=puzzle.question,
-            answer=puzzle.answer,
-            type=puzzle.type,
-            options=puzzle.options
-        )
-        db.add(new_puzzle)
-
-    db.commit()
-    db.refresh(new_game)
-    return new_game
-"""
-
-
-class TaskRepository:
-    def __init__(self, db: Session):
-        self.db_layer = TaskDatabase(db)
-
-    def create_task(self, title: str, completed: bool = False) -> Task:
-        if not title or not title.strip():
-            raise ValueError("Title can't be nothing")
-        return self.db_layer.create_task(title=title, completed=completed)

@@ -3,6 +3,8 @@ import sys
 
 from fastapi.testclient import TestClient
 
+from backend.database.database import SessionLocal, get_db
+
 # Ensure the main application is in the path for import
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 from backend.database.database import Base, engine
@@ -11,6 +13,16 @@ from main import app
 Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
 
+
+def override_get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 
 

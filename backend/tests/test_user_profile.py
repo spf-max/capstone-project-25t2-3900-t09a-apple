@@ -69,7 +69,7 @@ def test_change_password_success():
     )
 
     assert response.status_code == 200
-    assert response.json()["message"] == "Password updated successfully"
+    assert response.json()["message"] == "Password changed successfully"
 
     # Verify new password works
     login_res = client.post(
@@ -102,7 +102,7 @@ def test_change_password_incorrect_old():
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Old password is incorrect"
+    assert response.json()["detail"] == "Incorrect old password"
 
 
 def test_update_user_email_success():
