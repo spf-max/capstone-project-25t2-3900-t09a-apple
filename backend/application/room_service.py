@@ -210,3 +210,14 @@ class RoomService:
             "message": "Share code retrieved successfully",
             "room_id": room_id,
         }
+
+    def validate_room_code(self, room_code: str) -> dict:
+        room = self.repo.get_room_by_code(room_code)
+
+        if not room:
+            return {"valid": False, "message": "Room code not found", "room": None}
+
+        if not room.is_active:
+            return {"valid": False, "message": "Room is not active", "room": None}
+
+        return {"valid": True, "room": room, "message": "Room code is valid"}

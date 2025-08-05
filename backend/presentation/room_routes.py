@@ -119,46 +119,41 @@ def get_share_code(
     return service.get_share_code(room_id, current_user_id)
 
 
-router.get("/rooms/validate/{room_code}")
-
-
+@router.get("/rooms/validate/{room_code}")
 def validate_room_code(
     room_code: str,
     service: RoomService = Depends(get_room_service),
 ):
     try:
         validation_result = service.validate_room_code(room_code)
-        room = validation_result["room"]
-
-        return {
+        response = {
             "valid": validation_result["valid"],
             "message": validation_result["message"],
-            "room": (
-                {
-                    "id": room.id,
-                    "name": room.name,
-                    "description": room.description,
-                    "category": room.category,
-                    "level": room.level,
-                    "is_active": room.is_active,
-                    "room_code": room.room_code,
-                    "creator_id": room.creator_id,
-                    "created_at": (
-                        room.created_at.isoformat() if room.created_at else None
-                    ),
-                    "creator": (
-                        {
-                            "id": room.creator.id,
-                            "email": room.creator.email,
-                        }
-                        if room.creator
-                        else None
-                    ),
-                }
-                if room and validation_result["valid"]
-                else None
-            ),
+            "room": None,
         }
+
+        room = validation_result["room"]
+
+        if validation_result["room"] and validation_result["valid"]:
+            room = validation_result["room"]
+            response["room"] = {
+                "id": room.id,
+                "name": room.name,
+                "description": room.description,
+                "category": room.category,
+                "level": room.level,
+                "is_active": room.is_active,
+                "room_code": room.room_code,
+                "creator_id": room.creator_id,
+                "created_at": room.created_at.isoformat() if room.created_at else None,
+                "creator": (
+                    {"id": room.creator.id, "email": room.creator.email}
+                    if room.creator
+                    else None
+                ),
+            }
+
+        return response
     except Exception as e:
         return {"valid": False, "message": f"Error: {str(e)}", "room": None}
 
