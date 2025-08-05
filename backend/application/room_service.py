@@ -28,16 +28,18 @@ class RoomService:
         self.db.refresh(new_room)
         return new_room
 
-    def create_backgrounds_with_room_id(self, room_id: int, background_urls: list[str]):
+    def create_backgrounds_with_room_id(
+        self, room_id: int, background_urls: list[str], background_names: dict[str, str]
+    ):
         for index, bg_url in enumerate(background_urls):
             if bg_url.startswith("http://localhost:8000/uploads/backgrounds/"):
                 filename = bg_url.split("/")[-1]
                 image_path = f"backend/uploads/backgrounds/{filename}"
             else:
                 image_path = bg_url
-
+            scene_name = background_names.get(str(index), f"Scene {index+1}")
             new_background = Background(
-                room_id=room_id, image_path=image_path, scene_name=f"Scene {index+1}"
+                room_id=room_id, image_path=image_path, scene_name=scene_name
             )
             self.db.add(new_background)
         self.db.commit()

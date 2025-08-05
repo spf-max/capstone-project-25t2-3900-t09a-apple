@@ -41,7 +41,9 @@ def create_room(
 
         if room.backgrounds and len(room.backgrounds) > 0:
             service.create_backgrounds_with_room_id(
-                room_id=new_room.id, background_urls=room.backgrounds
+                room_id=new_room.id,
+                background_urls=room.backgrounds,
+                background_names=room.background_names,
             )
 
         return new_room
