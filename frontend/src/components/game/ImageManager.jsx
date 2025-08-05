@@ -33,7 +33,6 @@ export const ImageManager = {
   }
 };
 
-// Smart image component - automatically handles loading and errors
 export const SmartImage = ({ 
   src, 
   alt, 

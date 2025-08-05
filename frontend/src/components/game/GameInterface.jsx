@@ -73,17 +73,12 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [timerWarnings, setTimerWarnings] = useState([]);
   const [isGameEnded, setIsGameEnded] = useState(false);
 
-  // Development mode state - disabled
-  // const [showHotspotHelper, setShowHotspotHelper] = useState(false);
-  // const [isDevelopmentMode, setIsDevelopmentMode] = useState(process.env.NODE_ENV === 'development');
 
-  // Helper function to assign random hotspot types for visual variety
   const getRandomHotspotType = (index) => {
     const types = ['interactive', 'clue', 'puzzle', 'navigation', 'escape'];
     return types[index % types.length];
   };
 
-  // Helper function to remove duplicate/overlapping hotspots
   const removeDuplicateHotspots = (hotspots) => {
     const deduplicatedHotspots = [];
     const threshold = 5; // 5% tolerance for position differences
