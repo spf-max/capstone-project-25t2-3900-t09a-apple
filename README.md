@@ -85,6 +85,16 @@ To get the backend test coverage
 pytest --cov=backend
 ```
 
+### Linting
+At the root directory
+To auto-format the codebase, run:
+black .
+To check for linting issues:
+ruff check .
+To auto-fix common issues(e.g., unused imports, formatting, etc.):
+ruff check . --fix
+
+
 ### End-to-End tests
 Install frontend dependencies (only the first time)
 cd frontend
@@ -96,7 +106,7 @@ python main.py
 In terminal 2, running the E2E tests by:
 npm run test:e2e
 This will start the frontend server and run the Playwright tests under e2e-tests/
----
+
 
 ## API Documentation
 If using FastAPI, interactive API documentation is available at:

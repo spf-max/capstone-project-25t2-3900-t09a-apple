@@ -1,34 +1,45 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
-from typing import Optional, List
 from datetime import datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr
+
 
 class UserCreate(BaseModel):
     email: EmailStr
     name: str
     password: str
 
+
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
 
 class UserResponse(BaseModel):
     id: int
     email: EmailStr
 
+
 class RoomCreate(BaseModel):
     name: str
     description: Optional[str] = None
-    time_limit: int = 0 
+    time_limit: int
     category: str
     level: str
     is_active: Optional[bool] = True
     expected_participants: Optional[int] = 25
+    backgrounds: Optional[List[str]] = []
+    background_names: Optional[dict] = {}
+    hotspots_by_bg: Optional[dict] = {}
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 class RoomResponse(BaseModel):
     id: int
     name: str
     description: Optional[str]
-    time_limit: int 
+    time_limit: int
     category: str
     level: str
     is_active: bool
@@ -39,17 +50,21 @@ class RoomResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 class RoomUpdate(BaseModel):
     name: Optional[str]
     description: Optional[str]
+    time_limit: int
     category: Optional[str]
     level: Optional[str]
-    is_active: Optional[bool] = True
+    is_active: Optional[bool]
 
     model_config = ConfigDict(from_attributes=True)
 
+
 class RoomCodeJoin(BaseModel):
     room_code: str
+
 
 class RoomParticipationResponse(BaseModel):
     id: int
@@ -63,12 +78,14 @@ class RoomParticipationResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 class RoomCodeValidation(BaseModel):
     valid: bool
     room: Optional[RoomResponse] = None
     message: str
 
     model_config = ConfigDict(from_attributes=True)
+
 
 class ParticipantInfo(BaseModel):
     user_id: int
@@ -78,16 +95,19 @@ class ParticipantInfo(BaseModel):
     last_activity: datetime
     is_active: bool
 
+
 class ParticipationProgressUpdate(BaseModel):
     attempts: int
     puzzles_solved: int
     is_finished: bool = False
     completion_time_seconds: Optional[int] = None
 
+
 # Input schema for updating user profile
 class UserUpdate(BaseModel):
     name: Optional[str] = None
     email: Optional[EmailStr] = None
+
 
 # Output schema for updating user profile
 class UserOutput(BaseModel):
@@ -98,6 +118,7 @@ class UserOutput(BaseModel):
     level: Optional[int] = 1
 
     model_config = ConfigDict(from_attributes=True)
+
 
 # Schema for password change
 class PasswordChange(BaseModel):
@@ -110,8 +131,10 @@ class OptionSchema(BaseModel):
     text: str
     id: str
 
+
 class OptionCreate(BaseModel):
     text: str
+
 
 class HotspotBase(BaseModel):
     background_id: int
@@ -128,8 +151,10 @@ class HotspotBase(BaseModel):
     required_puzzles: Optional[int] = None
     escape_message: Optional[str] = None
 
+
 class HotspotCreate(HotspotBase):
     pass
+
 
 class HotspotUpdate(BaseModel):
     x: Optional[float]
@@ -143,6 +168,7 @@ class HotspotUpdate(BaseModel):
     interaction_id: Optional[int]
     required_puzzles: Optional[int] = None
     escape_message: Optional[str] = None
+
 
 class HotspotOut(BaseModel):
     id: int
@@ -162,6 +188,7 @@ class HotspotOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 # Schema for puzzle
 class PuzzleBase(BaseModel):
     type: str
@@ -170,8 +197,10 @@ class PuzzleBase(BaseModel):
     answer: str
     image_path: Optional[str] = None
 
+
 class PuzzleCreate(PuzzleBase):
     room_id: int
+
 
 class PuzzleUpdate(BaseModel):
     type: Optional[str] = None
@@ -179,6 +208,7 @@ class PuzzleUpdate(BaseModel):
     options: Optional[List[OptionCreate]] = None
     answer: Optional[str] = None
     image_path: Optional[str] = None
+
 
 # Output schema for puzzle
 class PuzzleOut(PuzzleBase):
@@ -188,25 +218,30 @@ class PuzzleOut(PuzzleBase):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 # Schema for clue
 class ClueBase(BaseModel):
     clue_text: str
     image_url: Optional[str] = None
     unlock_time: int
 
+
 class ClueCreate(ClueBase):
     room_id: int
+
 
 class ClueUpdate(BaseModel):
     clue_text: Optional[str] = None
     image_url: Optional[str] = None
     unlock_time: Optional[int] = None
 
+
 class ClueOut(ClueBase):
     id: int
     room_id: int
 
-    model_config = ConfigDict(from_attributes=True)            
+    model_config = ConfigDict(from_attributes=True)
+
 
 # Schema for interaction
 class InteractionBase(BaseModel):
@@ -214,13 +249,16 @@ class InteractionBase(BaseModel):
     interaction_text: str
     image_url: Optional[str] = None
 
+
 class InteractionCreate(InteractionBase):
     room_id: int
+
 
 class InteractionUpdate(BaseModel):
     title: Optional[str] = None
     interaction_text: Optional[str] = None
     image_url: Optional[str] = None
+
 
 class InteractionOut(InteractionBase):
     id: int
@@ -228,12 +266,15 @@ class InteractionOut(InteractionBase):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 class PasswordResetRequest(BaseModel):
     email: EmailStr
+
 
 class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str
+
 
 class TemplatePuzzleCreate(BaseModel):
     type: str
@@ -242,15 +283,18 @@ class TemplatePuzzleCreate(BaseModel):
     answer: str
     image_path: Optional[str] = None
 
+
 class TemplateClueCreate(BaseModel):
     clue_text: str
     unlock_time: int
     image_url: Optional[str] = None
-       
+
+
 class TemplateInteractionCreate(BaseModel):
     title: str
     interaction_text: str
-    image_url: Optional[str] = None    
+    image_url: Optional[str] = None
+
 
 class TemplateHotspotCreate(BaseModel):
     x: float
@@ -262,9 +306,10 @@ class TemplateHotspotCreate(BaseModel):
     puzzle: Optional[TemplatePuzzleCreate] = None
     clue: Optional[TemplateClueCreate] = None
     interaction: Optional[TemplateInteractionCreate] = None
-    target_room_id: Optional[int] = None # target_background_id
+    target_room_id: Optional[int] = None  # target_background_id
     escape_message: Optional[str] = None
     required_puzzles: Optional[int] = None
+
 
 class TemplatePuzzleOut(BaseModel):
     id: int
@@ -277,6 +322,7 @@ class TemplatePuzzleOut(BaseModel):
     class Config:
         orm_mode = True
 
+
 class TemplateClueOut(BaseModel):
     id: int
     clue_text: str
@@ -284,7 +330,8 @@ class TemplateClueOut(BaseModel):
     image_url: Optional[str] = None
 
     class Config:
-        orm_mode = True     
+        orm_mode = True
+
 
 class TemplateInteractionOut(BaseModel):
     id: int
@@ -293,7 +340,8 @@ class TemplateInteractionOut(BaseModel):
     image_url: Optional[str] = None
 
     class Config:
-        orm_mode = True        
+        orm_mode = True
+
 
 class TemplateHotspotOut(BaseModel):
     id: int
@@ -306,17 +354,19 @@ class TemplateHotspotOut(BaseModel):
     puzzle: Optional[TemplatePuzzleOut] = None
     clue: Optional[TemplateClueOut] = None
     interaction: Optional[TemplateInteractionOut] = None
-    target_room_id: Optional[int] = None # target_background_id
+    target_room_id: Optional[int] = None  # target_background_id
     escape_message: Optional[str] = None
     required_puzzles: Optional[int] = None
 
     class Config:
-        orm_mode = True    
+        orm_mode = True
+
 
 class TemplateBackgroundCreate(BaseModel):
     image_path: str
     scene_name: str
     hotspots: List[TemplateHotspotCreate]
+
 
 class GameTemplateCreate(BaseModel):
     room_id: int
@@ -327,6 +377,7 @@ class GameTemplateCreate(BaseModel):
     time_limit: int = 0
     backgrounds: List[TemplateBackgroundCreate]
 
+
 class TemplateBackgroundOut(BaseModel):
     id: int
     image_path: str
@@ -334,6 +385,7 @@ class TemplateBackgroundOut(BaseModel):
     hotspots: List[TemplateHotspotOut]
 
     model_config = ConfigDict(from_attributes=True)
+
 
 class GameTemplateOut(BaseModel):
     id: int
@@ -346,6 +398,7 @@ class GameTemplateOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 class StudentRoomInfo(BaseModel):
     room_id: int
     room_name: str
@@ -356,11 +409,13 @@ class StudentRoomInfo(BaseModel):
     is_active: bool
     last_activity: datetime
 
+
 class ShareCodeResponse(BaseModel):
     room_code: str
     message: str
     room_id: int
-    
+
+
 # Schema for room summary
 class RoomSummaryOut(BaseModel):
     room_id: int
@@ -372,6 +427,7 @@ class RoomSummaryOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 # Achievement system schemas
 class AchievementOut(BaseModel):
     id: str
@@ -382,15 +438,18 @@ class AchievementOut(BaseModel):
     rarity: str
     points: int
 
+
 class LevelProgressOut(BaseModel):
     currentLevel: int
     currentXP: int
     nextLevelXP: int
     progressPercentage: float
 
+
 class UserAchievementsOut(BaseModel):
     achievements: List[AchievementOut]
     level_progress: LevelProgressOut
+
 
 class GameResultOut(BaseModel):
     completion_time: int
