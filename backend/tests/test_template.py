@@ -1,34 +1,34 @@
-import pytest
-from fastapi.testclient import TestClient
-import sys
 import os
+import sys
+
+from fastapi.testclient import TestClient
 
 # Ensure the main application is in the path for import
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
-from main import app
 from backend.database.database import Base, engine
+from main import app
 
 Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
 
 client = TestClient(app)
 
+
 def register_and_login_user():
-    res1 = client.post("/api/register", json={
-        "name": "loginuser",
-        "email": "hello@email.com",
-        "password": "12345678"
-    })
-    #print("Register Response:", res1.status_code, res1.json())
+    res1 = client.post(
+        "/api/register",
+        json={"name": "loginuser", "email": "hello@email.com", "password": "12345678"},
+    )
+    # print("Register Response:", res1.status_code, res1.json())
     user_id = res1.json()["user"]["id"]
-    response = client.post("/api/login", json={
-        "email": "hello@email.com",
-        "password": "12345678"
-    })
+    response = client.post(
+        "/api/login", json={"email": "hello@email.com", "password": "12345678"}
+    )
     assert response.status_code == 200
     assert "access_token" in response.json()
     token = response.json()["access_token"]
     return user_id, {"Authorization": f"Bearer {token}"}
+
 
 def test_create_game_template_and_load():
     user_id, headers = register_and_login_user()
@@ -39,7 +39,7 @@ def test_create_game_template_and_load():
         "description": "Math level 6",
         "category": "Math",
         "level": "6",
-        "time_limit": 60
+        "time_limit": 60,
     }
     room_resp = client.post("/api/room", json=room_payload, headers=headers)
     assert room_resp.status_code == 200
@@ -51,30 +51,33 @@ def test_create_game_template_and_load():
             f"/api/room/{room_id}/background",
             headers=headers,
             data={"scene_name": "Math Scene"},
-            files={"file": ("1.png", f, "image/png")}
+            files={"file": ("1.png", f, "image/png")},
         )
     assert bg_resp.status_code == 200
     background_id = bg_resp.json()["background_id"]
     image_path = bg_resp.json()["image_path"]
 
-    response = client.post("/api/hotspots/batch", json=[
-        {
-            "background_id": background_id,
-            "x": 0.1,
-            "y": 0.2,
-            "width": 0.3,
-            "height": 0.4,
-            "target_room_id": room_id
-        }
-    ])
-    
+    client.post(
+        "/api/hotspots/batch",
+        json=[
+            {
+                "background_id": background_id,
+                "x": 0.1,
+                "y": 0.2,
+                "width": 0.3,
+                "height": 0.4,
+                "target_room_id": room_id,
+            }
+        ],
+    )
+
     # 3. Add Puzzle
     puzzle_payload = {
         "room_id": room_id,
         "type": "multiple_choice",
         "question": "What is 3 x 4?",
         "options": [{"text": "7"}, {"text": "12"}, {"text": "9"}],
-        "answer": "12"
+        "answer": "12",
     }
     puzzle_resp = client.post("/api/puzzles", json=puzzle_payload, headers=headers)
     assert puzzle_resp.status_code == 200
@@ -100,28 +103,30 @@ def test_create_game_template_and_load():
                             "question": "What is 3 x 4?",
                             "answer": "12",
                             "type": "multiple_choice",
-                            "options": ["7", "12", "9"]
-                        }
+                            "options": ["7", "12", "9"],
+                        },
                     }
-                ]
+                ],
             }
-        ]
+        ],
     }
-    template_resp = client.post("/api/game-templates", json=template_payload, headers=headers)
+    template_resp = client.post(
+        "/api/game-templates", json=template_payload, headers=headers
+    )
     print("ERROR RESPONSE:", template_resp.status_code, template_resp.json())
     assert template_resp.status_code == 200
     template = template_resp.json()
 
     assert template["name"] == "Math Basics Template"
     template_id = template["id"]
-    
+
     list_resp = client.get("/api/game-templates", headers=headers)
     assert list_resp.status_code == 200
     templates = list_resp.json()
-    
+
     assert isinstance(templates, list)
     assert any(t["name"] == "Math Basics Template" for t in templates)
-    
+
     # 1. Get the created template object from the list
     template = next(t for t in templates if t["name"] == "Math Basics Template")
 
@@ -152,7 +157,7 @@ def test_create_game_template_and_load():
     assert pz["answer"] == "12"
     assert pz["type"] == "multiple_choice"
     assert pz["options"] == ["7", "12", "9"]
-    
+
     load_resp = client.post(f"/api/game-templates/{template_id}/load", headers=headers)
     assert load_resp.status_code == 200
     room = load_resp.json()
@@ -171,8 +176,9 @@ def test_create_game_template_and_load():
     # 8. Check structure and types
     assert isinstance(room["id"], int)
     assert isinstance(room["created_at"], str)
-    assert room["room_code"] is None 
-    
+    assert room["room_code"] is None
+
+
 def test_delete_game_template():
     user_id, headers = register_and_login_user()
 
@@ -182,7 +188,7 @@ def test_delete_game_template():
         "description": "Math level 6",
         "category": "Math",
         "level": "6",
-        "time_limit": 60
+        "time_limit": 60,
     }
     room_resp = client.post("/api/room", json=room_payload, headers=headers)
     assert room_resp.status_code == 200
@@ -194,30 +200,33 @@ def test_delete_game_template():
             f"/api/room/{room_id}/background",
             headers=headers,
             data={"scene_name": "Math Scene"},
-            files={"file": ("1.png", f, "image/png")}
+            files={"file": ("1.png", f, "image/png")},
         )
     assert bg_resp.status_code == 200
     background_id = bg_resp.json()["background_id"]
     image_path = bg_resp.json()["image_path"]
 
-    response = client.post("/api/hotspots/batch", json=[
-        {
-            "background_id": background_id,
-            "x": 0.1,
-            "y": 0.2,
-            "width": 0.3,
-            "height": 0.4,
-            "target_room_id": room_id
-        }
-    ])
-    
+    client.post(
+        "/api/hotspots/batch",
+        json=[
+            {
+                "background_id": background_id,
+                "x": 0.1,
+                "y": 0.2,
+                "width": 0.3,
+                "height": 0.4,
+                "target_room_id": room_id,
+            }
+        ],
+    )
+
     # 3. Add Puzzle
     puzzle_payload = {
         "room_id": room_id,
         "type": "multiple_choice",
         "question": "What is 3 x 4?",
         "options": [{"text": "7"}, {"text": "12"}, {"text": "9"}],
-        "answer": "12"
+        "answer": "12",
     }
     puzzle_resp = client.post("/api/puzzles", json=puzzle_payload, headers=headers)
     assert puzzle_resp.status_code == 200
@@ -243,14 +252,16 @@ def test_delete_game_template():
                             "question": "What is 3 x 4?",
                             "answer": "12",
                             "type": "multiple_choice",
-                            "options": ["7", "12", "9"]
-                        }
+                            "options": ["7", "12", "9"],
+                        },
                     }
-                ]
+                ],
             }
-        ]
+        ],
     }
-    template_resp = client.post("/api/game-templates", json=template_payload, headers=headers)
+    template_resp = client.post(
+        "/api/game-templates", json=template_payload, headers=headers
+    )
     assert template_resp.status_code == 200
     template_id = template_resp.json()["id"]
 
@@ -263,4 +274,3 @@ def test_delete_game_template():
     assert list_resp.status_code == 200
     templates = list_resp.json()
     assert not any(t["id"] == template_id for t in templates)
-      
