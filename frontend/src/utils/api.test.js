@@ -156,6 +156,36 @@ describe('ApiClient', () => {
 
       await expect(apiClient.request('/test')).rejects.toThrow('Network error');
     });
+
+    test('handle error with message', async () => {
+      fetch.mockResolvedValue({
+        ok: false,
+        status: 400,
+        text: () => Promise.resolve(JSON.stringify({ message: 'Bad request' }))
+      });
+    
+      await expect(apiClient.request('/test')).rejects.toThrow('Bad request');
+    });
+    
+    test('handle error with error field', async () => {
+      fetch.mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: () => Promise.resolve(JSON.stringify({ error: 'fail' }))
+      });
+    
+      await expect(apiClient.request('/test')).rejects.toThrow('fail');
+    });
+
+    test('handle error without message', async () => {
+      fetch.mockResolvedValue({
+        ok: false,
+        status: 403,
+        text: () => Promise.resolve(JSON.stringify({}))
+      });
+    
+      await expect(apiClient.request('/test')).rejects.toThrow('Server error: 403');
+    });    
   });
 
   describe('HTTP method shortcuts', () => {
@@ -216,6 +246,18 @@ describe('ApiClient', () => {
         }
       });
     });
+
+    test('patch method calls request with PATCH', async () => {
+      await apiClient.patch('/test/1');
+
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/test/1', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({})
+      });  
+    });
   });
 
   describe('Room API methods', () => {
@@ -268,6 +310,27 @@ describe('ApiClient', () => {
       expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/room/123', expect.objectContaining({
         method: 'DELETE'
       }));
+    });
+
+    test('toggle room status', async () => {
+      await apiClient.toggleRoomStatus('123');
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/room/123/status', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({})
+      });
+    });
+
+    test('Get room summary successfully', async () => {
+      await apiClient.getRoomSummary('123');
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/rooms/123/summary', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
     });
   });
 
@@ -363,6 +426,258 @@ describe('ApiClient', () => {
       expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/rooms/join', {
         method: 'POST',
         body: JSON.stringify({ room_code: 'ABC123' }),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+  });
+
+  describe('Hotspots API methods', () => {
+    beforeEach(() => {
+      fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve('{}')
+      });
+    });
+
+    test('Create puzzle type hotspot successfully', async () => {
+      const puzzleData = {
+        question: 'How many days are there in a week?',
+        answer: '7',
+        type: 'text'
+      }
+
+      await apiClient.createPuzzle(puzzleData);
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/puzzles', {
+        method: 'POST',
+        body: JSON.stringify(puzzleData),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('Create clue type hotspot successfully', async () => {
+      const clueData = {
+        clue_text: 'This is a clue',
+        unlock_time: 2
+      }
+
+      await apiClient.createClue(clueData);
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/clues', {
+        method: 'POST',
+        body: JSON.stringify(clueData),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('Create interaction type hotspot successfully', async () => {
+      const interactionData = {
+        title: 'interaction',
+        interaction_text: 'This is an interaction'
+      }
+
+      await apiClient.createInteraction(interactionData);
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/interactions', {
+        method: 'POST',
+        body: JSON.stringify(interactionData),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('Get puzzle data by hotspot ID', async () => {
+      await apiClient.getPuzzleByHotspot('123');
+
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/hotspots/123/puzzle', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('Create several hotspots successfully', async () => {
+      const hotspotsData = [
+        { x: 10, y: 20, width: 8, height: 8 },
+        { x: 20, y: 30, width: 9, height: 9 }
+      ];
+    
+      await apiClient.createHotspots(hotspotsData);
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/hotspots/batch', {
+        method: 'POST',
+        body: JSON.stringify(hotspotsData),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('Update hotspots successfully', async () => {
+      const hotspotId = 'abc';
+      const hotspotData = { x: 10, y: 20, width: 8, height: 8 };
+    
+      await apiClient.updateHotspot(hotspotId, hotspotData);
+    
+      expect(fetch).toHaveBeenCalledWith(`http://localhost:8000/api/hotspots/${hotspotId}`, {
+        method: 'PUT',
+        body: JSON.stringify(hotspotData),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('Delete hotspot successfully', async () => {
+      const hotspotId = 'abc';
+    
+      await apiClient.deleteHotspot(hotspotId);
+    
+      expect(fetch).toHaveBeenCalledWith(`http://localhost:8000/api/hotspots/${hotspotId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+  });
+
+  describe('Achievement system API methods', () => {
+    beforeEach(() => {
+      fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve('{}')
+      });
+    });
+
+    test('get user Achievements successfully', async () => {
+      await apiClient.getUserAchievements();
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/users/achievements', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('get user game result with userId and participationId', async () => {
+      await apiClient.getGameResult('123', '456');
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/users/123/game-result/456', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('update room progress', async () => {
+      const data = { is_finished: 1 };
+      await apiClient.updateRoomProgress('123', data);
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/room-participation/123/progress', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+    
+    test('get user participation with roomId', async () => {
+      await apiClient.getUserParticipation('123');
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/users/participation/123', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('create anonymous session', async () => {
+      const data = { puzzles_solved: 3 };
+      await apiClient.createAnonymousSession('123', data);
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/rooms/123/anonymous-session', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('get anonymous game results with sessionId', async () => {
+      await apiClient.getAnonymousGameResults('123');
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/anonymous-sessions/123/results', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('update anonymous session progress successfully', async () => {
+      const data = { puzzles_solved: 3 };
+      await apiClient.updateAnonymousSessionProgress('123', data);
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/anonymous-sessions/123/progress', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+
+    test('award achievement test', async () => {
+      await apiClient.awardAchievement('123', '456');
+    
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/users/123/award-achievement/456', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+    });
+  });
+
+  describe('Template system API methods', () => {
+    beforeEach(() => {
+      fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve('{}')
+      });
+    });
+
+    test('saveAsTemplate calls correct endpoint with POST and template data', async () => {
+      const templateData = {
+        name: 'template',
+        description: '123',
+        time_limit: 30,
+        backgrounds: [],
+        hotspots: [],
+        puzzles: [],
+        clues: [],
+        interactions: []
+      };
+
+      await apiClient.saveAsTemplate(templateData);
+
+      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/game-templates', {
+        method: 'POST',
+        body: JSON.stringify(templateData),
         headers: {
           'Content-Type': 'application/json'
         }
