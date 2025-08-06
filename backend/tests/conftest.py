@@ -1,8 +1,11 @@
-import pytest
-import sys
 import os
+import sys
+
+import pytest
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 from backend.database.database import Base, engine
+
 
 @pytest.fixture(autouse=True, scope="function")
 def reset_database():
