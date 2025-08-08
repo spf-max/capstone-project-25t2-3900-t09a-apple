@@ -55,8 +55,6 @@ describe('EducatorSignup', () => {
   });
 
   test('displays validation errors for empty fields', async () => {
-    // Since the button is disabled when fields are empty, we'll test validation
-    // in a different way - by filling valid data then making it invalid
     renderWithAuth(<EducatorSignup />);
     
     // Fill all fields with valid data first
@@ -81,18 +79,14 @@ describe('EducatorSignup', () => {
     
     // Try to submit with invalid data
     const submitButton = screen.getByRole('button', { name: /sign up/i });
-    
-    // Since the button will be disabled, let's test the validation state directly
-    // by checking if the button is disabled and the form shows as invalid
+
     expect(submitButton).toBeDisabled();
     
     // Instead of testing submission validation, test field validation on blur
     fireEvent.blur(screen.getByPlaceholderText('Enter your name'));
     fireEvent.blur(screen.getByPlaceholderText('Enter your email'));
     fireEvent.blur(passwordInputs[0]);
-    
-    // The component might not show errors until form submission is attempted
-    // So let's just verify the button is disabled with empty fields
+
     expect(submitButton).toBeDisabled();
   });
 
@@ -411,5 +405,50 @@ describe('EducatorSignup', () => {
     fireEvent.click(loginLink);
     
     expect(mockOnLoginClick).toHaveBeenCalled();
+  });
+
+  test('clear error message when the field is modified', async () => {
+    const errorResponse = {
+      detail: 'Invalid email format'
+    };
+
+    fetch.mockResolvedValueOnce({
+      ok: false,
+      json: () => Promise.resolve(errorResponse)
+    });
+  
+    renderWithAuth(<EducatorSignup />);
+
+    const nameInput = screen.getByPlaceholderText('Enter your name');
+    const emailInput = screen.getByPlaceholderText('Enter your email');
+    const passwordInputs = screen.getAllByPlaceholderText('••••••••••••');
+    
+    fireEvent.change(nameInput, {
+      target: { value: 'John Doe' }
+    });
+    fireEvent.change(emailInput, {
+      target: { value: 'john' }
+    });
+    fireEvent.change(passwordInputs[0], {
+      target: { value: 'password123' }
+    });
+    fireEvent.change(passwordInputs[1], {
+      target: { value: 'password123' }
+    });
+
+    const submitButton = screen.getByRole('button', { name: /sign up/i });
+    fireEvent.click(submitButton);
+  
+    await waitFor(() => {
+      expect(screen.getByText('Invalid email format')).toBeInTheDocument();
+    });
+
+    fireEvent.change(emailInput, {
+      target: { value: 'new@email.com' }
+    });
+    
+    await waitFor(() => {
+      expect(screen.queryByText('Invalid email format')).not.toBeInTheDocument();
+    });
   });
 });
