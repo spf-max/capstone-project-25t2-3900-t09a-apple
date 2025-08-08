@@ -6,7 +6,7 @@ const ProtectedRoute = ({ children, fallback }) => {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return <LoadingErrorWrapper loading={true} />;
+    return <LoadingErrorWrapper isLoading={true} />;
   }
 
   if (!isAuthenticated) {
