@@ -74,9 +74,6 @@ describe('ClueModal', () => {
     
     // Check that markdown parsing was called
     expect(marked.parse).toHaveBeenCalledWith('This is a **bold** clue with *italic* text.');
-    
-    // The parsed content should be in the DOM - we can't easily test dangerouslySetInnerHTML
-    // but we can verify the component rendered successfully
     expect(screen.getByText('Clue')).toBeInTheDocument();
   });
 
@@ -118,7 +115,6 @@ describe('ClueModal', () => {
     );
     
     expect(screen.getByText('Clue')).toBeInTheDocument();
-    // Note: marked.parse is called on module load, so we test behavior rather than mock calls
   });
 
   test('handles missing clue object', () => {
@@ -144,7 +140,7 @@ describe('ClueModal', () => {
   test('closes modal when overlay is clicked', () => {
     render(<ClueModal {...defaultProps} />);
     
-    // Find the overlay (parent of modal container)
+    // Find the overlay
     const modalTitle = screen.getByText('Clue');
     const modalContainer = modalTitle.closest('div');
     
@@ -163,7 +159,7 @@ describe('ClueModal', () => {
       </div>
     );
     
-    // Click on modal container (not overlay)
+    // Click on modal container
     const modalTitle = screen.getByText('Clue');
     fireEvent.click(modalTitle.closest('div'));
     
@@ -279,8 +275,6 @@ describe('ClueModal', () => {
   });
 
   test('has marked configuration available', () => {
-    // marked.setOptions is called when the module is imported
-    // We test that the marked functionality is available
     expect(typeof marked.parse).toBe('function');
     expect(typeof marked.setOptions).toBe('function');
   });

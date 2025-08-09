@@ -1,24 +1,31 @@
 // import React from 'react'; // Not needed in modern React testing
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 // Mock styled-components and dependencies
 jest.mock('styled-components', () => {
   const React = require('react');
-  const styledFunction = (component) => () => component;
-  styledFunction.div = () => (props) => React.createElement('div', props);
-  styledFunction.button = () => (props) => React.createElement('button', props);
-  styledFunction.h3 = () => (props) => React.createElement('h3', props);
-  styledFunction.p = () => (props) => React.createElement('p', props);
-  styledFunction.img = () => (props) => React.createElement('img', props);
-  styledFunction.span = () => (props) => React.createElement('span', props);
-  styledFunction.input = () => (props) => React.createElement('input', props);
-  
-  return {
-    __esModule: true,
-    default: styledFunction,
-    styled: styledFunction,
-    createGlobalStyle: () => () => null
+
+  const styledComponent = (tag) => (strings, ...exprs) => (props) => {
+    exprs.forEach((ex) => {
+      if (typeof ex === 'function') {
+        try { ex(props); } catch {}
+      }
+    });
+    return React.createElement(tag, props, props.children);
   };
+
+  const styled = (component) => styledComponent(typeof component === 'string' ? component : 'div');
+  styled.div = styledComponent('div');
+  styled.button = styledComponent('button');
+  styled.h3 = styledComponent('h3');
+  styled.p = styledComponent('p');
+  styled.input = styledComponent('input');
+  styled.img = styledComponent('img');
+  styled.span = styledComponent('span');
+
+  const createGlobalStyle = () => () => null;
+
+  return { __esModule: true, default: styled, styled, createGlobalStyle };
 });
 
 jest.mock('simplebar-react', () => (props) => require('react').createElement('div', props));
@@ -407,5 +414,22 @@ describe('TrueOrFalseModal', () => {
     
     const radioButtons = screen.getAllByRole('radio');
     expect(radioButtons).toHaveLength(2);
+  });
+
+  test('handle option selection via radio change', () => {
+    render(<TrueOrFalseModal {...defaultProps} />);
+  
+    const container1 = screen.getByText('True').closest('div');
+    const radio1 = within(container1).getByRole('radio');
+
+    const container2 = screen.getByText('False').closest('div');
+    const radio2 = within(container2).getByRole('radio');
+
+    fireEvent.click(radio1);
+    expect(radio1).toBeChecked();
+  
+    fireEvent.click(radio2);
+    expect(radio2).toBeChecked();
+    expect(radio1).not.toBeChecked();
   });
 });

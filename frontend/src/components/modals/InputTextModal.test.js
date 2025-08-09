@@ -4,21 +4,28 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 // Mock styled-components and dependencies
 jest.mock('styled-components', () => {
   const React = require('react');
-  const styledFunction = (component) => () => component;
-  styledFunction.div = () => (props) => React.createElement('div', props);
-  styledFunction.button = () => (props) => React.createElement('button', props);
-  styledFunction.h3 = () => (props) => React.createElement('h3', props);
-  styledFunction.p = () => (props) => React.createElement('p', props);
-  styledFunction.textarea = () => (props) => React.createElement('textarea', props);
-  styledFunction.img = () => (props) => React.createElement('img', props);
-  styledFunction.span = () => (props) => React.createElement('span', props);
-  
-  return {
-    __esModule: true,
-    default: styledFunction,
-    styled: styledFunction,
-    createGlobalStyle: () => () => null
+
+  const styledComponent = (tag) => (strings, ...exprs) => (props) => {
+    exprs.forEach((ex) => {
+      if (typeof ex === 'function') {
+        try { ex(props); } catch {}
+      }
+    });
+    return React.createElement(tag, props, props.children);
   };
+
+  const styled = (component) => styledComponent(typeof component === 'string' ? component : 'div');
+  styled.div = styledComponent('div');
+  styled.button = styledComponent('button');
+  styled.h3 = styledComponent('h3');
+  styled.p = styledComponent('p');
+  styled.textarea = styledComponent('textarea');
+  styled.img = styledComponent('img');
+  styled.span = styledComponent('span');
+
+  const createGlobalStyle = () => () => null;
+
+  return { __esModule: true, default: styled, styled, createGlobalStyle };
 });
 
 jest.mock('simplebar-react', () => (props) => require('react').createElement('div', props));
@@ -194,5 +201,87 @@ describe('InputTextModal', () => {
     submitButton = screen.getByText('Submit Answer');
     expect(submitButton).toBeDisabled();  // This is correct behavior
     expect(screen.queryByText('Try Again')).not.toBeInTheDocument();
+  });
+
+  test('handle image click)', () => {
+    const puzzle = { question: '1+1=', answer: '2', image: '123.png' };
+    render(<InputTextModal show puzzle={puzzle} attemptCount={0} onHide={jest.fn()} onSubmit={jest.fn()} />);
+  
+    fireEvent.click(screen.getByAltText('puzzle'));
+    expect(screen.getByAltText('Puzzle Full Size')).toBeInTheDocument();
+  });
+
+  test('handle image modal close', () => {
+    const puzzle = { question: '1+1=', answer: '2', image: '123.png' };
+    render(<InputTextModal show puzzle={puzzle} attemptCount={0} onHide={jest.fn()} onSubmit={jest.fn()} />);
+
+    fireEvent.click(screen.getByAltText('puzzle'));
+    expect(screen.getByAltText('Puzzle Full Size')).toBeInTheDocument();
+  
+    const image = screen.getByAltText('Puzzle Full Size');
+
+    const container = image.closest('div');
+    const overlay = container.parentElement;
+    fireEvent.click(overlay);
+
+    expect(screen.queryByAltText('Puzzle Full Size')).not.toBeInTheDocument();
+  });
+
+  test('stop propagation)', () => {
+    const puzzle = { question: '1+1', answer: '2', image: '123.png' };
+    render(<InputTextModal show puzzle={puzzle} attemptCount={0} onHide={jest.fn()} onSubmit={jest.fn()} />);
+  
+    fireEvent.click(screen.getByAltText('puzzle')); 
+    const image = screen.getByAltText('Puzzle Full Size');
+  
+    const container = image.closest('div'); 
+    fireEvent.click(container);
+    expect(screen.getByAltText('Puzzle Full Size')).toBeInTheDocument();
+  });
+
+  test('submit wrong answer', async () => {
+    const puzzle = { question: '1+1', answer: '2', image: undefined };
+    render(<InputTextModal {...defaultProps} puzzle={puzzle} />);
+
+    const submitBtn = screen.getByText('Submit Answer');
+    expect(submitBtn).toHaveAttribute('variant', 'primary');
+    expect(submitBtn).toBeDisabled();
+  
+    const input = screen.getByPlaceholderText('Enter your answer...');
+    fireEvent.change(input, { target: { value: 'wrong' } });
+    expect(submitBtn).not.toBeDisabled();
+  
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Submitted')).toBeDisabled();
+    });
+
+    const tryAgainBtn = screen.getByText('Try Again');
+    expect(tryAgainBtn).toBeInTheDocument();
+    expect(tryAgainBtn).toHaveAttribute('variant', 'warning');
+  });
+
+  test('answer is only spaces', () => {
+    render(<InputTextModal {...defaultProps} />);
+    
+    const input = screen.getByPlaceholderText('Enter your answer...');
+    fireEvent.change(input, { target: { value: '   ' } });
+    const submitButton = screen.getByText('Submit Answer');
+
+    expect(submitButton).not.toBeDisabled();
+  
+    fireEvent.click(submitButton);
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('onSubmit is undefined', () => {
+    render(<InputTextModal {...defaultProps} onSubmit={undefined} />);
+  
+    fireEvent.change(screen.getByPlaceholderText('Enter your answer...'), {
+      target: { value: '123' }
+    });
+  
+    fireEvent.click(screen.getByText('Submit Answer'));
   });
 });

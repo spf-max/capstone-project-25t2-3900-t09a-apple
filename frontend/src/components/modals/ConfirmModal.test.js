@@ -90,4 +90,20 @@ describe('ConfirmModal', () => {
     expect(screen.getByText('Cancel')).toBeInTheDocument();
     expect(screen.getByText('Delete')).toBeInTheDocument();
   });
+
+  test('truncates long itemName when length > 60', () => {
+    const longTitle = 'x'.repeat(65);
+    render(<ConfirmModal {...defaultProps} itemName={longTitle} />);
+  
+    const strong = screen.getByTitle(longTitle);
+    expect(strong.textContent).toBe(`"${longTitle.substring(0, 60)}..."`);
+  });
+  
+  test('returns title as is when 40 < length <= 60', () => {
+    const title = 'y'.repeat(50);
+    render(<ConfirmModal {...defaultProps} itemName={title} />);
+  
+    const strong = screen.getByTitle(title);
+    expect(strong.textContent).toBe(`"${title}"`);
+  });  
 });

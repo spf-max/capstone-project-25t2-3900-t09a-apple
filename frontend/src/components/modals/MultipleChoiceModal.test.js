@@ -1,24 +1,31 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 // Mock styled-components and dependencies
 jest.mock('styled-components', () => {
   const React = require('react');
-  const styledFunction = (component) => () => component;
-  styledFunction.div = () => (props) => React.createElement('div', props);
-  styledFunction.button = () => (props) => React.createElement('button', props);
-  styledFunction.h3 = () => (props) => React.createElement('h3', props);
-  styledFunction.p = () => (props) => React.createElement('p', props);
-  styledFunction.img = () => (props) => React.createElement('img', props);
-  styledFunction.span = () => (props) => React.createElement('span', props);
-  styledFunction.input = () => (props) => React.createElement('input', props);
-  
-  return {
-    __esModule: true,
-    default: styledFunction,
-    styled: styledFunction,
-    createGlobalStyle: () => () => null
+
+  const styledComponent = (tag) => (strings, ...exprs) => (props) => {
+    exprs.forEach((ex) => {
+      if (typeof ex === 'function') {
+        try { ex(props); } catch {}
+      }
+    });
+    return React.createElement(tag, props, props.children);
   };
+
+  const styled = (component) => styledComponent(typeof component === 'string' ? component : 'div');
+  styled.div = styledComponent('div');
+  styled.button = styledComponent('button');
+  styled.h3 = styledComponent('h3');
+  styled.p = styledComponent('p');
+  styled.input = styledComponent('input');
+  styled.img = styledComponent('img');
+  styled.span = styledComponent('span');
+
+  const createGlobalStyle = () => () => null;
+
+  return { __esModule: true, default: styled, styled, createGlobalStyle };
 });
 
 jest.mock('simplebar-react', () => (props) => require('react').createElement('div', props));
@@ -92,10 +99,10 @@ describe('MultipleChoiceModal', () => {
     
     // Check radio button is selected
     const radioButtons = screen.getAllByRole('radio');
-    const parisRadio = radioButtons.find(radio => 
+    const radio1 = radioButtons.find(radio => 
       radio.closest('div').textContent.includes('Paris')
     );
-    expect(parisRadio).toBeChecked();
+    expect(radio1).toBeChecked();
   });
 
   test('submits correct answer', async () => {
@@ -375,14 +382,58 @@ describe('MultipleChoiceModal', () => {
     
     // Paris should still be selected
     const radioButtons = screen.getAllByRole('radio');
-    const parisRadio = radioButtons.find(radio => 
+    const radio1 = radioButtons.find(radio => 
       radio.closest('div').textContent.includes('Paris')
     );
     const londonRadio = radioButtons.find(radio => 
       radio.closest('div').textContent.includes('London')
     );
     
-    expect(parisRadio).toBeChecked();
+    expect(radio1).toBeChecked();
     expect(londonRadio).not.toBeChecked();
+  });
+
+  test('handle options is null', () => {
+    const puzzle = {
+      question: '1+1',
+      answer: '2',
+      options: null
+    };
+  
+    render(<MultipleChoiceModal {...defaultProps} puzzle={puzzle} />);
+  
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByText('Submit Answer')).toBeDisabled();
+  });
+
+  test('handle object option without expected structure', () => {
+    const puzzle = {
+      ...defaultPuzzle,
+      options: [
+        { id: 123 },
+      ],
+      answer: '123'
+    };
+  
+    render(<MultipleChoiceModal {...defaultProps} puzzle={puzzle} />);
+  
+    expect(screen.getByText('123')).toBeInTheDocument();
+  });
+
+  test('handle option selection via radio change', () => {
+    render(<MultipleChoiceModal {...defaultProps} />);
+  
+    const container1 = screen.getByText('Paris').closest('div');
+    const radio1 = within(container1).getByRole('radio');
+
+    const container2 = screen.getByText('London').closest('div');
+    const radio2 = within(container2).getByRole('radio');
+
+    fireEvent.click(radio1);
+    expect(radio1).toBeChecked();
+  
+    fireEvent.click(radio2);
+    expect(radio2).toBeChecked();
+    expect(radio1).not.toBeChecked();
   });
 });
