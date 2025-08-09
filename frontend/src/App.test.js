@@ -91,7 +91,9 @@ jest.mock('./components/common/ProtectedRoute', () => {
   return function MockProtectedRoute({ children, fallback }) {
     const { useAuth } = require('./contexts/AuthContext');
     const { isAuthenticated } = useAuth();
-    return isAuthenticated ? children : fallback;
+    return isAuthenticated
+      ? <div data-testid="protected-children">{children}</div>
+      : <div data-testid="protected-fallback">{fallback}</div>;
   };
 });
 
@@ -224,9 +226,13 @@ describe('App', () => {
 
     // Click signup button
     screen.getByTestId('signup-click-btn').click();
-    
     await waitFor(() => {
       expect(screen.getByTestId('signup-page')).toBeInTheDocument();
+    });
+
+    screen.getByTestId('login-click-btn').click();
+    await waitFor(() => {
+      expect(screen.getByTestId('login-page')).toBeInTheDocument();
     });
   });
 
@@ -261,6 +267,22 @@ describe('App', () => {
     // Go back to login
     screen.getByTestId('back-to-login-btn').click();
     
+    await waitFor(() => {
+      expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    });
+  });
+
+  test('handles navigation back from reset password to login', async () => {
+    mockLocation.search = '?token=reset-token-123';
+  
+    render(<App />);
+  
+    await waitFor(() => {
+      expect(screen.getByTestId('reset-password-page')).toBeInTheDocument();
+    });
+
+    screen.getByTestId('back-to-login-btn').click();
+
     await waitFor(() => {
       expect(screen.getByTestId('login-page')).toBeInTheDocument();
     });
@@ -341,5 +363,41 @@ describe('App', () => {
     expect(() => {
       render(<App />);
     }).not.toThrow();
+  });
+
+  test('navigates to signup from dashboard when unauthenticated', async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    });
+  
+    screen.getByTestId('login-success-btn').click();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('protected-fallback')).toBeInTheDocument();
+      expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    });
+
+    screen.getByTestId('signup-click-btn').click();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('signup-page')).toBeInTheDocument();
+    });
+  });
+
+  test('navigates to signup from game editor when unauthenticated', async () => {
+    mockLocation.pathname = '/game-editor';
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    });
+
+    screen.getByTestId('signup-click-btn').click();
+    await waitFor(() => {
+      expect(screen.getByTestId('signup-page')).toBeInTheDocument();
+    });
   });
 });
