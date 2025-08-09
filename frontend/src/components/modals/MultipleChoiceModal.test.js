@@ -99,10 +99,10 @@ describe('MultipleChoiceModal', () => {
     
     // Check radio button is selected
     const radioButtons = screen.getAllByRole('radio');
-    const radio1 = radioButtons.find(radio => 
+    const parisRadio = radioButtons.find(radio => 
       radio.closest('div').textContent.includes('Paris')
     );
-    expect(radio1).toBeChecked();
+    expect(parisRadio).toBeChecked();
   });
 
   test('submits correct answer', async () => {
@@ -382,14 +382,14 @@ describe('MultipleChoiceModal', () => {
     
     // Paris should still be selected
     const radioButtons = screen.getAllByRole('radio');
-    const radio1 = radioButtons.find(radio => 
+    const parisRadio = radioButtons.find(radio => 
       radio.closest('div').textContent.includes('Paris')
     );
     const londonRadio = radioButtons.find(radio => 
       radio.closest('div').textContent.includes('London')
     );
     
-    expect(radio1).toBeChecked();
+    expect(parisRadio).toBeChecked();
     expect(londonRadio).not.toBeChecked();
   });
 

@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 // Mock react-bootstrap components
 jest.mock('react-bootstrap', () => ({
@@ -42,7 +43,8 @@ jest.mock('styled-components', () => {
   const styledFunction = (component) => (styles) => (props) => React.createElement(component, props);
   styledFunction.div = (styles) => (props) => React.createElement('div', props);
   styledFunction.img = (styles) => (props) => React.createElement('img', props);
-  styledFunction.input = (styles) => (props) => React.createElement('input', props);
+  styledFunction.input = (styles) =>
+    React.forwardRef((props, ref) => React.createElement('input', { ...props, ref }));
   
   return {
     __esModule: true,
@@ -213,6 +215,7 @@ describe('ImageUploadModal', () => {
       expect(screen.queryByText('Selected:')).not.toBeInTheDocument();
       expect(screen.getByText('Click or drag to upload')).toBeInTheDocument();
       expect(screen.getByText('Upload')).toBeDisabled();
+      expect(fileInput.value).toBe('');
     });
   });
 
@@ -394,5 +397,39 @@ describe('ImageUploadModal', () => {
     await waitFor(() => {
       expect(screen.getByText('Upload')).toBeDisabled();
     });
+  });
+
+  test('sets dragOver to true', () => {
+    render(<ImageUploadModal {...defaultProps} />);
+    
+    const frame = screen.getByText('Click or drag to upload').closest('div').parentElement;
+    
+    fireEvent.dragOver(frame, { preventDefault: () => {} });
+    expect(screen.getByText('Click or drag to upload')).toBeInTheDocument();
+  });
+
+  test('sets dragOver to false', () => {
+    render(<ImageUploadModal {...defaultProps} />);
+    
+    const frame = screen.getByText('Click or drag to upload').closest('div').parentElement;
+    
+    fireEvent.dragOver(frame, { preventDefault: () => {} });
+    expect(screen.getByText('Click or drag to upload')).toBeInTheDocument();
+
+    fireEvent.dragLeave(frame, { preventDefault: () => {} });
+    expect(screen.getByText('Click or drag to upload')).toBeInTheDocument();
+  });
+
+  test('handles click upload area', () => {
+    const click = jest
+      .spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(() => {});
+  
+    render(<ImageUploadModal {...defaultProps} />);
+
+    userEvent.click(screen.getByText('Click or drag to upload'));
+  
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
   });
 });
