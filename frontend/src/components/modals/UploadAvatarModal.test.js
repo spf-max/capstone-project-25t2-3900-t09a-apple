@@ -348,17 +348,18 @@ describe('ImageUploadModal', () => {
     expect(screen.getByText('Click or drag to upload')).toBeInTheDocument();
   });
 
-  test('handles click upload area', () => {
-    const click = jest
-      .spyOn(HTMLInputElement.prototype, 'click')
-      .mockImplementation(() => {});
-  
+  test('handles click upload area', async () => {
+    const user = userEvent.setup();
     render(<AvatarUploadModal {...defaultProps} />);
+    
+    const file = new File(['hello'], 'hello.png', { type: 'image/png' });
+    const fileInput = document.querySelector('input[type="file"]');
+    await user.upload(fileInput, file);
 
-    userEvent.click(screen.getByText('Click or drag to upload'));
-  
-    expect(click).toHaveBeenCalledTimes(1);
-    click.mockRestore();
+    const successMessage = await screen.findByText(/hello.png/i);
+    expect(successMessage).toBeInTheDocument();
+   
+    expect(screen.queryByText('Click or drag to upload')).not.toBeInTheDocument();
   });
 
   test('clears image and resets file input', async () => {
