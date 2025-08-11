@@ -141,6 +141,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  margin-top: 35px;
 }
 
 .login-button.active {

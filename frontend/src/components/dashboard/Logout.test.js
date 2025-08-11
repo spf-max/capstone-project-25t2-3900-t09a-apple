@@ -64,9 +64,9 @@ describe('Logout tests', () => {
     const logoutButton = screen.getByText(/logout/i);
     fireEvent.click(logoutButton);
 
-    // Verify the order of operations
+    // Verify that all expected localStorage items are cleared
     const removeItemCalls = mockLocalStorage.removeItem.mock.calls;
-    expect(removeItemCalls).toEqual([['token'], ['userEmail']]);
+    expect(removeItemCalls).toEqual([['token'], ['userEmail'], ['userName']]);
 
     // Verify reload happens after clearing data
     expect(window.location.reload).toHaveBeenCalledTimes(1);
