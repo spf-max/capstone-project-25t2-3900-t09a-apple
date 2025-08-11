@@ -26,7 +26,7 @@ describe('PersonalResults', () => {
   const mockGameData = {
     room_name: 'Test Escape Room',
     level: 'Hard',
-    category: 'Mystery'
+    category: 'Chemistry'
   };
 
   const mockCurrentGameData = {
@@ -323,7 +323,7 @@ describe('PersonalResults', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Hard')).toBeInTheDocument();
-      expect(screen.getByText('Mystery')).toBeInTheDocument();
+      expect(screen.getByText('Chemistry')).toBeInTheDocument();
     });
   });
 
@@ -469,5 +469,251 @@ describe('PersonalResults', () => {
       const elementsWithFifteen = screen.getAllByText(/15/);
       expect(elementsWithFifteen.length).toBeGreaterThan(0);
     }, { timeout: 1000 });
+  });
+
+  test('update score and add Speed Runner badge successfully', async () => {
+    const mockAchievements = {
+      achievements: [
+        { title: 'Master Solver', icon: 'Award', earned: true },
+        { title: 'Time Master', icon: 'Clock', earned: false }
+      ]
+    };
+    const mockGameResult = {
+      completion_time: 290,
+      puzzles_solved: 9,
+      total_puzzles: 10,
+      attempts: 11,
+      score: 1234,
+      success_rate: 88,
+      achievements_earned: []
+    };
+    mockApi.getUserAchievements.mockResolvedValue(mockAchievements);
+    mockApi.getGameResult.mockResolvedValue(mockGameResult);
+
+    render(
+      <PersonalResults
+        gameData={{ room_name: 'Room A', level: 'Medium', category: 'Chemistry' }}
+        playerName="player"
+        onClose={jest.fn()}
+        userId={1}
+        participationId={99}
+        isAnonymous={false}
+        currentGameData={{
+          completionTime: 900, puzzlesSolved: 8, totalPuzzles: 10,
+          totalAttempts: 12, successRate: 80
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Master Solver')).toBeInTheDocument();
+      expect(screen.getByText('Speed Runner')).toBeInTheDocument();
+      expect(screen.getByText(/1234\s*XP/)).toBeInTheDocument();
+    });
+    expect(mockApi.getUserAchievements).toHaveBeenCalledTimes(1);
+    expect(mockApi.getGameResult).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders results', async () => {
+    mockApi.getAnonymousGameResults.mockResolvedValue({
+      completion_time: 250,
+      puzzles_solved: 9,
+      total_puzzles: 10,
+      total_attempts: 7,
+      score: 1800,
+      success_rate: 92,
+      achievements_earned: []
+    });
+
+    render(
+      <PersonalResults
+        gameData={{ room_name: 'Room 2', level: 'Easy', category: 'Stat' }}
+        playerName="Anon"
+        onClose={jest.fn()}
+        sessionId="sess-1"
+        isAnonymous
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Anon')).toBeInTheDocument();
+      expect(screen.getByText('Room 2')).toBeInTheDocument();
+      expect(screen.getByText('9/10')).toBeInTheDocument();
+      expect(screen.getByText('92%')).toBeInTheDocument();
+      expect(screen.getByText('Speed Runner')).toBeInTheDocument();
+    });
+  });
+
+  test('show error state and close personal results', async () => {
+    mockApi.getAnonymousGameResults.mockRejectedValue(new Error('fail'));
+    const onClose = jest.fn();
+
+    render(
+      <PersonalResults
+        gameData={{ room_name: 'Room 2', level: 'Easy', category: 'Stat' }}
+        playerName="Anon"
+        onClose={onClose}
+        sessionId="sess-err"
+        isAnonymous
+      />
+    );
+
+    const errorTitle = await screen.findByText(/Error Loading Results/i);
+    expect(errorTitle).toBeInTheDocument();
+
+    const btn = screen.getByRole('button', { name: /Close/i });
+    fireEvent.click(btn);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test('unknown achievement icon and switch to Trophy', async () => {
+    mockApi.getGameResult.mockResolvedValue({
+      completion_time: 700,
+      puzzles_solved: 6,
+      total_puzzles: 10,
+      attempts: 9,
+      score: 1500,
+      success_rate: 75,
+      achievements_earned: [
+        { title: 'Weird Badge', icon: 'NotExists', earned: true }
+      ]
+    });
+
+    render(
+      <PersonalResults
+        gameData={{ room_name: 'Room B', level: 'Medium', category: 'Chemistry' }}
+        playerName="Icon Test"
+        onClose={jest.fn()}
+        userId={1}
+        participationId={2}
+        isAnonymous={false}
+      />
+    );
+
+    const item = await screen.findByText('Weird Badge');
+    const container = item.closest('.achievement-item');
+    expect(container.querySelector('[data-testid="trophy-icon"]')).toBeInTheDocument();
+  });
+
+  test('test score color', async () => {
+    const cases = [
+      { score: 2600, color: '#10b981' },
+      { score: 2200, color: '#f59e0b' },
+      { score: 1700, color: '#f97316' },
+      { score: 1200, color: '#6b7280' }
+    ];
+
+    for (const c of cases) {
+      jest.clearAllMocks();
+      mockApi.getGameResult.mockResolvedValue({
+        completion_time: 600,
+        puzzles_solved: 5,
+        total_puzzles: 10,
+        attempts: 8,
+        score: c.score,
+        success_rate: 80,
+        achievements_earned: []
+      });
+
+      render(
+        <PersonalResults
+          gameData={{ room_name: 'Room C', level: 'Medium', category: 'Chemistry' }}
+          playerName={`Color ${c.score}`}
+          onClose={jest.fn()}
+          userId={1}
+          participationId={3}
+          isAnonymous={false}
+        />
+      );
+
+      const xpScore = await screen.findByText(new RegExp(`${c.score}\\s*XP`));
+      expect(xpScore).toHaveStyle(`color: ${c.color}`);
+    }
+  });
+
+  test('test rate color thresholds', async () => {
+    const cases = [
+      { rate: 95, color: '#10b981' },
+      { rate: 85, color: '#f59e0b' },
+      { rate: 75, color: '#f97316' },
+      { rate: 60, color: '#ef4444' }
+    ];
+
+    for (const c of cases) {
+      jest.clearAllMocks();
+      mockApi.getGameResult.mockResolvedValue({
+        completion_time: 600,
+        puzzles_solved: 5,
+        total_puzzles: 10,
+        attempts: 8,
+        score: 2000,
+        success_rate: c.rate,
+        achievements_earned: []
+      });
+
+      render(
+        <PersonalResults
+          gameData={{ room_name: 'Room D', level: 'Medium', category: 'Chemistry' }}
+          playerName={`Rate ${c.rate}`}
+          onClose={jest.fn()}
+          userId={1}
+          participationId={4}
+          isAnonymous={false}
+        />
+      );
+
+      const rateNode = await screen.findByText(new RegExp(`^${c.rate}%$`));
+      expect(rateNode).toHaveStyle(`color: ${c.color}`);
+    }
+  });
+
+  test('formatTime precise data', async () => {
+    render(
+      <PersonalResults
+        gameData={{ room_name: 'fake', level: 'Medium', category: 'Chemistry' }}
+        playerName="fake"
+        onClose={jest.fn()}
+        userId={1}
+        participationId={5}
+        isAnonymous={false}
+        currentGameData={{
+          completionTime: 120,
+          puzzlesSolved: 3,
+          totalPuzzles: 10,
+          totalAttempts: 4,
+          successRate: 70
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('2m 0s')).toBeInTheDocument();
+    });
+  });
+
+  test('close modal by button', async () => {
+    render(
+      <PersonalResults
+        gameData={{ room_name: '123', level: 'Hard', category: 'Chemistry' }}
+        playerName="player123"
+        onClose={mockOnClose}
+        userId={1}
+        participationId={123}
+        isAnonymous={false}
+        currentGameData={{
+          completionTime: 900,
+          puzzlesSolved: 8,
+          totalPuzzles: 10,
+          totalAttempts: 12,
+          successRate: 80
+        }}
+      />
+    );
+
+    await waitFor(() => screen.getByText('player123'));
+    const headerClose = document.querySelector('.results-header .close-button');
+    expect(headerClose).toBeTruthy();
+    fireEvent.click(headerClose);
+    expect(mockOnClose).toHaveBeenCalled();
   });
 });
