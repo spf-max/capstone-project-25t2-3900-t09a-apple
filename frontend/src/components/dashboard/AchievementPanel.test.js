@@ -372,4 +372,34 @@ describe('AchievementPanel', () => {
       expect(screen.getByText('Achievements')).toBeInTheDocument();
     });
   });
+
+  test('display different badges', async () => {
+    const badgesData = {
+      achievements: [
+        { id: 1, title: 'uncommon', description: '123', rarity: 'uncommon', icon: 'Star', earned: true },
+        { id: 2, title: 'epic', description: '321', rarity: 'epic', icon: 'Target', earned: true },
+        { id: 3, title: 'legendary', description: '132', rarity: 'legendary', icon: 'Award', earned: true },
+      ],
+      level_progress: { currentLevel: 1, currentXP: 0, nextLevelXP: 1000, progressPercentage: 0 }
+    };
+
+    api.getUserAchievements.mockResolvedValue(badgesData);
+
+    render(<AchievementPanel user={mockUser} />);
+
+    const uncommonBadge = await screen.findByText('uncommon');
+    const uncommonText = screen.getByText('Uncommon');
+    expect(uncommonText).toHaveStyle('color: #16a34a');
+    expect(uncommonBadge.closest('.achievement-card')).toHaveStyle('background: #dcfce7');
+
+    const epicBadge = screen.getByText('epic');
+    const epicText = screen.getByText('Epic');
+    expect(epicText).toHaveStyle('color: #a855f7');
+    expect(epicBadge.closest('.achievement-card')).toHaveStyle('background: #f3e8ff');
+
+    const legendaryBadge = screen.getByText('legendary');
+    const legendaryText = screen.getByText('Legendary');
+    expect(legendaryText).toHaveStyle('color: #eab308');
+    expect(legendaryBadge.closest('.achievement-card')).toHaveStyle('background: #fef3c7');
+  });
 });

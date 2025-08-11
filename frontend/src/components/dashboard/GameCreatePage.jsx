@@ -224,15 +224,6 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
   });
 
   const [showTemplateModal, setShowTemplateModal] = useState(false);
-  
-  useEffect(() => {
-    if (selectedTemplate && selectedTemplate.preset) {
-      setFormData(prev => ({
-        ...prev,
-        ...selectedTemplate.preset
-      }));
-    }
-  }, [selectedTemplate]);
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({
@@ -255,8 +246,7 @@ const CreateGame = ({ onBack, onSave, selectedTemplate = null }) => {
       category: formData.category,
       level: formData.level,
       time_limit: parseInt(formData.time_limit),
-      expected_participants: parseInt(formData.expected_participants),
-      template: selectedTemplate ? selectedTemplate.id : 'custom'
+      expected_participants: parseInt(formData.expected_participants)
     };
     onSave && onSave(gameData);
   };
