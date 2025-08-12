@@ -32,7 +32,7 @@ const GameTimer = ({
   }, 1000);
 
   return () => clearInterval(timerRef.current);
-}, []);
+}, [isPaused, onTimeUp]);
 
 
   useEffect(() => {
