@@ -234,7 +234,7 @@ export default function EditGamePage({ room, onBack, onSave }) {
         time_limit: parseInt(time_limit, 10),
         category: category,
         level: level,
-        is_active: room.is_active
+        is_active: true
       });
       onSave({
         id: updated.id.toString(),

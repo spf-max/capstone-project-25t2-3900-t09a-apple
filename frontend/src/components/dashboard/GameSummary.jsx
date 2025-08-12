@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   BarChart3, 
   Users, 
@@ -17,13 +17,7 @@ const GameSummary = ({ room, onBack }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    if (room?.id) {
-      loadSummary();
-    }
-  }, [room?.id]);
-
-  const loadSummary = async () => {
+  const loadSummary = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     
@@ -35,7 +29,13 @@ const GameSummary = ({ room, onBack }) => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [room?.id]);
+
+  useEffect(() => {
+    if (room?.id) {
+      loadSummary();
+    }
+  }, [room?.id, loadSummary]);
 
   const formatTime = (seconds) => {
     if (!seconds) return 'N/A';
