@@ -15,7 +15,6 @@ const Game = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Check URL parameters on component mount
   useEffect(() => {
     // Wait for auth to finish loading before proceeding
     if (authLoading) {

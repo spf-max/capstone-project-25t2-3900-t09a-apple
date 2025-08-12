@@ -40,7 +40,6 @@ const Dashboard = ({ setCurrentView }) => {
   const { logout, user, avatarUrl, avatarSeed, refreshUserProfile } = useAuth();
 
 
-  // Utility function to truncate long game titles for display
   const truncateTitle = (title, maxLength = 30) => {
     return title.length > maxLength
       ? title.substring(0, maxLength) + '...'
@@ -92,7 +91,6 @@ const Dashboard = ({ setCurrentView }) => {
         data = await api.get('/rooms/active');
       }
 
-      // Transform API data to match component state structure
       setRooms(data.map(r => ({
         id: r.id.toString(),
         title: r.name,

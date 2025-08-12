@@ -82,14 +82,13 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         setLoading(false);
       }, 1000);
     }
-  }, [userId, participationId, sessionId, isAnonymous]); // 移除可能频繁变化的对象引用
+  }, [userId, participationId, sessionId, isAnonymous]);
 
   const fetchGameResults = async () => {
     try {
       setLoading(true);
       const data = await api.getGameResult(userId, participationId);
       
-      // Map achievements to include icon components
       const mappedAchievements = data.achievements_earned.map(achievement => ({
         name: achievement.title,
         icon: getIconComponent(achievement.icon),
@@ -189,7 +188,6 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
       setLoading(true);
       const data = await api.getAnonymousGameResults(sessionId);
       
-      // Map achievements to include icon components
       const mappedAchievements = data.achievements_earned.map(achievement => ({
         name: achievement.title,
         icon: getIconComponent(achievement.icon),

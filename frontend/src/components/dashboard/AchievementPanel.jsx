@@ -30,7 +30,6 @@ const AchievementPanel = ({ user }) => {
     }
   }, [user]);
 
-  // Add effect to refresh data when component becomes visible
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (!document.hidden && user) {
@@ -48,7 +47,6 @@ const AchievementPanel = ({ user }) => {
       setLoading(true);
       const data = await api.getUserAchievements();
       
-      // Map achievements to include icon components
       const mappedAchievements = data.achievements.map(achievement => ({
         ...achievement,
         icon: getIconComponent(achievement.icon)
