@@ -147,15 +147,13 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick })
             
             <p className="login-footer">
               Don't have an account?{' '}
-              <a 
-                href="#" 
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  onSignupClick?.();
-                }}
+              <button
+                type="button"
+                onClick={onSignupClick}
+                className="login-link-button"
               >
                 Sign up
-              </a>
+              </button>
             </p>
           </div>
         </div>
