@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import EasyMDE from 'easymde';
 import { marked } from 'marked';
 import 'easymde/dist/easymde.min.css';
@@ -15,6 +15,12 @@ const TextEditor = ({
   const textareaRef = useRef(null);
   const editorRef = useRef(null);
   const [isReady, setIsReady] = useState(false);
+
+  const handleChange = useCallback((content) => {
+    if (onChange) {
+      onChange(content);
+    }
+  }, [onChange]);
 
   useEffect(() => {
     marked.setOptions({
@@ -99,9 +105,7 @@ const TextEditor = ({
 
       editorRef.current.codemirror.on('change', () => {
         const content = editorRef.current.value();
-        if (onChange) {
-          onChange(content);
-        }
+        handleChange(content);
       });
 
       setIsReady(true);
@@ -113,7 +117,7 @@ const TextEditor = ({
         editorRef.current = null;
       }
     };
-  }, []);
+  }, [height, handleChange, placeholder, toolbar, value]);
 
   useEffect(() => {
     if (editorRef.current && isReady && value !== editorRef.current.value()) {
