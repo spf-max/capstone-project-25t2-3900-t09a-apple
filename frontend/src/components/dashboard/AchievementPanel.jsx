@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   Trophy, 
   Star, 
@@ -11,10 +11,8 @@ import {
 } from 'lucide-react';
 import './AchievementPanel.css';
 import api from '../../utils/api';
-import { useAuth } from '../../contexts/AuthContext';
 
 const AchievementPanel = ({ user }) => {
-  const { refreshUserProfile } = useAuth();
   const [achievements, setAchievements] = useState([]);
   const [levelProgress, setLevelProgress] = useState({
     currentLevel: 1,
@@ -24,25 +22,7 @@ const AchievementPanel = ({ user }) => {
   });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (user) {
-      fetchUserAchievements();
-    }
-  }, [user]);
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (!document.hidden && user) {
-        // Refresh both user profile and achievements when page becomes visible
-        fetchUserAchievements();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [user]);
-
-  const fetchUserAchievements = async () => {
+  const fetchUserAchievements = useCallback(async () => {
     try {
       setLoading(true);
       const data = await api.getUserAchievements();
@@ -67,8 +47,25 @@ const AchievementPanel = ({ user }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
+  useEffect(() => {
+    if (user) {
+      fetchUserAchievements();
+    }
+  }, [user, fetchUserAchievements]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden && user) {
+        // Refresh both user profile and achievements when page becomes visible
+        fetchUserAchievements();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [user, fetchUserAchievements]);
 
   const getIconComponent = (iconName) => {
     const iconMap = {

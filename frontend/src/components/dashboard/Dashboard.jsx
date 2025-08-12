@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Home,
@@ -78,7 +78,7 @@ const Dashboard = ({ setCurrentView }) => {
   const [pinRoom, setPinRoom] = useState(null);
   const [isGeneratingPin, setIsGeneratingPin] = useState(false);
   // Fetch all rooms/games from the API
-  const loadRooms = async () => {
+  const loadRooms = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
@@ -107,12 +107,12 @@ const Dashboard = ({ setCurrentView }) => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [activeView]);
 
   // Load rooms on component mount
   useEffect(() => {
     loadRooms();
-  }, [activeView]);
+  }, [activeView, loadRooms]);
 
   // Add effect to refresh user data when window gets focus (user returns from game)
   useEffect(() => {
@@ -164,11 +164,6 @@ const Dashboard = ({ setCurrentView }) => {
     window.location.reload();
   };
 
-  // Handle template selection for creating new games
-  const handleTemplateSelect = (template) => {
-    setSelectedTemplate(template);
-    setActiveView('create-form');
-  };
 
   // Handle new game creation - open hotspot configuration in new tab
   const handleCreateGame = (gameData) => {
@@ -241,10 +236,6 @@ const Dashboard = ({ setCurrentView }) => {
   };
 
 
-  const handleBackToTemplates = () => {
-    setSelectedTemplate(null);
-    setActiveView('create');
-  };
 
   const handleBackToGames = () => {
     setSelectedTemplate(null);
