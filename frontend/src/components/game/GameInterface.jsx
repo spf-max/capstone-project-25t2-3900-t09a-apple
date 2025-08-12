@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { LogOut, X, Eye, Lightbulb, ArrowLeft, ArrowRight, Volume2, VolumeX, RotateCcw, Settings, Maximize } from 'lucide-react';
+import { LogOut, X, Eye, Lightbulb, Maximize } from 'lucide-react';
 import HotspotSystem from './HotspotSystem';
-import NavigationTransition, { SceneTransition, LoadingTransition } from './NavigationTransition';
-import VisualFeedback, { ParticleEffect, RippleEffect, FloatingText, HoverGlow } from './VisualFeedback';
+import { LoadingTransition } from './NavigationTransition';
+import VisualFeedback, { HoverGlow } from './VisualFeedback';
 import GameTimer from './GameTimer';
 import TimerWarning from './TimerWarning';
 import './GameInterface.css';
@@ -13,7 +13,6 @@ import ClueModal from '../modals/ClueModal';
 import InteractionModal from '../modals/InteractionModal';
 import PersonalResults from './PersonalResults';
 
-import clueImage from '../../assets/clue-background/clueBackground2.png'
 import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -26,7 +25,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [currentScene, setCurrentScene] = useState(0); // Changed to use index for preview data
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [inventory, setInventory] = useState([]);
   const [discoveredClues, setDiscoveredClues] = useState([]);
   const [gameProgress, setGameProgress] = useState(0);
   const [solvedPuzzles, setSolvedPuzzles] = useState([]);
@@ -45,7 +43,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [showClueModal, setShowClueModal] = useState(false);
   const [clueContent, setClueContent] = useState({ content: "", image: null });
   const [elapsedTime, setElapsedTime] = useState(0);
-  const [clueUnlockTime, setClueUnlockTime] = useState(0);
 
   const [interaction, setInteraction] = useState({ title: '', content: '', image: null });
   const [showInteractionModal, setShowInteractionModal] = useState(false);
@@ -63,7 +60,6 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   const [clickPosition, setClickPosition] = useState({ x: 0, y: 0 });
 
   // Control states
-  const [audioEnabled, setAudioEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Timer states
@@ -327,11 +323,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     };
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const gameScenes = useMemo(() => getGameScenes(), [session?.gameData]);
 
   // Initialize progress when game scenes are loaded
   useEffect(() => {
     updateGameProgress(solvedPuzzles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameScenes]); // Re-run when game scenes change
 
   // Show leave confirmation dialog
@@ -744,13 +742,13 @@ const GameInterface = ({ session, onLeaveRoom }) => {
     const totalAttempts = Object.values(attemptCount).reduce((sum, count) => sum + count, 0) || 1;
     const puzzlesSolved = solvedPuzzles.length;
     // Find escape hotspot to get required_puzzles
-    const escapeHotspot = session?.gameData?.scenes?.flatMap(scene => scene.hotspots || [])
-      .find(hotspot => hotspot.type === "escape");
-    const totalPuzzles = escapeHotspot?.required_puzzles || session.gameData.puzzles?.length || 1;
+    // const escapeHotspot = session?.gameData?.scenes?.flatMap(scene => scene.hotspots || [])
+    //   .find(hotspot => hotspot.type === "escape");
+    // const _totalPuzzles = escapeHotspot?.required_puzzles || session.gameData.puzzles?.length || 1;
     
     // Success rate = number of puzzles solved (correct attempts) / total attempts * 100
     // Since each solved puzzle represents 1 correct attempt out of all attempts for that puzzle
-    const successRate = Math.round((puzzlesSolved / totalAttempts) * 100);
+    // const _successRate = Math.round((puzzlesSolved / totalAttempts) * 100);
     
     // Update game progress to backend
     try {
@@ -763,7 +761,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           is_finished: true
         };
         
-        const updateResult = await api.updateAnonymousSessionProgress(session.sessionId, progressData);
+        await api.updateAnonymousSessionProgress(session.sessionId, progressData);
         setGameDataSaved(true);
       } else {
         // Update authenticated user progress
@@ -777,7 +775,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
             completion_time_seconds: completionTimeSeconds
           };
           
-          const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
+          await api.updateRoomProgress(session.gameData.room_id, progressData);
           
           // Refresh user profile to get updated level and score
           if (user) {
@@ -788,7 +786,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           // No valid participation
           try {
             if (session.gameData.room_code) {
-              const joinResult = await api.joinRoomWithCode(session.gameData.room_code);
+              await api.joinRoomWithCode(session.gameData.room_code);
               
               // Now update progress with the new participation
               const progressData = {
@@ -798,7 +796,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 completion_time_seconds: completionTimeSeconds
               };
               
-              const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
+              await api.updateRoomProgress(session.gameData.room_id, progressData);
               
               // Refresh user profile to get updated level and score
               if (user) {
@@ -822,7 +820,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
                 is_finished: true
               };
               
-              const updateResult = await api.updateAnonymousSessionProgress(anonymousSession.session_id, progressData);
+              await api.updateAnonymousSessionProgress(anonymousSession.session_id, progressData);
               setGameDataSaved(true);
             } catch (fallbackError) {
               console.error('Failed to save as anonymous session:', fallbackError);
