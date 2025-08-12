@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Trophy, 
   Clock, 
@@ -82,9 +82,10 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
         setLoading(false);
       }, 1000);
     }
-  }, [userId, participationId, sessionId, isAnonymous]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, participationId, sessionId, isAnonymous, currentGameData, gameData?.category, gameData?.level, gameData?.room_name, playerName]);
 
-  const fetchGameResults = async () => {
+  const fetchGameResults = useCallback(async () => {
     try {
       setLoading(true);
       const data = await api.getGameResult(userId, participationId);
@@ -130,9 +131,9 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId, participationId, playerName, gameData?.room_name, gameData?.level, gameData?.category]);
 
-  const fetchGameResultsAchievements = async () => {
+  const fetchGameResultsAchievements = useCallback(async () => {
     if (achievementsFetched) {
       return;
     }
@@ -181,9 +182,9 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
       console.error('Failed to fetch achievements:', error);
       // Keep existing results, just log the error
     }
-  };
+  }, [achievementsFetched, userId, participationId]);
 
-  const fetchAnonymousGameResults = async () => {
+  const fetchAnonymousGameResults = useCallback(async () => {
     try {
       setLoading(true);
       const data = await api.getAnonymousGameResults(sessionId);
@@ -229,7 +230,7 @@ const PersonalResults = ({ gameData, playerName, onClose, userId, participationI
     } finally {
       setLoading(false);
     }
-  };
+  }, [sessionId, playerName, gameData?.room_name, gameData?.level, gameData?.category]);
 
   const getIconComponent = (iconName) => {
     const iconMap = {
