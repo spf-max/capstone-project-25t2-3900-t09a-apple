@@ -134,7 +134,7 @@ const Game = () => {
     };
 
     fetchGameData();
-  }, [authLoading]);
+  }, [authLoading, isAuthenticated, user]);
 
   // Handle leaving the game
   const handleLeaveGame = () => {
