@@ -155,7 +155,7 @@ def get_game_result(
     )
     escape_hotspot = (
         db.query(Hotspot)
-        .join(Background)
+        .join(Background, Hotspot.background_id == Background.id)
         .filter(Background.room_id == participation.room_id, Hotspot.type == "escape")
         .first()
     )
