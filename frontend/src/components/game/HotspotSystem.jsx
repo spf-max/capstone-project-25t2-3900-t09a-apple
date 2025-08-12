@@ -11,19 +11,12 @@ const HotspotSystem = ({
   const [imageLoaded, setImageLoaded] = useState(false);
   const [hoveredHotspot, setHoveredHotspot] = useState(null);
   const [clickedHotspot, setClickedHotspot] = useState(null);
-  const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
   const imageRef = useRef(null);
   const containerRef = useRef(null);
 
   // Handle image load
   const handleImageLoad = () => {
     setImageLoaded(true);
-    if (imageRef.current) {
-      setImageDimensions({
-        width: imageRef.current.offsetWidth,
-        height: imageRef.current.offsetHeight
-      });
-    }
   };
 
   // Reset state when imageUrl changes - but only if it's a different URL
@@ -33,20 +26,6 @@ const HotspotSystem = ({
     }
   }, [imageUrl]);
 
-  // Update dimensions on window resize
-  useEffect(() => {
-    const handleResize = () => {
-      if (imageRef.current) {
-        setImageDimensions({
-          width: imageRef.current.offsetWidth,
-          height: imageRef.current.offsetHeight
-        });
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   // Handle hotspot click with visual feedback
   const handleHotspotClick = (hotspot, event) => {
