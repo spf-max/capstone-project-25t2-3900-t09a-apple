@@ -16,19 +16,11 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
   const validateForm = () => {
     const newErrors = {};
     
-    if (!formData.name) {
-      newErrors.name = 'Name is required';
-    }
-    
-    if (!formData.email) {
-      newErrors.email = 'Email is required';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = 'Invalid email format';
     }
     
-    if (!formData.password) {
-      newErrors.password = 'Password is required';
-    } else if (formData.password.length < 8) {
+    if (formData.password.length < 8) {
       newErrors.password = 'Password must be at least 8 characters';
     }
     
@@ -86,10 +78,10 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
         if (data.access_token) {
           login(data.access_token, formData.email, formData.name);
         }
-        onSignupSuccess?.(); // ✅ Only call this on success
+        onSignupSuccess?.();
       } else {
         const errorMessage = Array.isArray(data.detail)
-          ? data.detail[0].msg  // First validation error
+          ? data.detail[0].msg
           : data.detail || 'Registration failed';
 
         setErrors({ submit: errorMessage });

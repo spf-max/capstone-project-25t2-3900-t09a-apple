@@ -8,7 +8,6 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick })
     email: '',
     password: ''
   });
-  const [rememberMe, setRememberMe] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
@@ -30,16 +29,10 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick })
   const validateForm = () => {
     const newErrors = {};
     
-    if (!formData.email) {
-      newErrors.email = 'Email is required';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = 'Invalid email format';
     }
-    
-    if (!formData.password) {
-      newErrors.password = 'Password is required';
-    }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -127,19 +120,6 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick })
                 </button>
               </div>
               {errors.password && <p className="error-message">{errors.password}</p>}
-            </div>
-
-            <div className="remember-section">
-              <input
-                type="checkbox"
-                id="remember"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="remember-checkbox"
-              />
-              <label htmlFor="remember" className="remember-label">
-                I agree to the terms & policy
-              </label>
             </div>
 
             {errors.submit && (

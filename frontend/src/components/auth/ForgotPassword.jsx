@@ -12,11 +12,6 @@ const ForgotPassword = ({ onBackToLogin }) => {
   };
 
   const handleSubmit = async () => {
-    if (!email) {
-      setError('Email is required');
-      return;
-    }
-
     if (!validateEmail(email)) {
       setError('Invalid email format');
       return;

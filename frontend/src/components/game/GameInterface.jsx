@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { LogOut, X, Eye, Lightbulb, ArrowLeft, ArrowRight, Volume2, VolumeX, RotateCcw, Settings, Maximize } from 'lucide-react';
-import GameViewport from './GameViewport';
 import HotspotSystem from './HotspotSystem';
 import NavigationTransition, { SceneTransition, LoadingTransition } from './NavigationTransition';
 import VisualFeedback, { ParticleEffect, RippleEffect, FloatingText, HoverGlow } from './VisualFeedback';
@@ -779,17 +778,14 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           };
           
           const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
-          console.log('🎮 [SUCCESS] Game progress updated successfully', updateResult);
           
           // Refresh user profile to get updated level and score
           if (user) {
             await refreshUserProfile();
-            console.log('🎮 [SUCCESS] Refreshed user profile after game completion');
           }
           setGameDataSaved(true);
         } else {
-          // No valid participation - try to create one first
-          console.log('🎮 [WARNING] No participationId found, attempting to join room first...');
+          // No valid participation
           try {
             if (session.gameData.room_code) {
               const joinResult = await api.joinRoomWithCode(session.gameData.room_code);
@@ -803,22 +799,16 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               };
               
               const updateResult = await api.updateRoomProgress(session.gameData.room_id, progressData);
-              console.log('🎮 [SUCCESS] Game progress updated after joining room', updateResult);
               
               // Refresh user profile to get updated level and score
               if (user) {
                 await refreshUserProfile();
-                console.log('🎮 [SUCCESS] Refreshed user profile after game completion');
               }
               setGameDataSaved(true);
             } else {
-              console.log('🎮 [ERROR] No room code available to join room');
               throw new Error('Cannot join room: no room code available');
             }
           } catch (joinError) {
-            console.error('🎮 [ERROR] Failed to join room or update progress:', joinError);
-            // Fallback: save as anonymous session
-            console.log('🎮 [FALLBACK] Creating anonymous session as fallback...');
             try {
               const anonymousSession = await api.createAnonymousSession(session.gameData.room_id, {
                 student_name: user?.name || 'Unknown Player',
@@ -833,10 +823,9 @@ const GameInterface = ({ session, onLeaveRoom }) => {
               };
               
               const updateResult = await api.updateAnonymousSessionProgress(anonymousSession.session_id, progressData);
-              console.log('🎮 [FALLBACK SUCCESS] Game saved as anonymous session:', updateResult);
               setGameDataSaved(true);
             } catch (fallbackError) {
-              console.error('🎮 [FALLBACK ERROR] Failed to save as anonymous session:', fallbackError);
+              console.error('Failed to save as anonymous session:', fallbackError);
             }
           }
         }
@@ -971,12 +960,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
   }
 
   return (
-    <GameViewport
-      aspectRatio="16:9"
-      enableFullscreen={false}
-      enableAudio={false}
-      showControls={false}
-    >
+    <>
       <div className="game-interface">
         {/* Header trigger area */}
         <div className="header-trigger-area"></div>
@@ -1271,7 +1255,7 @@ const GameInterface = ({ session, onLeaveRoom }) => {
           onClose={() => setShowPersonalResults(false)}
         />
       )}
-    </GameViewport>
+    </>
   );
 };
 
