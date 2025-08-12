@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Button, Form, InputGroup } from 'react-bootstrap';
+import { Modal, Button } from 'react-bootstrap';
 import { Copy, Check } from 'lucide-react';
 import styled from 'styled-components';
 
