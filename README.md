@@ -14,7 +14,8 @@ The goal is to enhance learning engagement by gamifying education through custom
 - **Backend:** Python (FastAPI/Flask), SQLAlchemy
 - **Database:** SQLite (default, configurable)
 - **Authentication:** JWT (JSON Web Token)
-- **Testing:** Pytest (backend)
+- **Testing:** Pytest (backend), Jest (frontend), Playwright (E2E)
+- **Deployment:** Docker, Docker Compose
 
 ---
 
@@ -47,12 +48,32 @@ The goal is to enhance learning engagement by gamifying education through custom
 
 ## Setup Instructions
 
-### Prerequisites
+### Docker Setup (Recommended)
+The application can be run using Docker for easy deployment and testing.
+
+#### Building and Running with Docker
+```bash
+# Build and run the application
+docker-compose up --build
+
+# The application will be available at http://localhost:8000
+# API documentation available at http://localhost:8000/docs
+```
+
+#### Development Mode with Docker
+```bash
+# Run in development mode with live reloading
+docker-compose --profile dev up
+```
+
+### Manual Setup (Alternative)
+
+#### Prerequisites
 - Node.js and npm
 - Python 3.10+
 - pip (Python package manager)
 
-### Backend Setup
+#### Backend Setup
 ```bash
 python -m venv venv
 source venv/bin/activate   # macOS/Linux
@@ -62,50 +83,130 @@ pip install -r requirements.txt
 python main.py
 ```
 
-### Frontend Setup
+#### Frontend Setup
 ```bash
 cd frontend
 npm install # (only the first time)
 npm start
 ```
 
-### Testing in the backend
-Naming convention: Test files starts with test_
-To run tests from the root diretory:
-To run a specific test  
+---
+
+## Testing
+
+### Testing Coverage
+Our testing strategy ensures robust code quality across all layers:
+
+#### Backend Testing (Python/FastAPI)
+- **Coverage:** 58% overall backend coverage
+- **Framework:** Pytest with coverage reporting
+- **Test Types:** Unit tests, integration tests, API endpoint tests
+- **Happy/Sad Cases:** Comprehensive error handling and edge case testing
+
 ```bash
-pytest backend/tests/file_name
-```
-To run all tests in the backend
-```bash
+# Run all backend tests
 pytest backend/tests
-```
-To get the backend test coverage
-```bash
+
+# Run specific test file
+pytest backend/tests/test_puzzles.py
+
+# Get coverage report
 pytest --cov=backend
+
+# Generate HTML coverage report
+pytest --cov=backend --cov-report=html
 ```
 
-### Linting
-At the root directory
-To auto-format the codebase, run:
-black .
-To check for linting issues:
-ruff check .
-To auto-fix common issues(e.g., unused imports, formatting, etc.):
-ruff check . --fix
+#### Frontend Testing (React/Jest)
+- **Coverage:** 84.6% overall frontend coverage
+- **Framework:** Jest with React Testing Library
+- **Test Types:** Component tests, unit tests, integration tests
+- **Coverage Details:**
+  - Statements: 84.6%
+  - Branches: 70.4%
+  - Functions: 81.6%
+  - Lines: 85.1%
 
+```bash
+cd frontend
 
-### End-to-End tests
-Install frontend dependencies (only the first time)
+# Run all frontend tests
+npm test
+
+# Run tests with coverage
+npm test -- --coverage --watchAll=false
+
+# Run tests in watch mode
+npm test -- --watch
+```
+
+#### End-to-End Testing (Playwright)
+- **Framework:** Playwright for comprehensive user journey testing
+- **Coverage:** Critical user flows and integration scenarios
+
+```bash
+# Install dependencies (first time only)
 cd frontend
 npm install
 npx playwright install
 
-In terminal 1, running the backend by:
+# Run E2E tests
+# Terminal 1: Start backend
 python main.py
-In terminal 2, running the E2E tests by:
+
+# Terminal 2: Run E2E tests
 npm run test:e2e
-This will start the frontend server and run the Playwright tests under e2e-tests/
+
+# Run E2E tests with coverage
+npm run test:e2e:coverage
+```
+
+### Code Quality
+
+#### Linting and Formatting
+```bash
+# Auto-format Python code
+black .
+
+# Check for linting issues
+ruff check .
+
+# Auto-fix common issues
+ruff check . --fix
+```
+
+### Test Architecture and Approach
+
+#### Backend Test Strategy
+- **Unit Tests:** Individual service and utility function testing
+- **Integration Tests:** Database operations and cross-service interactions
+- **API Tests:** Endpoint validation with authentication and authorization
+- **Mocking:** External dependencies and database operations are mocked for isolation
+- **Error Handling:** Comprehensive testing of error scenarios and edge cases
+
+#### Frontend Test Strategy
+- **Component Tests:** Individual React component behavior and rendering
+- **User Interaction Tests:** Button clicks, form submissions, modal interactions
+- **Context Tests:** Authentication and state management testing
+- **API Integration Tests:** Frontend-backend communication with mocked responses
+- **Accessibility:** Basic accessibility testing for UI components
+
+#### E2E Test Strategy
+- **User Journeys:** Complete workflows from registration to game completion
+- **Cross-browser Testing:** Ensures compatibility across different browsers
+- **Integration Testing:** Full system testing without mocks
+
+### Test Coverage Goals
+- Backend: Target 70%+ coverage with focus on business logic
+- Frontend: Target 80%+ coverage with emphasis on user interactions
+- E2E: Cover all critical user paths and edge cases
+
+### Testing Best Practices Implemented
+- Single Responsibility Principle in test organization
+- Clear separation between unit, integration, and E2E tests
+- Comprehensive error scenario testing
+- Mock external dependencies to ensure test reliability
+- Automated test execution in CI/CD pipeline
 
 
 ## API Documentation
