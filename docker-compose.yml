@@ -2,7 +2,7 @@ services:
   escape-room-app:
     build: .
     ports:
-      - "8000:8000"
+      - "0.0.0.0:8000:8000"  # Allow network access for students
     volumes:
       - ./uploads:/app/uploads
       - ./backend/database.db:/app/backend/database.db
@@ -23,7 +23,7 @@ services:
   escape-room-dev:
     build: .
     ports:
-      - "8001:8000"
+      - "0.0.0.0:8001:8000"  # Allow network access for development
     volumes:
       - .:/app
     environment:
