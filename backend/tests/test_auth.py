@@ -99,6 +99,7 @@ def test_login_wrong_password():
 
 def test_login_nonexistent_user():
     response = client.post(
-        "/login", json={"name": "ghost", "password": "doesnotmatter"}
+        "/api/login",
+        json={"name": "ghost", "email": "test2@email.com", "password": "doesnotmatter"},
     )
-    assert response.status_code == 404
+    assert response.status_code == 401
