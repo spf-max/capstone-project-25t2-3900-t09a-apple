@@ -104,7 +104,7 @@ npm start
 Our testing strategy ensures robust code quality across all layers:
 
 #### Backend Testing (Python/FastAPI)
-- **Coverage:** 79% overall backend coverage
+- **Coverage:** 85% overall backend coverage
 - **Framework:** Pytest with coverage reporting
 - **Test Types:** Unit tests, integration tests, API endpoint tests
 - **Happy/Sad Cases:** Comprehensive error handling and edge case testing
@@ -124,14 +124,14 @@ pytest --cov=backend --cov-report=html
 ```
 
 #### Frontend Testing (React/Jest)
-- **Coverage:** 82.15% overall frontend coverage
+- **Coverage:** 82.2% overall frontend coverage
 - **Framework:** Jest with React Testing Library
 - **Test Types:** Component tests, unit tests, integration tests
 - **Coverage Details:**
-  - Statements: 82.15%
-  - Branches: 69.53%
-  - Functions: 82.46%
-  - Lines: 82.4%
+  - Statements: 85.28%
+  - Branches: 72.91%
+  - Functions: 84.48%
+  - Lines: 86.16%
 
 ```bash
 cd frontend
