@@ -38,11 +38,15 @@ The goal is to enhance learning engagement by gamifying education through custom
 
 
 ## Folder Structure
-  - backend/ # API endpoints, services, and database logic
-  - frontend/ # React-based user interface
-  - uploads/ # Stored background images for puzzles
-  - main.py # Entry point for backend server
-  - requirements.txt # Python dependencies
+```
+├── backend/              # API endpoints, services, and database logic
+├── frontend/             # React-based user interface
+├── uploads/              # Stored background images for puzzles
+├── main.py               # Entry point for backend server
+├── requirements.txt      # Python dependencies
+├── docker-compose.yml    # Docker configuration
+└── Dockerfile            # Container build instructions
+```
 
 ---
 
@@ -62,8 +66,10 @@ docker-compose up --build
 
 #### Development Mode with Docker
 ```bash
-# Run in development mode with live reloading
+# Run in development mode with live reloading (on port 8001)
 docker-compose --profile dev up
+
+# Development server will be available at http://localhost:8001
 ```
 
 ### Manual Setup (Alternative)
@@ -98,7 +104,7 @@ npm start
 Our testing strategy ensures robust code quality across all layers:
 
 #### Backend Testing (Python/FastAPI)
-- **Coverage:** 58% overall backend coverage
+- **Coverage:** 79% overall backend coverage
 - **Framework:** Pytest with coverage reporting
 - **Test Types:** Unit tests, integration tests, API endpoint tests
 - **Happy/Sad Cases:** Comprehensive error handling and edge case testing
@@ -118,14 +124,14 @@ pytest --cov=backend --cov-report=html
 ```
 
 #### Frontend Testing (React/Jest)
-- **Coverage:** 84.6% overall frontend coverage
+- **Coverage:** 82.15% overall frontend coverage
 - **Framework:** Jest with React Testing Library
 - **Test Types:** Component tests, unit tests, integration tests
 - **Coverage Details:**
-  - Statements: 84.6%
-  - Branches: 70.4%
-  - Functions: 81.6%
-  - Lines: 85.1%
+  - Statements: 82.15%
+  - Branches: 69.53%
+  - Functions: 82.46%
+  - Lines: 82.4%
 
 ```bash
 cd frontend
@@ -146,15 +152,10 @@ npm test -- --watch
 
 ```bash
 # Install dependencies (first time only)
-cd frontend
 npm install
 npx playwright install
 
-# Run E2E tests
-# Terminal 1: Start backend
-python main.py
-
-# Terminal 2: Run E2E tests
+# Run E2E tests (starts backend and frontend automatically)
 npm run test:e2e
 
 # Run E2E tests with coverage
