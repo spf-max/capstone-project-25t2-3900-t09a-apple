@@ -319,8 +319,7 @@ class TemplatePuzzleOut(BaseModel):
     options: Optional[List[str]] = None
     image_path: Optional[str] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TemplateClueOut(BaseModel):
@@ -329,8 +328,7 @@ class TemplateClueOut(BaseModel):
     unlock_time: int
     image_url: Optional[str] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TemplateInteractionOut(BaseModel):
@@ -339,8 +337,7 @@ class TemplateInteractionOut(BaseModel):
     interaction_text: str
     image_url: Optional[str] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TemplateHotspotOut(BaseModel):
@@ -358,8 +355,7 @@ class TemplateHotspotOut(BaseModel):
     escape_message: Optional[str] = None
     required_puzzles: Optional[int] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TemplateBackgroundCreate(BaseModel):
