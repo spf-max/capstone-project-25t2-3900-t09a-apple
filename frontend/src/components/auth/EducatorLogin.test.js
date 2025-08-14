@@ -164,7 +164,7 @@ describe('EducatorLogin', () => {
     fireEvent.change(screen.getByPlaceholderText('••••••••••••'), { target: { value: '12345678' } });
     fireEvent.click(screen.getByRole('button', { name: /log in/i }));
 
-    expect(await screen.findByText('Network error')).toBeInTheDocument();
+    expect(await screen.findByText('Server error. Please try again')).toBeInTheDocument();
   });
 
   test('navigates to reset when forgot password is clicked', () => {

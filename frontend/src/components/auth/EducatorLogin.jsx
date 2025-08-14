@@ -57,13 +57,16 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick })
       await login(data.access_token, formData.email);
       onLoginSuccess?.();
     } catch (error) {
-      console.error('Login error:', error);
-      const errorMessage =
-        error?.response?.data?.detail ??
-        error?.response?.data?.message ??
-        error?.message ??
-        'Server error. Please try again';
-      setErrors({ submit: errorMessage });
+        console.error('Login error:', error);
+
+        const status = error?.response?.status ?? error?.status;
+        const isNetwork = status == null;
+
+        if (isNetwork) {
+          setErrors({ submit: 'Server error. Please try again' });
+        } else {
+          setErrors({ submit: 'Invalid credentials' });
+        }
     } finally {
       setIsSubmitting(false);
     }
