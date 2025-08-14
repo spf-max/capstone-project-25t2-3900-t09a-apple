@@ -115,7 +115,7 @@ Object.defineProperty(window, 'localStorage', {
 const mockLocation = {
   pathname: '/',
   search: '',
-  href: 'http://localhost:3000/'
+  href: 'http://'
 };
 Object.defineProperty(window, 'location', {
   value: mockLocation,

@@ -2,9 +2,13 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import EducatorLogin from './EducatorLogin';
 import { AuthProvider } from '../../contexts/AuthContext';
+import api from '../../utils/api';
 
 // Mock fetch
-global.fetch = jest.fn();
+jest.mock('../../utils/api', () => ({
+  __esModule: true,
+  default: { post: jest.fn() },
+}));
 
 const renderWithAuth = (component) => {
   return render(
@@ -16,7 +20,7 @@ const renderWithAuth = (component) => {
 
 describe('EducatorLogin', () => {
   beforeEach(() => {
-    fetch.mockClear();
+    jest.clearAllMocks();
   });
 
   test('renders login form', () => {
@@ -89,130 +93,78 @@ describe('EducatorLogin', () => {
   });
 
   test('log in using an unregistered email address', async () => {
-    const errorResponse = {
-      detail: 'Invalid credentials'
-    };
-  
-    fetch.mockResolvedValueOnce({
-      ok: false,
-      json: () => Promise.resolve(errorResponse)
+    api.post.mockRejectedValueOnce({
+      response: { status: 401, data: { detail: 'Invalid credentials' } },
     });
-  
+
     renderWithAuth(<EducatorLogin />);
-    
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    const passwordInput = screen.getByPlaceholderText('••••••••••••');
-  
-    fireEvent.change(emailInput, {
-      target: { value: 'fake@email.com' }
+
+    fireEvent.change(screen.getByPlaceholderText('Enter your email'), {
+      target: { value: 'fake@email.com' },
     });
-    fireEvent.change(passwordInput, {
-      target: { value: '12345678' }
+    fireEvent.change(screen.getByPlaceholderText('••••••••••••'), {
+      target: { value: '12345678' },
     });
-  
-    const submitButton = screen.getByRole('button', { name: /log in/i });
-    fireEvent.click(submitButton);
-  
-    await waitFor(() => {
-      expect(screen.getByText('Invalid credentials')).toBeInTheDocument();
-    });
-  
-    expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        email: 'fake@email.com',
-        password: '12345678'
-      })
+
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+    expect(await screen.findByText('Invalid credentials')).toBeInTheDocument();
+
+    expect(api.post).toHaveBeenCalledWith('/login', {
+      email: 'fake@email.com',
+      password: '12345678',
     });
   });
 
   test('successful login', async () => {
     const successResponse = {
       access_token: 'mock_token_123',
-      user: {
-        name: 'player',
-        email: '123@email.com'
-      }
+      user: { name: 'player', email: '123@email.com' },
     };
-  
+
     const onLoginSuccess = jest.fn();
     const mockLogin = jest.fn();
-  
+
+    // mock useAuth.login
     const useAuth = jest.spyOn(require('../../contexts/AuthContext'), 'useAuth');
-    useAuth.mockReturnValue({
-      login: mockLogin
-    });
-  
-    fetch.mockResolvedValueOnce({
-      ok: true,
-      json: () => Promise.resolve(successResponse)
-    });
-  
+    useAuth.mockReturnValue({ login: mockLogin });
+
+    api.post.mockResolvedValueOnce(successResponse);
+
     const setItem = jest.spyOn(Storage.prototype, 'setItem');
-  
+
     renderWithAuth(<EducatorLogin onLoginSuccess={onLoginSuccess} />);
-    
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    const passwordInput = screen.getByPlaceholderText('••••••••••••');
-  
-    fireEvent.change(emailInput, {
-      target: { value: '123@email.com' }
-    });
-    fireEvent.change(passwordInput, {
-      target: { value: '12345678' }
-    });
-  
-    const submitButton = screen.getByRole('button', { name: /log in/i });
-    fireEvent.click(submitButton);
-  
+
+    fireEvent.change(screen.getByPlaceholderText('Enter your email'), { target: { value: '123@email.com' } });
+    fireEvent.change(screen.getByPlaceholderText('••••••••••••'), { target: { value: '12345678' } });
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith('mock_token_123', '123@email.com');
     });
-  
+
     expect(setItem).toHaveBeenCalledWith('userName', 'player');
-    expect(onLoginSuccess).toHaveBeenCalledWith();
-    expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        email: '123@email.com',
-        password: '12345678'
-      })
+    expect(onLoginSuccess).toHaveBeenCalled();
+
+    expect(api.post).toHaveBeenCalledWith('/login', {
+      email: '123@email.com',
+      password: '12345678',
     });
   });
 
   test('handles network error', async () => {
-    fetch.mockRejectedValueOnce(new Error('Network error'));
+    api.post.mockRejectedValueOnce(new Error('Network error'));
 
     const mockLogin = jest.fn();
     const useAuth = jest.spyOn(require('../../contexts/AuthContext'), 'useAuth');
-    useAuth.mockReturnValue({
-      login: mockLogin
-    });
+    useAuth.mockReturnValue({ login: mockLogin });
 
     renderWithAuth(<EducatorLogin />);
-    
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    const passwordInput = screen.getByPlaceholderText('••••••••••••');
-  
-    fireEvent.change(emailInput, {
-      target: { value: '123@email.com' }
-    });
-    fireEvent.change(passwordInput, {
-      target: { value: '12345678' }
-    });
-    
-    const submitButton = screen.getByRole('button', { name: /log in/i });
-    fireEvent.click(submitButton);
 
-    await waitFor(() => {
-      expect(screen.getByText('Server error. Please try again')).toBeInTheDocument();
-    });
+    fireEvent.change(screen.getByPlaceholderText('Enter your email'), { target: { value: '123@email.com' } });
+    fireEvent.change(screen.getByPlaceholderText('••••••••••••'), { target: { value: '12345678' } });
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+
+    expect(await screen.findByText('Network error')).toBeInTheDocument();
   });
 
   test('navigates to reset when forgot password is clicked', () => {

@@ -58,7 +58,11 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick })
       onLoginSuccess?.();
     } catch (error) {
       console.error('Login error:', error);
-      const errorMessage = error.message || 'Server error. Please try again';
+      const errorMessage =
+        error?.response?.data?.detail ??
+        error?.response?.data?.message ??
+        error?.message ??
+        'Server error. Please try again';
       setErrors({ submit: errorMessage });
     } finally {
       setIsSubmitting(false);
