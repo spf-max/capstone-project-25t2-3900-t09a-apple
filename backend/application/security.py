@@ -52,14 +52,12 @@ def send_password_reset_email(email: str, request_host: str = None):
     token = generate_reset_token(email)
     # Use environment variable, request host, or default to localhost
     if request_host:
-        # Extract protocol and host from request, use port 3000 for frontend
         if request_host.startswith('http'):
-            base_url = request_host.replace(':8000', ':3000')
+            frontend_url = request_host
         else:
-            base_url = f"http://{request_host.replace(':8000', ':3000')}"
-        frontend_url = base_url
+            frontend_url = f"http://{request_host}"
     else:
-        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:8000")
     
     link = f"{frontend_url}/reset-password?token={token}"
     msg = MIMEText(f"Click to reset your password: {link}")
