@@ -74,7 +74,18 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
 
     } catch (error) {
       console.error('Registration error:', error);
-      const errorMessage = error.message || 'Failed to create account. Please try again.';
+      let errorMessage = 'Failed to create account. Please try again.';
+      
+      if (error.message && (
+        error.message.includes('Email already exists') ||
+        error.message.includes('already registered') ||
+        error.message.includes('Invalid email') ||
+        error.message.includes('Password') ||
+        error.message.includes('validation')
+      )) {
+        errorMessage = error.message;
+      }
+      
       setErrors({ submit: errorMessage });
     } finally {
       setIsSubmitting(false);

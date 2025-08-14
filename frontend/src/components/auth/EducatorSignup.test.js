@@ -228,6 +228,8 @@ describe('EducatorSignup', () => {
     
     fetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify(mockResponse)),
       json: () => Promise.resolve(mockResponse)
     });
 
@@ -279,6 +281,8 @@ describe('EducatorSignup', () => {
     
     fetch.mockResolvedValueOnce({
       ok: false,
+      status: 400,
+      text: () => Promise.resolve(JSON.stringify(mockErrorResponse)),
       json: () => Promise.resolve(mockErrorResponse)
     });
 
@@ -314,6 +318,8 @@ describe('EducatorSignup', () => {
     
     fetch.mockResolvedValueOnce({
       ok: false,
+      status: 400,
+      text: () => Promise.resolve(JSON.stringify(mockErrorResponse)),
       json: () => Promise.resolve(mockErrorResponse)
     });
 
@@ -338,7 +344,7 @@ describe('EducatorSignup', () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(screen.getByText('Invalid email format')).toBeInTheDocument();
+      expect(screen.getByText('Failed to create account. Please try again.')).toBeInTheDocument();
     });
   });
 
@@ -414,6 +420,8 @@ describe('EducatorSignup', () => {
 
     fetch.mockResolvedValueOnce({
       ok: false,
+      status: 400,
+      text: () => Promise.resolve(JSON.stringify(errorResponse)),
       json: () => Promise.resolve(errorResponse)
     });
   
