@@ -2,35 +2,35 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 
 test('User can sign up and log in (debugging version)', async ({ page }) => {
-  // 🔍 Log any frontend errors or warnings
+  // Log any frontend errors or warnings
   page.on('console', msg => {
     const type = msg.type();
     if (type === 'error' || type === 'warning') {
-      console.log(`🚨 Frontend ${type}:`, msg.text());
+      console.log(`Frontend ${type}:`, msg.text());
     }
   });
 
-  // 🔍 Log fetch calls from inside the browser
+  // Log fetch calls from inside the browser
   await page.addInitScript(() => {
     const origFetch = window.fetch;
     window.fetch = async (...args) => {
-      console.log('🎯 FETCH called with:', args[0]);
+      console.log('FETCH called with:', args[0]);
       return origFetch(...args);
     };
   });
 
-  // 🚀 Go to frontend
+  // Go to frontend
   await page.goto('http://localhost:3000');
 
-  // 🔒 Wait for login form to load fully
+  // Wait for login form to load fully
   await page.waitForSelector('input[name="email"]');
   await page.waitForFunction(() => typeof window.fetch === 'function');
 
-  // 💬 Create unique test account
+  // Create unique test account
   const email = `user${Date.now()}@test.com`;
   const password = 'testpassword';
 
-  console.log('📝 Registering:', email);
+  console.log('Registering:', email);
 
   // Navigate to registration form
   await page.click('text=Sign up');
@@ -49,17 +49,17 @@ test('User can sign up and log in (debugging version)', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Sign up' }).click();
   await page.waitForSelector('text=Create Games');
-  console.log('✅ Successfully redirected to dashboard');
+  console.log('Successfully redirected to dashboard');
   await page.waitForTimeout(1500); // Let it redirect
 
     // Go to login
 
-    // ✅ Check if redirected to dashboard or game screen
+    // Check if redirected to dashboard or game screen
     try {
       await page.waitForSelector('text=Create Games', { timeout: 5000 });
-      console.log('✅ Success: Redirected to dashboard');
+      console.log('Success: Redirected to dashboard');
     } catch (err) {
-      console.log('❌ Still stuck on login page');
+      console.log('Still stuck on login page');
       //await page.screenshot({ path: 'stuck-login.png', fullPage: true });
       const html = await page.content();
       fs.writeFileSync('page_after_login.html', html);
@@ -72,13 +72,13 @@ test('User can sign up and log in (debugging version)', async ({ page }) => {
     // Then test the user can log out and log back in
     await page.click('text=Logout');
     await page.waitForSelector('input[name="email"]');
-    console.log('🔄 Logged out and returned to login page');
+    console.log('Logged out and returned to login page');
 
-    console.log('🔐 Logging back in with:', email);
+    console.log('Logging back in with:', email);
     await page.fill('input[name="email"]', email);
     await page.fill('input[name="password"]', password);
     await page.getByRole('button', { name: 'Log in' }).click();
 
     await page.waitForSelector('text=Create Games');
-    console.log('✅ Successfully logged in again with the registered account');
+    console.log('Successfully logged in again with the registered account');
 });

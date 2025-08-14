@@ -117,12 +117,9 @@ const Dashboard = ({ setCurrentView }) => {
   // Add effect to refresh user data when window gets focus (user returns from game)
   useEffect(() => {
     const handleWindowFocus = async () => {
-      console.log('🔄 [DEBUG] Window focused, refreshing user profile...');
       try {
         await refreshUserProfile();
-        console.log('✅ [DEBUG] User profile refreshed on window focus');
       } catch (error) {
-        console.error('❌ [DEBUG] Failed to refresh user profile on focus:', error);
       }
     };
 
@@ -344,7 +341,6 @@ const Dashboard = ({ setCurrentView }) => {
       const payload = getTemplatePayload(gameData);
 
       const response = await api.saveAsTemplate(payload);
-      console.log("Template saved:", response.data);
 
       setSuccessMessage(
         `Game "${truncateTitle(gameData.room_name || "Untitled")}" has been saved as a template successfully!`
@@ -396,20 +392,16 @@ const Dashboard = ({ setCurrentView }) => {
 
     try {
       // Call the real API to generate share code
-      console.log('Generating PIN for room:', pinRoom.id);
-      console.log('Current token:', localStorage.getItem('token') ? 'Token exists' : 'No token');
 
       // Test authentication first
       try {
         const profileTest = await api.getUserProfile();
-        console.log('Authentication test successful:', profileTest);
       } catch (authError) {
         console.error('Authentication test failed:', authError);
         throw new Error('Authentication failed. Please log in again.');
       }
 
       const response = await api.generateShareCode(pinRoom.id);
-      console.log('Generated share code response:', response);
 
       // Check if response has the expected structure
       if (response && response.room_code) {
@@ -501,7 +493,6 @@ const Dashboard = ({ setCurrentView }) => {
     try {
       // Validate PIN with real API
       const validationResponse = await api.validateRoomCode(joinForm.roomCode);
-      console.log('Room validation response:', validationResponse);
 
       if (!validationResponse.valid) {
         throw new Error('Invalid room code');
@@ -602,10 +593,8 @@ const Dashboard = ({ setCurrentView }) => {
               <p 
                 className="user-level clickable-level" 
                 onClick={async () => {
-                  console.log('🔄 [DEBUG] Level clicked, refreshing user data...');
                   try {
                     await refreshUserProfile();
-                    console.log('✅ [DEBUG] User profile refreshed before showing achievements');
                   } catch (error) {
                     console.error('❌ [DEBUG] Failed to refresh profile:', error);
                   }

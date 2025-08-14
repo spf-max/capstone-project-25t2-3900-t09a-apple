@@ -62,7 +62,6 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
         password: formData.password
       });
 
-      console.log('Registered successfully:', data);
       
       localStorage.setItem('userName', formData.name);
       localStorage.setItem('userEmail', formData.email);

@@ -18,7 +18,6 @@ const Game = () => {
   useEffect(() => {
     // Wait for auth to finish loading before proceeding
     if (authLoading) {
-      console.log('🎮 [DEBUG] Waiting for auth to load...');
       return;
     }
     
@@ -59,38 +58,24 @@ const Game = () => {
           }
         } else if (roomId && studentName) {
           // Regular game mode - fetch actual game data and join room
-          console.log('🎮 [DEBUG] Fetching game data for room:', roomId);
           const gameData = await api.get(`/room/${roomId}/game-data`);
-          console.log('🎮 [DEBUG] Received game data:', {
-            room_id: gameData.room_id,
-            scenes_count: gameData.scenes?.length || 0,
-            puzzles_count: gameData.puzzles?.length || 0,
-            scenes: gameData.scenes,
-            puzzles: gameData.puzzles
-          });
 
           // Get or create participation record (if authenticated) or anonymous session
           let participationId = null;
           let sessionId = null;
           
-          console.log('🎮 [DEBUG] Authentication check:');
-          console.log('🎮 [DEBUG] isAuthenticated:', isAuthenticated);
-          console.log('🎮 [DEBUG] user:', user);
-          console.log('🎮 [DEBUG] gameData.room_id:', gameData.room_id);
           
           if (isAuthenticated && user && gameData.room_id) {
             try {
               // First try to get existing participation
               const existingParticipation = await api.getUserParticipation(gameData.room_id);
               participationId = existingParticipation.id;
-              console.log('🎮 [DEBUG] Found existing participation ID:', participationId);
             } catch (getError) {
               // If no existing participation, try to join room
               if (gameData.room_code) {
                 try {
                   const joinResult = await api.joinRoomWithCode(gameData.room_code);
                   participationId = joinResult.participation.id;
-                  console.log('🎮 [DEBUG] Created new participation ID:', participationId);
                 } catch (joinError) {
                   console.warn('Failed to join room:', joinError);
                 }
@@ -104,7 +89,6 @@ const Game = () => {
                 joined_at: new Date().toISOString()
               });
               sessionId = anonymousSession.session_id;
-              console.log('🎮 [DEBUG] Created anonymous session ID:', sessionId);
             } catch (sessionError) {
               console.warn('Failed to create anonymous session:', sessionError);
             }
@@ -120,7 +104,6 @@ const Game = () => {
             userId: user?.id,
             isAnonymous: !isAuthenticated
           };
-          console.log('🎮 [DEBUG] Setting session data:', sessionData);
           setSession(sessionData);
         } else {
           setError('Invalid game link. Please check with your educator.');
