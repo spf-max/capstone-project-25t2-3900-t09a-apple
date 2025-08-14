@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import './EducatorLogin.css';
 import { useAuth } from '../../contexts/AuthContext';
+import apiClient from '../../utils/api';
 
 const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick }) => {
   const { login } = useAuth();
@@ -44,30 +45,28 @@ const EducatorLogin = ({ onLoginSuccess, onSignupClick, onForgotPasswordClick })
     
     setIsSubmitting(true);
     try {
-      const response = await fetch('http://localhost:8000/api/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password
-        })
-      })
-      const data = await response.json();
-      if (response.ok) {
-        // Save user name to localStorage immediately
-        if (data.user && data.user.name) {
-          localStorage.setItem('userName', data.user.name);
-        }
-        await login(data.access_token, formData.email);
-        onLoginSuccess?.();
-      } else {
-        const errorMsg = Array.isArray(data.detail) ? data.detail[0].msg : data.detail;
-        setErrors({ submit: errorMsg || 'Login Failed'});
+      const data = await apiClient.post('/login', {
+        email: formData.email,
+        password: formData.password
+      });
+      
+      // Save user name to localStorage immediately
+      if (data.user && data.user.name) {
+        localStorage.setItem('userName', data.user.name);
       }
+      await login(data.access_token, formData.email);
+      onLoginSuccess?.();
     } catch (error) {
-      setErrors({ submit: 'Server error. Please try again' });
+        console.error('Login error:', error);
+
+        const status = error?.response?.status ?? error?.status;
+        const isNetwork = status == null;
+
+        if (isNetwork) {
+          setErrors({ submit: 'Server error. Please try again' });
+        } else {
+          setErrors({ submit: 'Invalid credentials' });
+        }
     } finally {
       setIsSubmitting(false);
     }

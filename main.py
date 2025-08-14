@@ -18,14 +18,12 @@ from backend.presentation.user_routes import router as user_router
 
 app = FastAPI(title="Simple API", version="1.0.0")
 
+# Get allowed origins from environment variable or use default list
+allowed_origins = os.getenv("CORS_ORIGINS", "*").split(",") if os.getenv("CORS_ORIGINS") != "*" else ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",  # React dev server
-        "http://localhost:8000",  # Docker production
-        "http://0.0.0.0:8000",  # Docker internal
-        "http://127.0.0.1:8000",  # Local production
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

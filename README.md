@@ -155,7 +155,10 @@ npm test -- --watch
 npm install
 npx playwright install
 
-# Run E2E tests (starts backend and frontend automatically)
+# Run E2E tests (starts frontend automatically)
+At root directory, first run: 
+python main.py
+At another terminal:
 npm run test:e2e
 
 # Run E2E tests with coverage

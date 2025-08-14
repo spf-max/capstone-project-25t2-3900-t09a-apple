@@ -129,7 +129,7 @@ const GameEditorInterface = ({ gameData, onBack, onComplete }) => {
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await fetch('http://localhost:8000/api/upload/background', {
+      const response = await fetch(`${api.baseURL}/upload/background`, {
         method: 'POST',
         body: formData,
       });
@@ -1005,7 +1005,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       formData.append('file', file);
 
       if (currentImageType === 'puzzle') {
-        const response = await fetch('http://localhost:8000/api/upload/puzzle-image', { method: 'POST', body: formData });
+        const response = await fetch(`${api.baseURL}/upload/puzzle-image`, { method: 'POST', body: formData });
         if (response.ok) {
           const result = await response.json();
           serverImageUrl = result.image_url;
@@ -1013,7 +1013,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       }
 
       if (currentImageType === 'clue') {
-        const response = await fetch('http://localhost:8000/api/upload/clue-image', { method: 'POST', body: formData });
+        const response = await fetch(`${api.baseURL}/upload/clue-image`, { method: 'POST', body: formData });
         if (response.ok) {
           const result = await response.json();
           serverImageUrl = result.image_url;
@@ -1021,7 +1021,7 @@ const HotspotConfigModal = ({ hotspot, onSave, onClose, gameData, allHotspots, b
       }
 
       if (currentImageType === 'interaction') {
-        const response = await fetch('http://localhost:8000/api/upload/interaction-image', { method: 'POST', body: formData });
+        const response = await fetch(`${api.baseURL}/upload/interaction-image`, { method: 'POST', body: formData });
         if (response.ok) {
           const result = await response.json();
           serverImageUrl = result.image_url;

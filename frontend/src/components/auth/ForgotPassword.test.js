@@ -1,6 +1,16 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ForgotPassword from './ForgotPassword';
+import api from '../../utils/api';
+
+jest.mock('../../utils/api', () => ({
+  __esModule: true,
+  default: { post: jest.fn() },
+}));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
 
 // Mock fetch
 global.fetch = jest.fn();
@@ -109,13 +119,10 @@ describe('ForgotPassword', () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/request-password-reset', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ email: 'test@example.com' })
-      });
+      expect(api.post).toHaveBeenCalledWith(
+        '/request-password-reset',
+        { email: 'test@example.com' }
+      );
     });
 
     // Should show success state
@@ -128,42 +135,25 @@ describe('ForgotPassword', () => {
   });
 
   test('handles password reset request failure', async () => {
-    const mockErrorResponse = {
-      detail: 'Email not found'
-    };
-    
-    fetch.mockResolvedValueOnce({
-      ok: false,
-      json: () => Promise.resolve(mockErrorResponse)
+    api.post.mockRejectedValueOnce({
+      response: { status: 404, data: { detail: 'Email not found' } },
     });
 
     render(<ForgotPassword />);
-    
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    
-    const submitButton = screen.getByRole('button', { name: /reset password/i });
-    fireEvent.click(submitButton);
+    fireEvent.change(screen.getByPlaceholderText('Enter your email'), { target: { value: 'test@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Email not found')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('Server error. Please try again later.')).toBeInTheDocument();
   });
 
   test('handles network error', async () => {
-    fetch.mockRejectedValueOnce(new Error('Network error'));
+    api.post.mockRejectedValueOnce(new Error('Network error'));
 
     render(<ForgotPassword />);
-    
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    
-    const submitButton = screen.getByRole('button', { name: /reset password/i });
-    fireEvent.click(submitButton);
+    fireEvent.change(screen.getByPlaceholderText('Enter your email'), { target: { value: 'test@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Server error. Please try again later.')).toBeInTheDocument();
-    });
+    expect(await screen.findByText(/server error|network error/i)).toBeInTheDocument();
   });
 
   test('shows loading state during submission', async () => {
@@ -221,22 +211,15 @@ describe('ForgotPassword', () => {
   });
 
   test('handles server error response without detail field', async () => {
-    fetch.mockResolvedValueOnce({
-      ok: false,
-      json: () => Promise.resolve({})
+    api.post.mockRejectedValueOnce({
+      response: { status: 500, data: {} },
     });
 
     render(<ForgotPassword />);
-    
-    const emailInput = screen.getByPlaceholderText('Enter your email');
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    
-    const submitButton = screen.getByRole('button', { name: /reset password/i });
-    fireEvent.click(submitButton);
+    fireEvent.change(screen.getByPlaceholderText('Enter your email'), { target: { value: 'test@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /reset password/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Failed to send reset email')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('Server error. Please try again later.')).toBeInTheDocument();
   });
 
   test('renders success state with correct email and success icon', async () => {

@@ -48,9 +48,18 @@ def generate_reset_token(email: str):
     return serializer.dumps(email, salt=SALT)
 
 
-def send_password_reset_email(email: str):
+def send_password_reset_email(email: str, request_host: str = None):
     token = generate_reset_token(email)
-    link = f"http://localhost:3000/reset-password?token={token}"
+    # Use environment variable, request host, or default to localhost
+    if request_host:
+        if request_host.startswith('http'):
+            frontend_url = request_host
+        else:
+            frontend_url = f"http://{request_host}"
+    else:
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:8000")
+    
+    link = f"{frontend_url}/reset-password?token={token}"
     msg = MIMEText(f"Click to reset your password: {link}")
     msg["Subject"] = "Password Reset"
     msg["From"] = EMAIL_SENDER

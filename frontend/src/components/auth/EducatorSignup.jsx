@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import './EducatorSignup.css';
 import { useAuth } from '../../contexts/AuthContext';
+import apiClient from '../../utils/api';
 
 const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
   const { login } = useAuth();
@@ -55,40 +56,37 @@ const EducatorSignup = ({ onSignupSuccess, onLoginClick }) => {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('http://localhost:8000/api/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
-          password: formData.password
-        })
+      const data = await apiClient.post('/register', {
+        name: formData.name,
+        email: formData.email,
+        password: formData.password
       });
 
-      const data = await response.json();
-
-      if (response.ok) {
-        console.log('Registered successfully:', data);
-        
-        localStorage.setItem('userName', formData.name);
-        localStorage.setItem('userEmail', formData.email);
-        
-        if (data.access_token) {
-          login(data.access_token, formData.email, formData.name);
-        }
-        onSignupSuccess?.();
-      } else {
-        const errorMessage = Array.isArray(data.detail)
-          ? data.detail[0].msg
-          : data.detail || 'Registration failed';
-
-        setErrors({ submit: errorMessage });
+      console.log('Registered successfully:', data);
+      
+      localStorage.setItem('userName', formData.name);
+      localStorage.setItem('userEmail', formData.email);
+      
+      if (data.access_token) {
+        login(data.access_token, formData.email, formData.name);
       }
+      onSignupSuccess?.();
 
     } catch (error) {
-      setErrors({ submit: 'Failed to create account. Please try again.' });
+      console.error('Registration error:', error);
+      let errorMessage = 'Failed to create account. Please try again.';
+      
+      if (error.message && (
+        error.message.includes('Email already exists') ||
+        error.message.includes('already registered') ||
+        error.message.includes('Invalid email') ||
+        error.message.includes('Password') ||
+        error.message.includes('validation')
+      )) {
+        errorMessage = error.message;
+      }
+      
+      setErrors({ submit: errorMessage });
     } finally {
       setIsSubmitting(false);
     }
