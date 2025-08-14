@@ -327,7 +327,7 @@ describe('HotspotSystem', () => {
     });
     
     expect(consoleSpy).toHaveBeenCalledWith(
-      '🚨 Image failed to load:',
+      'Image failed to load:',
       mockImageUrl,
       expect.any(Object)
     );
@@ -357,12 +357,12 @@ describe('HotspotSystem', () => {
     });
     
     expect(consoleSpy).toHaveBeenCalledWith(
-      '🚨 Image failed to load:',
+      'Image failed to load:',
       blobUrl,
       expect.any(Object)
     );
     expect(consoleSpy).toHaveBeenCalledWith(
-      '🚨 Blob URL might be expired or invalid'
+      'Blob URL might be expired or invalid'
     );
     
     consoleSpy.mockRestore();

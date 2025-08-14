@@ -86,9 +86,9 @@ const HotspotSystem = ({
         className="hotspot-image"
         onLoad={handleImageLoad}
         onError={(e) => {
-          console.error('🚨 Image failed to load:', imageUrl, e);
+          console.error('Image failed to load:', imageUrl, e);
           if (imageUrl.startsWith('blob:')) {
-            console.error('🚨 Blob URL might be expired or invalid');
+            console.error('Blob URL might be expired or invalid');
           }
           setImageLoaded(true); // Still show the container even if image fails
         }}
