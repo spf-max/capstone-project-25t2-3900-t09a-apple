@@ -596,7 +596,6 @@ const Dashboard = ({ setCurrentView }) => {
                   try {
                     await refreshUserProfile();
                   } catch (error) {
-                    console.error('❌ [DEBUG] Failed to refresh profile:', error);
                   }
                   setActiveView('achievements');
                 }}
