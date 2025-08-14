@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import './ResetPassword.css';
+import apiClient from '../../utils/api';
 
 const ResetPassword = ({ token, onBackToLogin }) => {
   const [formData, setFormData] = useState({
@@ -49,26 +50,15 @@ const ResetPassword = ({ token, onBackToLogin }) => {
     setErrors({});
 
     try {
-      const response = await fetch('http://localhost:8000/api/reset-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          token: token,
-          new_password: formData.password
-        })
+      await apiClient.post('/reset-password', {
+        token: token,
+        new_password: formData.password
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setIsSubmitted(true);
-      } else {
-        setErrors({ submit: data.detail || 'Failed to reset password' });
-      }
+      setIsSubmitted(true);
     } catch (error) {
-      setErrors({ submit: 'Server error. Please try again later.' });
+      console.error('Password reset error:', error);
+      const errorMessage = error.message || 'Server error. Please try again later.';
+      setErrors({ submit: errorMessage });
     } finally {
       setIsSubmitting(false);
     }

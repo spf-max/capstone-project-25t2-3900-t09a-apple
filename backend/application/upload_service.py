@@ -30,7 +30,7 @@ class UploadService:
             shutil.copyfileobj(file.file, buffer)
 
         return {
-            "image_url": f"http://localhost:8000/uploads/{category}/{filename}",
+            "image_url": f"/uploads/{category}/{filename}",
             "file_path": path,
         }
 
