@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from backend.application.achievement_service import get_achievement_service
@@ -79,13 +79,19 @@ def change_password(
 @router.post("/request-password-reset")
 def request_password_reset(
     data: PasswordResetRequest,
+    request: Request,
     db: Session = Depends(get_db),
     service=Depends(get_user_service),
 ):
     user = service.get_user_by_email(data.email)
     if not user:
         raise HTTPException(status_code=404, detail="Email not found")
-    send_password_reset_email(data.email)
+    
+    # Get the host from request headers
+    host = request.headers.get("host")
+    request_host = f"http://{host}" if host else None
+    
+    send_password_reset_email(data.email, request_host)
     return {"message": "Password reset email sent."}
 
 
