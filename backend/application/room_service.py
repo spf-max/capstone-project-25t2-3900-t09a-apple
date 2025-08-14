@@ -32,7 +32,7 @@ class RoomService:
         self, room_id: int, background_urls: list[str], background_names: dict[str, str]
     ):
         for index, bg_url in enumerate(background_urls):
-            if bg_url.startswith("/uploads/backgrounds/") or bg_url.startswith("http://localhost:8000/uploads/backgrounds/"):
+            if bg_url.startswith("/uploads/backgrounds/") or "/uploads/backgrounds/" in bg_url:
                 filename = bg_url.split("/")[-1]
                 image_path = f"backend/uploads/backgrounds/{filename}"
             else:
@@ -154,7 +154,7 @@ class RoomService:
             self.db.delete(bg)
 
         for index, bg_url in enumerate(room_data.backgrounds or []):
-            if bg_url.startswith("/uploads/backgrounds/") or bg_url.startswith("http://localhost:8000/uploads/backgrounds/"):
+            if bg_url.startswith("/uploads/backgrounds/") or "/uploads/backgrounds/" in bg_url:
                 filename = bg_url.split("/")[-1]
                 image_path = f"backend/uploads/backgrounds/{filename}"
             else:
