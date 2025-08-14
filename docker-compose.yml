@@ -1,0 +1,37 @@
+services:
+  escape-room-app:
+    build: .
+    ports:
+      - "0.0.0.0:8000:8000"  # Allow network access for students
+    volumes:
+      - ./uploads:/app/uploads
+      - ./backend/database.db:/app/backend/database.db
+    environment:
+      - PYTHONPATH=/app
+      - DATABASE_URL=sqlite:///./backend/database.db
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/docs')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+  # Optional: Add a development service with live reloading
+  escape-room-dev:
+    build: .
+    ports:
+      - "0.0.0.0:8001:8000"  # Allow network access for development
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONPATH=/app
+      - DATABASE_URL=sqlite:///./backend/database.db
+      - RELOAD=true
+    env_file:
+      - .env
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    profiles:
+      - dev

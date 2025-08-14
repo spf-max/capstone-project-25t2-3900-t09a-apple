@@ -50,7 +50,7 @@ def create_test_room():
 def test_create_text_puzzle():
     room_id = create_test_room()
     response = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "text",
             "question": "What is your name?",
@@ -70,7 +70,7 @@ def test_create_text_puzzle():
 def test_create_valid_mcq_puzzle():
     room_id = create_test_room()
     response = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "multiple_choice",
             "question": "What is the capital of France?",
@@ -88,7 +88,7 @@ def test_create_valid_mcq_puzzle():
 def test_invalid_mcq_answer_not_in_options():
     room_id = create_test_room()
     response = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "multiple_choice",
             "question": "Pick one",
@@ -104,7 +104,7 @@ def test_invalid_mcq_answer_not_in_options():
 def test_invalid_mcq_missing_options():
     room_id = create_test_room()
     response = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "multiple_choice",
             "question": "Choose one",
@@ -119,7 +119,7 @@ def test_invalid_mcq_missing_options():
 def test_create_true_false_puzzle():
     room_id = create_test_room()
     response = client.post(
-        "api/puzzles/",
+        "api/puzzles",
         json={
             "type": "true_false",
             "question": "The Earth is round?",
@@ -135,7 +135,7 @@ def test_create_true_false_puzzle():
 def test_invalid_puzzle_type():
     room_id = create_test_room()
     response = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "image_choice",  # not allowed
             "question": "Pick the image",
@@ -150,7 +150,7 @@ def test_invalid_puzzle_type():
 def test_get_puzzle_by_id():
     room_id = create_test_room()
     create_res = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "text",
             "question": "Say 'hi'",
@@ -169,7 +169,7 @@ def test_get_puzzle_by_id():
 def test_update_puzzle_question():
     room_id = create_test_room()
     create_res = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "text",
             "question": "Old Q",
@@ -190,7 +190,7 @@ def test_update_puzzle_question():
 def test_delete_puzzle():
     room_id = create_test_room()
     create_res = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "text",
             "question": "To delete",
@@ -210,7 +210,7 @@ def test_delete_puzzle():
 def test_update_puzzle_to_MCQ():
     room_id = create_test_room()
     create_res = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "text",
             "question": "Convert me",
@@ -238,7 +238,7 @@ def test_update_puzzle_to_MCQ():
 def test_update_puzzle_to_MCQ_without_options():
     room_id = create_test_room()
     create_res = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "text",
             "question": "Convert me",
@@ -259,7 +259,7 @@ def test_update_puzzle_to_MCQ_without_options():
 def test_options_id():
     room_id = create_test_room()
     response = client.post(
-        "/api/puzzles/",
+        "/api/puzzles",
         json={
             "type": "true_false",
             "question": "The Earth is round?",

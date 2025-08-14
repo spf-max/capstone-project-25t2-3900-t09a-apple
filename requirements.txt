@@ -1,6 +1,11 @@
 fastapi==0.116.1
 itsdangerous==2.2.0
 pydantic==2.11.7
+pydantic[email]
+email-validator
+python-dotenv
+passlib[bcrypt]
+python-multipart
 pytest==7.4.4
 python_jose==3.5.0
 SQLAlchemy==2.0.30
