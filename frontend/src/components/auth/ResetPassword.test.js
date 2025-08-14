@@ -119,6 +119,8 @@ describe('ResetPassword', () => {
   test('handles successful password reset', async () => {
     fetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Password reset successful' })),
       json: () => Promise.resolve({ message: 'Password reset successful' })
     });
 
@@ -161,6 +163,8 @@ describe('ResetPassword', () => {
     
     fetch.mockResolvedValueOnce({
       ok: false,
+      status: 400,
+      text: () => Promise.resolve(JSON.stringify(mockErrorResponse)),
       json: () => Promise.resolve(mockErrorResponse)
     });
 
@@ -195,7 +199,7 @@ describe('ResetPassword', () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(screen.getByText('Server error. Please try again later.')).toBeInTheDocument();
+      expect(screen.getByText('Network error')).toBeInTheDocument();
     });
   });
 
@@ -232,6 +236,8 @@ describe('ResetPassword', () => {
     
     fetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Password reset successful' })),
       json: () => Promise.resolve({ message: 'Password reset successful' })
     });
 
@@ -262,6 +268,8 @@ describe('ResetPassword', () => {
   test('handles server error response without detail field', async () => {
     fetch.mockResolvedValueOnce({
       ok: false,
+      status: 500,
+      text: () => Promise.resolve(JSON.stringify({})),
       json: () => Promise.resolve({})
     });
 
@@ -277,13 +285,15 @@ describe('ResetPassword', () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(screen.getByText('Failed to reset password')).toBeInTheDocument();
+      expect(screen.getByText('Server error: 500')).toBeInTheDocument();
     });
   });
 
   test('renders success state with success icon', async () => {
     fetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Password reset successful' })),
       json: () => Promise.resolve({ message: 'Password reset successful' })
     });
 
