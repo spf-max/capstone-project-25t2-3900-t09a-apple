@@ -10,7 +10,7 @@ The goal is to enhance learning engagement by gamifying education through custom
 ---
 
 ## Tech Stack
-- **Frontend:** React (JavaScript, Vite/CRA), TailwindCSS
+- **Frontend:** React (Create React App), Bootstrap, styled-components
 - **Backend:** Python (FastAPI/Flask), SQLAlchemy
 - **Database:** SQLite (default, configurable)
 - **Authentication:** JWT (JSON Web Token)
@@ -216,7 +216,7 @@ If using FastAPI, interactive API documentation is available at:
 http://localhost:8000/docs
 ```
 
-Otherwise, refer to `backend/presentation/routes.py` for detailed endpoint definitions.
+Otherwise, refer to the route files in `backend/presentation/` directory for detailed endpoint definitions.
 
 ---
 
